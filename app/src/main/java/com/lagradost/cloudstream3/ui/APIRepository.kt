@@ -66,13 +66,6 @@ class APIRepository(val api: MainAPI) {
         )
 
         private val cache = atomicListOf<SavedLoadResponse>()
-
-        init {
-            afterPluginsLoadedEvent += { forceReload ->
-                if (forceReload) clearCache()
-            }
-        }
-
         private var cacheIndex: Int = 0
         const val CACHE_SIZE = 20
 
@@ -81,14 +74,31 @@ class APIRepository(val api: MainAPI) {
         const val HOME_CACHE_SIZE = 20
         const val HOME_CACHE_FOLDER = "home_cache"
 
+        init {
+            afterPluginsLoadedEvent += { forceReload ->
+                if (forceReload) clearCache()
+            }
+        }
+
         fun getTimeout(desired: Long?): Long {
             return (desired ?: DEFAULT_TIMEOUT).coerceIn(MIN_TIMEOUT, MAX_TIMEOUT)
         }
 
-        fun clearCache() {
-            cache.clear()
-            homeCache.clear()
-            CloudStreamApp.removeKeys(HOME_CACHE_FOLDER)
+        fun clearCache(apiName: String? = null) {
+            if (apiName == null) {
+                cache.clear()
+                homeCache.clear()
+                CloudStreamApp.removeKeys(HOME_CACHE_FOLDER)
+            } else {
+                homeCache.withLock {
+                    homeCache.removeAll { it.hash.first == apiName }
+                }
+                CloudStreamApp.getKeys(HOME_CACHE_FOLDER)?.forEach { key ->
+                    if (key.startsWith("${apiName}_")) {
+                        CloudStreamApp.removeKey(HOME_CACHE_FOLDER, key)
+                    }
+                }
+            }
         }
 
         fun hasHomePageCache(apiName: String, page: Int = 1, nameIndex: Int? = null): Boolean {
@@ -190,13 +200,13 @@ class APIRepository(val api: MainAPI) {
         delay(delta)
     }
 
-    suspend fun getMainPage(page: Int, nameIndex: Int? = null): Resource<List<HomePageResponse?>> {
+    suspend fun getMainPage(page: Int, nameIndex: Int? = null, forceReload: Boolean = false): Resource<List<HomePageResponse?>> {
         val lookingForHash = Pair(api.name, Pair(page, nameIndex))
         val cacheTtl = DataStoreHelper.cacheTimeSeconds
         val isCacheEnabled = DataStoreHelper.isCacheEnabled
         val diskKey = "${api.name}_${page}_${nameIndex}"
 
-        if (isCacheEnabled) {
+        if (isCacheEnabled && !forceReload) {
             val cached = homeCache.withLock {
                 var found: List<HomePageResponse?>? = null
                 for (item in homeCache) {
@@ -208,7 +218,9 @@ class APIRepository(val api: MainAPI) {
                 found
             }
 
-            if (cached != null) return Resource.Success(cached)
+            if (cached != null) {
+                return Resource.Success(cached)
+            }
 
             val cachedOnDisk = CloudStreamApp.getKey<SavedHomePageResponse>(HOME_CACHE_FOLDER, diskKey)
             if (cachedOnDisk != null && unixTime - cachedOnDisk.unixTime < cacheTtl) {
