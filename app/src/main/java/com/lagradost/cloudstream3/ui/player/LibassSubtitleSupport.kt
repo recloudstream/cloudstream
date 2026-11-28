@@ -104,8 +104,9 @@ class LibassSubtitleSupport private constructor(
 
     private val nativeLock = Any()
 
-    @Volatile
-    private var released = false
+    /** compareAndSet makes sure release() only frees the native objects once */
+    private val isReleased = AtomicBoolean(false)
+    private val released: Boolean get() = isReleased.get()
 
     /** Runs [block] while holding the libass lock, returns [default] once released */
     private inline fun <T> withNative(default: T, block: () -> T): T {
@@ -441,30 +442,39 @@ class LibassSubtitleSupport private constructor(
         return tracks.containsKey(id.stripMergeId())
     }
 
-    private fun addTrack(id: String, track: Long) {
-        if (tracks.putIfAbsent(id, track) != null) {
-            // Another thread was faster
-            retireTrack(track)
-            return
+    /**
+     * Creates the track with [create] and stores it without leaving the lock. release() frees the
+     * tracks while holding the same lock and nothing is created after it, so every stored track
+     * gets freed exactly once.
+     * @return true if a track with this id exists
+     */
+    private inline fun addTrack(id: String, create: () -> Long): Boolean {
+        var added = false
+        val exists = withNative(false) {
+            if (tracks.containsKey(id)) return@withNative true
+            val track = create()
+            if (track == 0L) return@withNative false
+            tracks[id] = track
+            added = true
+            true
         }
-        requestOverlay()
-        requestRender(force = true)
+        if (added) {
+            requestOverlay()
+            requestRender(force = true)
+        }
+        return exists
     }
 
     private fun registerEmbeddedTrack(format: Format): Boolean {
         if (released) return false
         val id = format.id?.stripMergeId() ?: return false
-        if (tracks.containsKey(id)) return true
         // MatroskaExtractor puts the dialogue format first and the CodecPrivate (the ASS header) second
         val header = format.initializationData.getOrNull(1) ?: return false
-        val track = withNative(0L) {
+        return addTrack(id) {
             LibassNative.newTrack(library).also { track ->
                 if (track != 0L) LibassNative.processCodecPrivate(track, header)
             }
         }
-        if (track == 0L) return false
-        addTrack(id, track)
-        return true
     }
 
     /**
@@ -520,11 +530,8 @@ class LibassSubtitleSupport private constructor(
         if (released) return false
         // The decoder gets the merged format id ("1:id")
         val id = format.id?.stripMergeId() ?: return false
-        if (tracks.containsKey(id)) return true
         // Big typeset files can take a while, but this only blocks the render thread
-        val track = withNative(0L) { LibassNative.readMemory(library, data) }
-        if (track == 0L) return false
-        addTrack(id, track)
+        if (!addTrack(id) { LibassNative.readMemory(library, data) }) return false
         Log.i(TAG, "Loaded external ASS subtitle with libass: $id")
         return true
     }
@@ -556,8 +563,8 @@ class LibassSubtitleSupport private constructor(
 
     /** Call on the main thread after the player has been released */
     fun release() {
-        if (released) return
-        released = true
+        // Only the first call gets past this, even if two threads call it at the same time
+        if (!isReleased.compareAndSet(false, true)) return
         uiHandler.removeCallbacksAndMessages(null)
         detachOverlay()
         overlayPlayerView = null
@@ -566,7 +573,8 @@ class LibassSubtitleSupport private constructor(
         player = null
         renderHandler.removeCallbacksAndMessages(null)
         renderHandler.post {
-            // withNative does nothing once released
+            // withNative does nothing once released, so no track can be added after this point.
+            // A track created before release() is already in the map once we get the lock.
             synchronized(nativeLock) {
                 try {
                     tracks.values.forEach { LibassNative.freeTrack(it) }
