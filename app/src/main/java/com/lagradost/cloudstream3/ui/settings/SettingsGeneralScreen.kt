@@ -157,7 +157,7 @@ object SettingsGeneralScreen : SearchableSettings {
                     Preference.PreferenceItem.SwitchPreference(
                         title = stringResource(R.string.enable_nsfw_on_providers),
                         subtitle = stringResource(R.string.apply_on_restart),
-                        icon = painterResource(R.drawable.ic_baseline_extension_24),
+                        icon = painterResource(R.drawable.outline_18_up_rating_24),
                         preference = settings.provider.enableNsfwOnProviders
                     ),
             )),
