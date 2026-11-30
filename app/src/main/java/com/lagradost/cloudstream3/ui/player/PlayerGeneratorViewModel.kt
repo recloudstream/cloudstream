@@ -289,12 +289,14 @@ class PlayerGeneratorViewModel : ViewModel() {
     fun preloadSubtitleResponsiveness(currentSubtitle: SubtitleData?) {
         val languageTag = currentSubtitle?.getIETF_tag() ?: return
 
-        // Prevent restarting the job
+        // Avoid restarting the job
         if (languageTag == currentSubtitleJob?.first) {
             return
         }
 
-        // Limit concurrent HEAD requests to 3
+        // Limit concurrent HEAD requests to 3.
+        // Subtitle responsiveness is a cosmetic feature 
+        // and should not throttle video loading.
         val semaphore = Semaphore(3)
 
         currentSubtitleJob?.second?.cancel()
