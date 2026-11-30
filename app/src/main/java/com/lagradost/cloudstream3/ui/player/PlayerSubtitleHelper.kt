@@ -17,6 +17,7 @@ import com.lagradost.cloudstream3.utils.UIHelper.toPx
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -49,10 +50,6 @@ data class SubtitleData(
     @SerialName("headers") val headers: Map<String, String>,
     @SerialName("languageCode") val languageCode: String?,
 ) {
-    /** Internal cached value for if the subtitle is a real working link */
-    @Volatile
-    private var isResponsive: Boolean? = null
-
     /** Internal ID for media3, unique for each link. */
     @JsonIgnore
     fun getId(): String {
@@ -90,7 +87,10 @@ data class SubtitleData(
     }
 
     fun isResponsive(): Boolean? {
-        return this.isResponsive
+        if (this.origin != SubtitleOrigin.URL) {
+            return true
+        }
+        return responsiveLinks[this.url]
     }
 
     /**
@@ -104,13 +104,8 @@ data class SubtitleData(
             return cachedResult
         }
 
-        val data = this
-        if (data.origin != SubtitleOrigin.URL) {
-            isResponsive = true
-            return true
-        }
-
         val valid = withTimeoutOrNull(timeout) {
+            val data = this@SubtitleData
             val response = app.head(
                 data.url,
                 data.headers
@@ -132,14 +127,17 @@ data class SubtitleData(
             true
         }
         // Since we have a conservative default timeout
-            // any slow responses should be marked as valid
+        // any slow responses should be marked as valid
             ?: true
 
-        isResponsive = valid
+        responsiveLinks[this.url] = valid
         return valid
     }
 
-
+    companion object {
+        /** Cache responsiveness of all links. Will never be big enough to justify clearing. */
+        private val responsiveLinks = ConcurrentHashMap<String, Boolean>()
+    }
 }
 
 @OptIn(UnstableApi::class)
