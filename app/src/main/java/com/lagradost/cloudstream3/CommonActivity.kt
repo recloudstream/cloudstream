@@ -50,8 +50,10 @@ import com.lagradost.cloudstream3.ui.search.SearchAdapter
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.updateTv
+import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.launchSafe
 import com.lagradost.cloudstream3.ui.settings.extensions.PluginAdapter
 import com.lagradost.cloudstream3.utils.AppContextUtils.isRtl
+import com.lagradost.cloudstream3.utils.BiometricAuthenticator.isAuthEnabled
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.Event
 import com.lagradost.cloudstream3.utils.UIHelper.showInputMethod
@@ -251,6 +253,8 @@ object CommonActivity {
         AccountManager.initMainAPI()
         NewPipe.init(DownloaderTestImpl.getInstance())
 
+        // Avoid a memory leak when storing activityResultLauncher
+        val weakActivity = WeakReference(act)
         MainActivity.activityResultLauncher =
             componentActivity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
                 if (result.resultCode == AppCompatActivity.RESULT_OK) {
@@ -259,14 +263,20 @@ object CommonActivity {
                     Log.d(TAG, "Loading action $actionUid result handler")
                     val action = VideoClickActionHolder.getByUniqueId(actionUid) as? OpenInAppAction
                         ?: return@registerForActivityResult
-                    action.onResultSafe(act, result.data)
+
+                    weakActivity.get()?.let { act ->
+                        action.onResultSafe(act, result.data)
+                    }
+
                     removeKey("last_click_action")
                     removeKey("last_opened")
                 }
             }
 
         // Ask for notification permissions on Android 13
+        // Not while biometric locked, the dialog cancels the biometric prompt
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !isAuthEnabled(componentActivity) &&
             ContextCompat.checkSelfPermission(
                 componentActivity,
                 Manifest.permission.POST_NOTIFICATIONS
@@ -277,7 +287,7 @@ object CommonActivity {
             ) { isGranted: Boolean ->
                 Log.d(TAG, "Notification permission: $isGranted")
             }
-            requestPermissionLauncher.launch(
+            requestPermissionLauncher.launchSafe(
                 Manifest.permission.POST_NOTIFICATIONS
             )
         }
