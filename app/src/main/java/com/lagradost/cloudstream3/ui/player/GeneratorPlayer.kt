@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.util.Log
 import android.view.LayoutInflater
@@ -30,7 +31,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.PendingIntentCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import androidx.core.text.toSpanned
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModelProvider
@@ -80,7 +81,6 @@ import com.lagradost.cloudstream3.ui.player.CS3IPlayer.Companion.preferredAudioT
 import com.lagradost.cloudstream3.ui.player.CustomDecoder.Companion.updateForcedEncoding
 import com.lagradost.cloudstream3.ui.player.PlayerSubtitleHelper.Companion.toSubtitleMimeType
 import com.lagradost.cloudstream3.ui.player.source_priority.LinkSource
-import com.lagradost.cloudstream3.ui.player.source_priority.ProfileSettings
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper.getLinkPriority
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityProfileDialog
@@ -100,7 +100,6 @@ import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.launchSafe
 import com.lagradost.cloudstream3.ui.subtitles.SUBTITLE_AUTO_SELECT_KEY
-import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragment
 import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragment.Companion.getAutoSelectLanguageTagIETF
 import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragmentDialog2
 import com.lagradost.cloudstream3.utils.AppContextUtils.getShortSeasonText
@@ -136,11 +135,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.Serializable
-import java.lang.ref.WeakReference
 import java.util.Calendar
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
 
 @OptIn(UnstableApi::class)
 class GeneratorPlayer : FullScreenPlayer() {
@@ -216,6 +215,7 @@ class GeneratorPlayer : FullScreenPlayer() {
 
         currentSelectedSubtitles = subtitle
         //Log.i(TAG, "setSubtitles = $subtitle")
+        viewModel.preloadSubtitleResponsiveness(subtitle)
         return player.setPreferredSubtitles(subtitle)
     }
 
@@ -1220,7 +1220,72 @@ class GeneratorPlayer : FullScreenPlayer() {
                 subtitleList.setItemChecked(subtitleGroupIndex, true)
 
                 val subsOptionsArrayAdapter =
-                    ArrayAdapter<Spanned>(ctx, R.layout.sort_bottom_single_choice)
+                    object : ArrayAdapter<SubtitleData>(ctx, R.layout.sort_bottom_single_choice) {
+                        private fun getSubtitleTitle(subtitle: SubtitleData?): Spanned {
+                            val builder = SpannableStringBuilder()
+                            if (subtitle == null) {
+                                return builder
+                            }
+
+                            builder.append(
+                                subtitle.nameSuffix.html()
+                            )
+
+                            if (builder.isBlank()) {
+                                builder.append(
+                                    when (subtitle.origin) {
+                                        SubtitleOrigin.URL -> txt(R.string.subtitles_from_online)
+                                        SubtitleOrigin.DOWNLOADED_FILE -> txt(R.string.downloaded)
+                                        SubtitleOrigin.EMBEDDED_IN_VIDEO -> txt(R.string.subtitles_from_embedded)
+                                    }.asString(ctx)
+                                )
+                            }
+
+                            return builder
+                        }
+
+                        override fun getView(
+                            position: Int,
+                            convertView: View?,
+                            parent: ViewGroup
+                        ): View {
+                            val view = super.getView(position, convertView, parent)
+                            val currentItem = this.getItem(position)
+                            val spannable = getSubtitleTitle(currentItem)
+                            val isResponsive = currentItem?.isResponsive() != false
+
+                            view.findViewById<TextView>(android.R.id.text1)?.apply {
+                                text = spannable
+
+                                val maxAlpha = 255
+                                val alpha =
+                                    if (isResponsive) maxAlpha else (maxAlpha * 0.75).roundToInt()
+
+                                // Use text color to keep the alpha of the drawables
+                                setTextColor(
+                                    ColorUtils.setAlphaComponent(
+                                        currentTextColor,
+                                        alpha.coerceIn(0, maxAlpha)
+                                    )
+                                )
+
+                                val drawable = if (isResponsive) {
+                                    null
+                                } else {
+                                    ContextCompat.getDrawable(context, R.drawable.warning_24px)
+                                }
+
+                                val currentDrawables = this.compoundDrawablesRelative
+                                setCompoundDrawablesRelativeWithIntrinsicBounds(
+                                    currentDrawables[0],
+                                    currentDrawables[1],
+                                    drawable,
+                                    currentDrawables[3]
+                                )
+                            }
+                            return view
+                        }
+                    }
 
                 subtitleOptionList.adapter = subsOptionsArrayAdapter
                 subtitleOptionList.choiceMode = AbsListView.CHOICE_MODE_SINGLE
@@ -1230,16 +1295,7 @@ class GeneratorPlayer : FullScreenPlayer() {
 
                     val subtitleOptions =
                         subtitlesGroupedList
-                            .getOrNull(subtitleGroupIndex - 1)?.value?.map { subtitle ->
-                                val nameSuffix = subtitle.nameSuffix.html()
-                                nameSuffix.ifBlank {
-                                    when (subtitle.origin) {
-                                        SubtitleOrigin.URL -> txt(R.string.subtitles_from_online)
-                                        SubtitleOrigin.DOWNLOADED_FILE -> txt(R.string.downloaded)
-                                        SubtitleOrigin.EMBEDDED_IN_VIDEO -> txt(R.string.subtitles_from_embedded)
-                                    }.asString(ctx).toSpanned()
-                                }
-                            }
+                            .getOrNull(subtitleGroupIndex - 1)?.value
                             ?: emptyList()
 
                     // Show nothing if there is nothing to select

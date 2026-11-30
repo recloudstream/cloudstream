@@ -1,7 +1,6 @@
 package com.lagradost.cloudstream3.ui.player
 
 import android.util.Log
-import android.util.TypedValue
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
@@ -10,12 +9,16 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.SubtitleView
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.lagradost.cloudstream3.SubtitleFile
+import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.ui.subtitles.SaveCaptionStyle
 import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragment.Companion.setSubtitleViewStyle
 import com.lagradost.cloudstream3.utils.SubtitleHelper.fromLanguageToTagIETF
 import com.lagradost.cloudstream3.utils.UIHelper.toPx
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 enum class SubtitleStatus {
     IS_ACTIVE,
@@ -46,6 +49,10 @@ data class SubtitleData(
     @SerialName("headers") val headers: Map<String, String>,
     @SerialName("languageCode") val languageCode: String?,
 ) {
+    /** Internal cached value for if the subtitle is a real working link */
+    @Volatile
+    private var isResponsive: Boolean? = null
+
     /** Internal ID for media3, unique for each link. */
     @JsonIgnore
     fun getId(): String {
@@ -61,10 +68,14 @@ data class SubtitleData(
     /** Tries hard to figure out a valid IETF tag based on language code and name. Will return null if not found. */
     @JsonIgnore
     fun getIETF_tag(): String? {
-        return fromLanguageToTagIETF(this.languageCode) ?: fromLanguageToTagIETF(this.originalName, halfMatch = true)
+        return fromLanguageToTagIETF(this.languageCode) ?: fromLanguageToTagIETF(
+            this.originalName,
+            halfMatch = true
+        )
     }
 
-    @SerialName("name") val name = "$originalName $nameSuffix"
+    @SerialName("name")
+    val name = "$originalName $nameSuffix"
 
     /**
      * Gets the URL, but tries to fix it if it is malformed.
@@ -77,6 +88,58 @@ data class SubtitleData(
         } else this.url
         return fixedSubUrl
     }
+
+    fun isResponsive(): Boolean? {
+        return this.isResponsive
+    }
+
+    /**
+     * Small helper function to help determine if the subtitle is valid
+     * and playable.
+     * This is not fully reliable, and will therefore return true on edge cases.
+     */
+    suspend fun fetchIsResponsive(timeout: Duration = 3.seconds): Boolean {
+        val cachedResult = isResponsive()
+        if (cachedResult != null) {
+            return cachedResult
+        }
+
+        val data = this
+        if (data.origin != SubtitleOrigin.URL) {
+            isResponsive = true
+            return true
+        }
+
+        val valid = withTimeoutOrNull(timeout) {
+            val response = app.head(
+                data.url,
+                data.headers
+            )
+
+            if (!response.isSuccessful) {
+                return@withTimeoutOrNull false
+            }
+
+            val size = response.size
+
+            // Explicitly allow size == null,
+            // since not all hosts may be cooperative with HEAD requests
+            // Any size under 100 bytes is unlikely to be valid
+            if (size != null && size < 100) {
+                return@withTimeoutOrNull false
+            }
+
+            true
+        }
+        // Since we have a conservative default timeout
+            // any slow responses should be marked as valid
+            ?: true
+
+        isResponsive = valid
+        return valid
+    }
+
+
 }
 
 @OptIn(UnstableApi::class)
