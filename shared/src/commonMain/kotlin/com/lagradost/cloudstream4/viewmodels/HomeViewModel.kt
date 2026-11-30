@@ -33,7 +33,20 @@ import com.lagradost.cloudstream4.state.UniqueItem
 import com.lagradost.cloudstream4.state.sortByInt
 import com.lagradost.cloudstream4.state.sortByLong
 import com.lagradost.cloudstream4.state.sortByUuid
-import com.lagradost.cloudstream4.viewmodels.HomeAction.*
+import com.lagradost.cloudstream4.viewmodels.HomeAction.AddPin
+import com.lagradost.cloudstream4.viewmodels.HomeAction.DismissDialog
+import com.lagradost.cloudstream4.viewmodels.HomeAction.Expand
+import com.lagradost.cloudstream4.viewmodels.HomeAction.FilterByTypes
+import com.lagradost.cloudstream4.viewmodels.HomeAction.LoadBookmarks
+import com.lagradost.cloudstream4.viewmodels.HomeAction.LoadResumeWatching
+import com.lagradost.cloudstream4.viewmodels.HomeAction.OpenApiDialog
+import com.lagradost.cloudstream4.viewmodels.HomeAction.Reload
+import com.lagradost.cloudstream4.viewmodels.HomeAction.RemovePin
+import com.lagradost.cloudstream4.viewmodels.HomeAction.ResultAction
+import com.lagradost.cloudstream4.viewmodels.HomeAction.SearchApi
+import com.lagradost.cloudstream4.viewmodels.HomeAction.SelectApi
+import com.lagradost.cloudstream4.viewmodels.HomeAction.SelectHero
+import com.lagradost.cloudstream4.viewmodels.HomeAction.ShowRowDialog
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
@@ -228,6 +241,7 @@ sealed class HomeAction {
 
 sealed class HomeEffect {
     data class Error(val error: Throwable) : HomeEffect()
+    data class ResultEffect(val data: SearchResponseAction) : HomeEffect()
 }
 
 data class APIRepository(val api: MainAPI) {
@@ -439,7 +453,11 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
             }
 
             is ResultAction -> {
-
+                viewModelScope.launch {
+                    postEffect {
+                        HomeEffect.ResultEffect(action.data)
+                    }
+                }
             }
 
             is SelectHero -> {

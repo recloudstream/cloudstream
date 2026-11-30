@@ -121,9 +121,9 @@ import com.lagradost.cloudstream3.utils.DataStoreHelper.getLastWatched
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getViewPos
 import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
-import com.lagradost.cloudstream4.compose.ActionDialog
 import com.lagradost.cloudstream4.compose.BlackButton
 import com.lagradost.cloudstream4.compose.Colors
+import com.lagradost.cloudstream4.compose.DotsIndicator
 import com.lagradost.cloudstream4.compose.EMULATOR
 import com.lagradost.cloudstream4.compose.FocusButton
 import com.lagradost.cloudstream4.compose.FocusIconButton
@@ -141,6 +141,7 @@ import com.lagradost.cloudstream4.compose.RoundedShape
 import com.lagradost.cloudstream4.compose.Screen
 import com.lagradost.cloudstream4.compose.SearchResponseAction
 import com.lagradost.cloudstream4.compose.SearchResponseItem
+import com.lagradost.cloudstream4.compose.SearchResponseOperation
 import com.lagradost.cloudstream4.compose.VERTICAL_ASPECT_RATIO
 import com.lagradost.cloudstream4.compose.WhiteButton
 import com.lagradost.cloudstream4.compose.WhiteFilterChip
@@ -156,22 +157,19 @@ import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.no_results_found
 import com.lagradost.cloudstream4.rememberAccountData
 import com.lagradost.cloudstream4.rememberDatabase
+import com.lagradost.cloudstream4.state.ObserveEffect
 import com.lagradost.cloudstream4.state.SearchableData
-import com.lagradost.cloudstream4.state.SearchableDataState
 import com.lagradost.cloudstream4.state.sortByInt
 import com.lagradost.cloudstream4.state.sortByUuid
 import com.lagradost.cloudstream4.theme.CloudStreamPreviewTheme
-import com.lagradost.cloudstream4.viewmodels.DerivedMainAPIState
-import com.lagradost.cloudstream4.viewmodels.FilterAPI
 import com.lagradost.cloudstream4.viewmodels.HomeAction
+import com.lagradost.cloudstream4.viewmodels.HomeEffect
 import com.lagradost.cloudstream4.viewmodels.HomeRepository
 import com.lagradost.cloudstream4.viewmodels.HomeState
 import com.lagradost.cloudstream4.viewmodels.HomeViewModel
-import com.lagradost.cloudstream4.viewmodels.ImmutableAPI
 import com.lagradost.cloudstream4.viewmodels.ImmutableBookmarkRow
 import com.lagradost.cloudstream4.viewmodels.ImmutableHero
 import com.lagradost.cloudstream4.viewmodels.SelectAPIDialog
-import com.lagradost.cloudstream4.viewmodels.SortByPin
 import com.mihon.material.padding
 import com.mihon.presentation.secondaryItemAlpha
 import com.mihon.presentation.settings.collectAsState
@@ -180,9 +178,7 @@ import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toPersistentMap
-import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -331,7 +327,7 @@ fun Preview() {
                             filteredBy = null,
                         ), filter = FilterAPI(TvType.entries.toPersistentSet())
                     ),*/
-                    error = Throwable(),
+                    //error = Throwable(),
                     isLoading = false,
                     bookmarks = SearchableData.from(
                         persistentMapOf(
@@ -429,6 +425,27 @@ object HomeScreen : Screen {
         }
         //HandleReload(homeViewModel::onAction)
         val state by homeViewModel.state.collectAsState()
+        ObserveEffect(homeViewModel.effect) {effect->
+            when(effect) {
+                is HomeEffect.Error ->  {
+
+                }
+                is HomeEffect.ResultEffect -> {
+                    val response = effect.data.response
+                    when(effect.data.operation) {
+                        SearchResponseOperation.OpenInBrowser -> {
+                            openBrowser(response.url)
+                        }
+                        SearchResponseOperation.Open ->  {
+                            loadResult(response.url,response.apiName,response.name)
+                        }
+                        SearchResponseOperation.Metadata -> {
+
+                        }
+                    }
+                }
+            }
+        }
 
         LaunchedEffect(Unit) {
             TestPlugin.load()
@@ -509,6 +526,7 @@ object HomeScreen : Screen {
                     state.error?.let { throwAbleToResource<Nothing>(it) } as? Resource.Failure
 
                 AlertDialog(
+                    properties = DialogProperties(usePlatformDefaultWidth = false),
                     containerColor = MaterialTheme.colorScheme.background,
                     onDismissRequest = {
                         onAction(HomeAction.DismissDialog)
@@ -688,62 +706,65 @@ object HomeScreen : Screen {
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
             modifier = Modifier.padding(MaterialTheme.padding.medium)
         ) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .semantics { role = Role.Carousel }
-                    .fillMaxWidth()
-                    .rounded()
-                    .background(grayColor)
-                    .fadedOutline(),
-            ) { page ->
-                val uuid = row.sorted[page]
-                val hero = row[uuid]!!
-                val interactionSource = remember { MutableInteractionSource() }
-                val isHorizontal =
-                    LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-
-                AsyncImage(
-                    model = if (hero.isLoading) {
-                        Color.Transparent
-                    } else if (isHorizontal) {
-                        hero.response.backgroundImageRequest()
-                    } else {
-                        hero.response.imageRequest()
-                    },
-                    contentDescription = hero.response.name,
-                    contentScale = ContentScale.Crop,
-                    clipToBounds = true,
-                    alignment = BiasAlignment(0f, -0.5f),
+            Box(contentAlignment = Alignment.BottomCenter) {
+                HorizontalPager(
+                    state = pagerState,
                     modifier = Modifier
+                        .semantics { role = Role.Carousel }
                         .fillMaxWidth()
-                        .aspectRatio(
-                            if (isHorizontal) {
-                                HORIZONTAL_ASPECT_RATIO * 1.5f
-                            } else {
-                                VERTICAL_ASPECT_RATIO
-                            }
-                        )
-                        .let { modifier ->
-                            if (hero.isLoading) {
-                                modifier.gradientEffect(shimmerColor)
-                            } else {
-                                modifier
-                            }
-                        }
-                        .clickable(
-                            onClickLabel = stringResource(R.string.home_more_info),
-                            role = Role.Image,
-                            interactionSource = interactionSource
-                        ) {
-                            loadResult(
-                                hero.response.url, hero.response.apiName, hero.response.name
+                        .rounded()
+                        .background(grayColor)
+                        .fadedOutline(),
+                ) { page ->
+                    val uuid = row.sorted[page]
+                    val hero = row[uuid]!!
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isHorizontal =
+                        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+                    AsyncImage(
+                        model = if (hero.isLoading) {
+                            Color.Transparent
+                        } else if (isHorizontal) {
+                            hero.response.backgroundImageRequest()
+                        } else {
+                            hero.response.imageRequest()
+                        },
+                        contentDescription = hero.response.name,
+                        contentScale = ContentScale.Crop,
+                        clipToBounds = true,
+                        alignment = BiasAlignment(0f, -0.5f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(
+                                if (isHorizontal) {
+                                    HORIZONTAL_ASPECT_RATIO * 1.5f
+                                } else {
+                                    VERTICAL_ASPECT_RATIO
+                                }
                             )
-                        }/*.graphicsLayer {
+                            .let { modifier ->
+                                if (hero.isLoading) {
+                                    modifier.gradientEffect(shimmerColor)
+                                } else {
+                                    modifier
+                                }
+                            }
+                            .clickable(
+                                onClickLabel = stringResource(R.string.home_more_info),
+                                role = Role.Image,
+                                interactionSource = interactionSource
+                            ) {
+                                loadResult(
+                                    hero.response.url, hero.response.apiName, hero.response.name
+                                )
+                            }/*.graphicsLayer {
                                 val offset = pagerState.currentPageOffsetFraction + pagerState.currentPage - page
                                 this.translationX = maxOf(offset, 0.0f) * 300.dp.toPx()
                             }*/
-                )
+                    )
+                }
+                DotsIndicator(pagerState.currentPage,pagerState.settledPage,pagerState.pageCount)
             }
 
             Spacer(Modifier.height(MaterialTheme.padding.extraSmall))
@@ -847,11 +868,11 @@ object HomeScreen : Screen {
             return
         }
 
-        val state = rememberPagerState(initialPage = 0) { row.sorted.size }
+        val pagerState = rememberPagerState(initialPage = 0) { row.sorted.size }
 
         /** Preload prev and next */
-        LaunchedEffect(state.currentPage) {
-            for (index in state.currentPage - 1..state.currentPage + 1) {
+        LaunchedEffect(pagerState.currentPage) {
+            for (index in pagerState.currentPage - 1..pagerState.currentPage + 1) {
                 val uuid = row.sorted.getOrNull(index) ?: continue
                 onAction(HomeAction.SelectHero(uuid))
             }
@@ -863,7 +884,7 @@ object HomeScreen : Screen {
         ) {
             var hasFocus by remember { mutableStateOf(false) }
 
-            Box(
+            Box(contentAlignment = Alignment.BottomCenter,
                 modifier = Modifier
                     .fillMaxWidth()
                     .rounded()
@@ -875,7 +896,7 @@ object HomeScreen : Screen {
                     )
                     .fadedOutline()) {
                 HorizontalPager(
-                    state = state,
+                    state = pagerState,
                     modifier = Modifier.semantics { role = Role.Carousel },
                     // itemSpacing = MaterialTheme.padding.medium
                 ) { page ->
@@ -931,11 +952,12 @@ object HomeScreen : Screen {
                                 )
                             })
                 }
+                DotsIndicator(pagerState.currentPage,pagerState.settledPage,pagerState.pageCount)
             }
 
             Spacer(Modifier.height(MaterialTheme.padding.extraSmall))
 
-            val uuid = row.sorted[state.currentPage]
+            val uuid = row.sorted[pagerState.currentPage]
             val hero = row[uuid]!!
 
             Text(text = hero.response.name, style = MaterialTheme.typography.titleLarge)
@@ -1790,7 +1812,6 @@ object HomeScreen : Screen {
             }
             AccountPin(35.dp)
         }
-
     }
 
     @Composable
