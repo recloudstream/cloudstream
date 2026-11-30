@@ -79,6 +79,7 @@ private val orderOfBookmarks = arrayOf(0, 4, 2, 1, 3)
 data class HomeState(
     val accountIndex: Int = 0,
     val activeApi: String? = null,
+    val activeApiUrl: String? = null,
     val isLoading: Boolean = true,
     val error: Throwable? = null,
     /** Watch internal id -> Map(Item id -> response) */
@@ -452,7 +453,7 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
             }
 
             DismissDialog -> {
-                updateState { copy(rowDialog = null, selectAPIDialog = null) }
+                updateState { copy(rowDialog = null, selectAPIDialog = null, error = null) }
             }
 
             Reload -> {
@@ -640,6 +641,7 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
                 rowsOrdered = persistentListOf(),
                 rowsRequested = persistentSetOf(),
                 activeApi = null,
+                activeApiUrl = null,
                 isLoading = false,
                 error = null,
                 rows = rows.clearing(),
@@ -653,6 +655,7 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
             copy(
                 rowsRequested = persistentSetOf(),
                 activeApi = apiName,
+                activeApiUrl = null,
                 isLoading = true,
                 error = null,
                 rows = rows.setTo(persistentMapOf())
@@ -679,8 +682,14 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
         } else {
             persistentListOf()
         }
+        val mainUrl = api.api.mainUrl
         updateState {
             copy(
+                activeApiUrl = if (mainUrl.startsWith("https://")) {
+                    mainUrl
+                } else {
+                    null
+                },
                 rowsRequested = rowsRequested,
                 rowsOrdered = requestedOrderedRows,
                 rowsRemoved = rowsRemoved

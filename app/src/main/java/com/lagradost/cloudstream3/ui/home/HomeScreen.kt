@@ -93,12 +93,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKey
+import com.lagradost.cloudstream3.CloudStreamApp.Companion.openBrowser
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.metaproviders.TmdbProvider
+import com.lagradost.cloudstream3.mvvm.Resource
+import com.lagradost.cloudstream3.mvvm.throwAbleToResource
 import com.lagradost.cloudstream3.plugins.BasePlugin
 import com.lagradost.cloudstream3.plugins.Plugin
 import com.lagradost.cloudstream3.plugins.PluginManager
@@ -118,6 +121,8 @@ import com.lagradost.cloudstream3.utils.DataStoreHelper.getLastWatched
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getViewPos
 import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
+import com.lagradost.cloudstream4.compose.ActionDialog
+import com.lagradost.cloudstream4.compose.BlackButton
 import com.lagradost.cloudstream4.compose.Colors
 import com.lagradost.cloudstream4.compose.EMULATOR
 import com.lagradost.cloudstream4.compose.FocusButton
@@ -137,6 +142,7 @@ import com.lagradost.cloudstream4.compose.Screen
 import com.lagradost.cloudstream4.compose.SearchResponseAction
 import com.lagradost.cloudstream4.compose.SearchResponseItem
 import com.lagradost.cloudstream4.compose.VERTICAL_ASPECT_RATIO
+import com.lagradost.cloudstream4.compose.WhiteButton
 import com.lagradost.cloudstream4.compose.WhiteFilterChip
 import com.lagradost.cloudstream4.compose.fadedOutline
 import com.lagradost.cloudstream4.compose.gradientEffect
@@ -305,7 +311,7 @@ fun Preview() {
                     sortedBy = sortByUuid { it.uuid }), onAction = {})*/
             HomeScreen.Content(
                 state = HomeState(
-                    selectAPIDialog = SelectAPIDialog(
+                    /*selectAPIDialog = SelectAPIDialog(
                         data = SearchableDataState.from(
                             state = DerivedMainAPIState.zero,
                             data = listOf(
@@ -324,7 +330,8 @@ fun Preview() {
                             sortedBy = SortByPin,
                             filteredBy = null,
                         ), filter = FilterAPI(TvType.entries.toPersistentSet())
-                    ),
+                    ),*/
+                    error = Throwable(),
                     isLoading = false,
                     bookmarks = SearchableData.from(
                         persistentMapOf(
@@ -467,11 +474,13 @@ object HomeScreen : Screen {
         // Remove bottom inserts because that is already done by bottom bar
         // TODO @WindowInsets fix this when we have converted everything to compose
         val contentWindowInsets =
-            ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Top + if (isLayout(PHONE)) {
-                WindowInsetsSides.End
-            } else {
-                WindowInsetsSides.Horizontal
-            })
+            ScaffoldDefaults.contentWindowInsets.only(
+                WindowInsetsSides.Top + if (isLayout(PHONE)) {
+                    WindowInsetsSides.End
+                } else {
+                    WindowInsetsSides.Horizontal
+                }
+            )
 
         com.mihon.material.Scaffold(
             contentWindowInsets = contentWindowInsets,
@@ -494,6 +503,51 @@ object HomeScreen : Screen {
             }, down = {
                 fabExpanded.value = false
             })
+
+            if (state.error != null) {
+                val error =
+                    state.error?.let { throwAbleToResource<Nothing>(it) } as? Resource.Failure
+
+                AlertDialog(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    onDismissRequest = {
+                        onAction(HomeAction.DismissDialog)
+                    },
+                    title = {
+                        Text(text = state.activeApi ?: stringResource(R.string.error))
+                    },
+                    text = {
+                        Text(
+                            text = error?.errorString ?: stringResource(R.string.no_data),
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                            textAlign = TextAlign.Center
+                        )
+                    },
+                    confirmButton = {
+                        WhiteButton(text = stringResource(R.string.reload_provider)) {
+                            onAction(HomeAction.Reload)
+                        }
+                    },
+                    dismissButton = {
+                        BlackButton(text = stringResource(R.string.dismiss)) {
+                            onAction(HomeAction.DismissDialog)
+                        }
+
+                        val openInBrowserUrl = state.activeApiUrl
+                        if(error?.isNetworkError == true) {
+                            val activity = LocalActivity.current
+                            BlackButton(text = stringResource(R.string.go_to_downloads)) {
+                                activity.navigate(R.id.navigation_downloads)
+                            }
+                        }
+                        else if (openInBrowserUrl != null) {
+                            BlackButton(text = stringResource(R.string.result_open_in_browser)) {
+                                openBrowser(openInBrowserUrl)
+                            }
+                        }
+                    }
+                )
+            }
 
             LazyColumn(contentPadding = contentPadding, state = lazyListState) {
                 item("header") {
@@ -1645,26 +1699,24 @@ object HomeScreen : Screen {
                         title = stringResource(R.string.error_bookmarks_text),
                         modifier = Modifier.rounded()
                     )
-                    val apiName = state.activeApi
-                    if (apiName != null) {
-                        val removedRows by settings.home.removedRows.collectAsState()
-                        for ((apiName, name) in state.rowsOrdered) {
-                            val id = "$apiName/$name"
-                            SwitchPreferenceWidget(
-                                title = name,
-                                checked = !removedRows.contains(id),
-                                onCheckedChanged = { isChecked ->
-                                    settings.home.removedRows.set(
-                                        if (isChecked) {
-                                            removedRows - id
-                                        } else {
-                                            removedRows + id
-                                        }
-                                    )
-                                },
-                                modifier = Modifier.rounded()
-                            )
-                        }
+
+                    val removedRows by settings.home.removedRows.collectAsState()
+                    for ((apiName, name) in state.rowsOrdered) {
+                        val id = "$apiName/$name"
+                        SwitchPreferenceWidget(
+                            title = name,
+                            checked = !removedRows.contains(id),
+                            onCheckedChanged = { isChecked ->
+                                settings.home.removedRows.set(
+                                    if (isChecked) {
+                                        removedRows - id
+                                    } else {
+                                        removedRows + id
+                                    }
+                                )
+                            },
+                            modifier = Modifier.rounded()
+                        )
                     }
                 }
             },
