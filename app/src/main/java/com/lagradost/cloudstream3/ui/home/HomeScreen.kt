@@ -19,13 +19,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +39,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
@@ -48,6 +47,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,13 +73,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -184,7 +182,6 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.absoluteValue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
@@ -359,6 +356,7 @@ fun Preview() {
                                 hasNext = false,
                                 isLoading = false,
                                 isHorizontalImages = true,
+                                apiName = "",
                                 items = persistentListOf(
                                     ImmutableSearchResponse.previewMovie,
                                     ImmutableSearchResponse.previewTvSeries
@@ -466,26 +464,23 @@ object HomeScreen : Screen {
     fun Content(state: HomeState, onAction: (HomeAction) -> Unit) {
         val fabExpanded = remember { mutableStateOf(true) }
 
+        // Remove bottom inserts because that is already done by bottom bar
+        // TODO @WindowInsets fix this when we have converted everything to compose
+        val contentWindowInsets =
+            ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Top + if (isLayout(PHONE)) {
+                WindowInsetsSides.End
+            } else {
+                WindowInsetsSides.Horizontal
+            })
+
         com.mihon.material.Scaffold(
-            // contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            contentWindowInsets = contentWindowInsets,
             floatingActionButton = {
                 if (isLayout(PHONE)) {
                     FloatingActionButton(state = state, onAction = onAction, expanded = fabExpanded)
                 }
             }
         ) { contentPadding ->
-            // TODO @WindowInsets fix this when we have converted everything to compose
-            val contentPadding = PaddingValues(
-                start = if (isLayout(PHONE)) {
-                    0.dp
-                } else {
-                    contentPadding.calculateStartPadding(LocalLayoutDirection.current)
-                },
-                top = contentPadding.calculateTopPadding(),
-                bottom = contentPadding.calculateBottomPadding(),
-                end = contentPadding.calculateEndPadding(LocalLayoutDirection.current)
-            )
-
             state.selectAPIDialog?.let { dialog ->
                 SelectAPIDialog(
                     dialog = dialog, selectedAPIName = state.activeApi, onAction = onAction
@@ -503,9 +498,9 @@ object HomeScreen : Screen {
             LazyColumn(contentPadding = contentPadding, state = lazyListState) {
                 item("header") {
                     if (isLayout(PHONE)) {
-                        PhoneHeader(state.activeApi, onAction = onAction)
+                        PhoneHeader(state, onAction = onAction)
                     } else {
-                        TvHeader(state.activeApi, onAction = onAction)
+                        TvHeader(state, onAction = onAction)
                     }
                 }
                 item("hero") {
@@ -1625,7 +1620,7 @@ object HomeScreen : Screen {
     }
 
     @Composable
-    fun EditMenu(onDismissRequest: () -> Unit, onAction: (HomeAction) -> Unit) {
+    fun EditMenu(onDismissRequest: () -> Unit, onAction: (HomeAction) -> Unit, state: HomeState) {
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.background,
             onDismissRequest = onDismissRequest,
@@ -1634,19 +1629,43 @@ object HomeScreen : Screen {
             dismissButton = {},
             text = {
                 val settings = rememberAccountData()
-                Column {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     SwitchPreferenceWidget(
                         preference = settings.home.heroEnabled,
                         title = stringResource(R.string.hero),
+                        modifier = Modifier.rounded()
                     )
                     SwitchPreferenceWidget(
                         preference = settings.home.continueWatchingEnabled,
                         title = stringResource(R.string.continue_watching),
+                        modifier = Modifier.rounded()
                     )
                     SwitchPreferenceWidget(
                         preference = settings.home.bookmarksEnabled,
                         title = stringResource(R.string.error_bookmarks_text),
+                        modifier = Modifier.rounded()
                     )
+                    val apiName = state.activeApi
+                    if (apiName != null) {
+                        val removedRows by settings.home.removedRows.collectAsState()
+                        for ((apiName, name) in state.rowsOrdered) {
+                            val id = "$apiName/$name"
+                            SwitchPreferenceWidget(
+                                title = name,
+                                checked = !removedRows.contains(id),
+                                onCheckedChanged = { isChecked ->
+                                    settings.home.removedRows.set(
+                                        if (isChecked) {
+                                            removedRows - id
+                                        } else {
+                                            removedRows + id
+                                        }
+                                    )
+                                },
+                                modifier = Modifier.rounded()
+                            )
+                        }
+                    }
                 }
             },
             title = {
@@ -1655,14 +1674,19 @@ object HomeScreen : Screen {
     }
 
     @Composable
-    fun PhoneHeader(api: String?, onAction: (HomeAction) -> Unit) {
+    fun PhoneHeader(
+        state: HomeState, onAction: (HomeAction) -> Unit
+    ) {
         val activity = LocalActivity.current
+        val api = state.activeApi
 
         var editMenu by remember { mutableStateOf(false) }
         if (editMenu) {
-            EditMenu(onAction = onAction, onDismissRequest = {
-                editMenu = false
-            })
+            EditMenu(
+                state = state,
+                onAction = onAction, onDismissRequest = {
+                    editMenu = false
+                })
         }
 
         Row(
@@ -1718,14 +1742,15 @@ object HomeScreen : Screen {
     }
 
     @Composable
-    fun TvHeader(api: String?, onAction: (HomeAction) -> Unit) {
+    fun TvHeader(state: HomeState, onAction: (HomeAction) -> Unit) {
         val defaultFocusRequester = remember { FocusRequester() }
         var editMenu by remember { mutableStateOf(false) }
         if (editMenu) {
-            EditMenu(onAction = onAction, onDismissRequest = {
+            EditMenu(state = state, onAction = onAction, onDismissRequest = {
                 editMenu = false
             })
         }
+        val api = state.activeApi
         Row(
             horizontalArrangement = Arrangement.spacedBy(
                 space = MaterialTheme.padding.small, alignment = Alignment.CenterHorizontally

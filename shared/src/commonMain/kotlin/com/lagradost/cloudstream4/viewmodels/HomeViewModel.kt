@@ -34,9 +34,11 @@ import com.lagradost.cloudstream4.state.sortByInt
 import com.lagradost.cloudstream4.state.sortByLong
 import com.lagradost.cloudstream4.state.sortByUuid
 import com.lagradost.cloudstream4.viewmodels.HomeAction.*
+import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.mutate
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toPersistentList
@@ -75,6 +77,7 @@ private val orderOfBookmarks = arrayOf(0, 4, 2, 1, 3)
 
 @Immutable
 data class HomeState(
+    val accountIndex: Int = 0,
     val activeApi: String? = null,
     val isLoading: Boolean = true,
     val error: Throwable? = null,
@@ -106,13 +109,18 @@ data class HomeState(
         filteredBy = { it.isEnabled }
     ),
     /**
-     * What rows we have requested, that way we can enable/disable or re-request
-     * if we change settings
+     * What rows we have requested for this homepage, this is a subset of rowsTotal
      * */
     val rowsRequested: PersistentSet<String> = persistentSetOf(),
+    /**
+     * What rows we have removed in total, useful for tracking if we should change
+     */
+    val rowsRemoved: PersistentSet<String> = persistentSetOf(),
+    val rowsOrdered: PersistentList<Pair<String, String>> = persistentListOf(),
     val rowDialog: String? = null,
     val selectAPIDialog: SelectAPIDialog? = null,
 )
+
 
 object SortByPin : Comparator<ImmutableAPI> {
     private val sortByName: SortByName<ImmutableAPI> = SortByName { it.name }
@@ -261,7 +269,7 @@ data class APIRepository(val api: MainAPI) {
     }
 
     @WorkerThread
-    suspend fun loadHomepage(): Result<List<HomePageResponse?>> =
+    suspend fun loadHomepage(rowsRequested: Set<String>): Result<List<HomePageResponse?>> =
         request(api.getMainPageTimeoutMs) {
             val delta = api.lastHomepageRequest - unixTimeMS
             api.lastHomepageRequest = unixTimeMS
@@ -269,7 +277,7 @@ data class APIRepository(val api: MainAPI) {
                 delay(delta.milliseconds)
             }
 
-            val pages = api.mainPage
+            val pages = api.mainPage.filter { rowsRequested.contains(it.name) }
 
             if (api.sequentialMainPage) {
                 return@request pages.mapIndexed { index, data ->
@@ -499,7 +507,9 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
                     if (selectAPIDialog == null) {
                         this
                     } else {
-                        val newFilter = selectAPIDialog.filter.copy(query = selectAPIDialog.filter.query.update(action.query))
+                        val newFilter = selectAPIDialog.filter.copy(
+                            query = selectAPIDialog.filter.query.update(action.query)
+                        )
                         copy(
                             selectAPIDialog = selectAPIDialog.copy(
                                 data = selectAPIDialog.data.filteringBy(newFilter = newFilter),
@@ -532,11 +542,67 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
         /** When we select an account, update everything */
         viewModelScope.launch(Dispatchers.IO) {
             db.general.accountIndex.changes().distinctUntilChanged()
-                .collect {
+                .collect { index ->
+                    updateState {
+                        copy(accountIndex = index, isLoading = true)
+                    }
                     onAction(SelectApi(db.account.home.selectedApi.get()))
                     onAction(LoadBookmarks)
                     onAction(LoadResumeWatching)
                 }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            db.account.home.removedRows.changes().distinctUntilChanged().collect { newRowsRemoved ->
+                val currentState = state.value
+                val apiName = currentState.activeApi
+                /**
+                 * To avoid double requests to SelectApi, we dedup some requests
+                 * */
+                if (currentState.rowsRemoved == newRowsRemoved
+                    || apiName == null
+                    || currentState.isLoading
+                    || currentState.accountIndex != db.general.accountIndex.get()
+                ) {
+                    return@collect
+                }
+                val newRowsRemoved = newRowsRemoved.toPersistentSet()
+                val api = repository.getApi(apiName)
+
+                if (api != null &&
+                    /**
+                     * If we did not request this row, but it is now revealed,
+                     * then reload the homepage
+                     * */
+                    api.mainPage.any { page ->
+                        !currentState.rowsRequested.contains(page.name) &&
+                                !newRowsRemoved.contains("$apiName/${page.name}")
+                    }
+                ) {
+                    /**
+                     * To avoid weird reorder logic we just reload the entire
+                     * thing with the rows included
+                     * */
+                    onAction(SelectApi(apiName))
+                } else {
+                    /**
+                     * Otherwise we can just toggle the rows affected
+                     * */
+                    updateState {
+                        copy(
+                            rowsRemoved = newRowsRemoved,
+                            rows = rows.setTo(rows.data.mutate { values ->
+                                for ((key, value) in values) {
+                                    val isEnabled =
+                                        !newRowsRemoved.contains("${value.apiName}/${value.name}")
+                                    if (isEnabled != value.isEnabled) {
+                                        values[key] = value.copy(isEnabled = isEnabled)
+                                    }
+                                }
+                            })
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -571,6 +637,8 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
         heroDispatcher.cancelAll()
         updateState {
             copy(
+                rowsOrdered = persistentListOf(),
+                rowsRequested = persistentSetOf(),
                 activeApi = null,
                 isLoading = false,
                 error = null,
@@ -583,6 +651,7 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
     private suspend fun loadHomepage(apiName: String) = homepageQuery.launch {
         updateState {
             copy(
+                rowsRequested = persistentSetOf(),
                 activeApi = apiName,
                 isLoading = true,
                 error = null,
@@ -599,7 +668,26 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
         val api =
             repository.getApi(apiName)?.let(::APIRepository) ?: return@launch showNoApi(apiName)
 
-        api.loadHomepage().onFailure { error ->
+        val pages = api.api.mainPage
+        val rowsRemoved = db.account.home.removedRows.get().toPersistentSet()
+        val rowsOrdered = pages.map { it.name }
+        val rowsRequested =
+            rowsOrdered.filter { !rowsRemoved.contains("$apiName/$it") }.toPersistentSet()
+
+        val requestedOrderedRows = if (rowsOrdered.size > 1) {
+            rowsOrdered.map { apiName to it }.toPersistentList()
+        } else {
+            persistentListOf()
+        }
+        updateState {
+            copy(
+                rowsRequested = rowsRequested,
+                rowsOrdered = requestedOrderedRows,
+                rowsRemoved = rowsRemoved
+            )
+        }
+
+        api.loadHomepage(rowsRequested).onFailure { error ->
             // If this was canceled then do nothing
             if (!currentCoroutineContext().isActive) {
                 return@launch
@@ -610,6 +698,8 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
         }.onSuccess { items ->
             // For the first page we actually define how they should be rendered
             // As expansion should *never* add rows after the first load
+            val removedRows = db.account.home.removedRows.get().toPersistentSet()
+
             val orderedResponses =
                 items.asSequence().filterNotNull().flatMapIndexed { index, response ->
                     response.items.map { item ->
@@ -620,7 +710,9 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
                             isHorizontalImages = item.isHorizontalImages,
                             isLoading = false,
                             items = item.list.map(ImmutableSearchResponse::from).toPersistentList(),
-                            order = index
+                            order = index,
+                            apiName = apiName,
+                            isEnabled = !removedRows.contains("$apiName/${item.name}")
                         )
                     }
                 }.toMap().toPersistentMap() // This keeps the order but de-duplicates the keys
@@ -636,8 +728,17 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
                 .associateBy { hero -> hero.uuid }
                 .toPersistentMap()
 
+            /**
+             * Keep the same ordering by inserting in this order
+             */
+            val newRowsOrdered =
+                requestedOrderedRows.addingAll(orderedResponses.keys.map { apiName to it }
+                    .filter { !requestedOrderedRows.contains(it) })
+
             updateState {
                 copy(
+                    rowsOrdered = newRowsOrdered,
+                    rowsRemoved = removedRows,
                     isLoading = false,
                     error = null,
                     rows = rows.setTo(orderedResponses),

@@ -260,4 +260,5 @@ data class ImmutableHomePageList(
     val isLoading: Boolean,
     val isHorizontalImages: Boolean,
     val items: PersistentList<ImmutableSearchResponse>,
+    val apiName: String,
 ) : UniqueItem
