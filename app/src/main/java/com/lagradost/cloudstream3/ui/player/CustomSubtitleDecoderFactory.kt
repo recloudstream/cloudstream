@@ -383,8 +383,10 @@ class CustomSubtitleDecoderFactory : SubtitleDecoderFactory {
     }
 
     private var latestDecoder: WeakReference<CustomDecoder>? = null
+    private var latestTrackId: String? = null
 
     fun getSubtitleCues(): List<SubtitleCue>? {
+        EmbeddedSubtitleCues.cuesFor(latestTrackId)?.let { return it }
         return latestDecoder?.get()?.currentSubtitleCues
     }
 
@@ -396,6 +398,7 @@ class CustomSubtitleDecoderFactory : SubtitleDecoderFactory {
         val parser = CustomDecoder(format)
         // Allow garbage collection if player releases the decoder
         latestDecoder = WeakReference(parser)
+        latestTrackId = format.id?.replace(Regex("^\\d+:"), "")
 
         return DelegatingSubtitleDecoder(
             parser::class.simpleName + "Decoder", parser
