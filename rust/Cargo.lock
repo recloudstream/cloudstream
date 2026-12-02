@@ -2161,8 +2161,10 @@ dependencies = [
  "ruststream-extractors",
  "ruststream-http",
  "ruststream-player",
+ "ruststream-plugins",
  "ruststream-storage",
  "serde",
+ "serde_json",
  "tokio",
 ]
 
