@@ -8,6 +8,5 @@ license.workspace = true
 hickory-resolver.workspace = true
 reqwest.workspace = true
 ruststream-core = { path = "../ruststream-core" }
-thiserror.workspace = true
+serde.workspace = true
 tokio.workspace = true
-url.workspace = true
