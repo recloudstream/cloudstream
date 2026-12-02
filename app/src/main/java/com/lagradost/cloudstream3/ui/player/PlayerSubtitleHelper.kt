@@ -104,28 +104,30 @@ data class SubtitleData(
             return cachedResult
         }
 
-        val valid = withTimeoutOrNull(timeout) {
-            val data = this@SubtitleData
-            val response = app.head(
-                data.url,
-                data.headers
-            )
+        val valid = runCatching {
+            withTimeoutOrNull(timeout) {
+                val data = this@SubtitleData
+                val response = app.head(
+                    data.url,
+                    data.headers
+                )
 
-            if (!response.isSuccessful) {
-                return@withTimeoutOrNull false
+                if (!response.isSuccessful) {
+                    return@withTimeoutOrNull false
+                }
+
+                val size = response.size
+
+                // Explicitly allow size == null,
+                // since not all hosts may be cooperative with HEAD requests
+                // Any size under 100 bytes is unlikely to be valid
+                if (size != null && size < 100) {
+                    return@withTimeoutOrNull false
+                }
+
+                true
             }
-
-            val size = response.size
-
-            // Explicitly allow size == null,
-            // since not all hosts may be cooperative with HEAD requests
-            // Any size under 100 bytes is unlikely to be valid
-            if (size != null && size < 100) {
-                return@withTimeoutOrNull false
-            }
-
-            true
-        }
+        }.getOrNull()
         // Since we have a conservative default timeout
         // any slow responses should be marked as valid
             ?: true
