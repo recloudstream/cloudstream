@@ -1538,9 +1538,8 @@ dependencies = [
  "hickory-resolver",
  "reqwest",
  "ruststream-core",
- "thiserror 2.0.21",
+ "serde",
  "tokio",
- "url",
 ]
 
 [[package]]
