@@ -1,0 +1,12 @@
+[package]
+name = "ruststream-subtitles"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+ruststream-core = { path = "../ruststream-core" }
+ruststream-http = { path = "../ruststream-http" }
+serde.workspace = true
+serde_json.workspace = true

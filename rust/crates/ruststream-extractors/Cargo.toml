@@ -1,0 +1,13 @@
+[package]
+name = "ruststream-extractors"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+ruststream-core = { path = "../ruststream-core" }
+ruststream-http = { path = "../ruststream-http" }
+
+[dev-dependencies]
+tokio.workspace = true

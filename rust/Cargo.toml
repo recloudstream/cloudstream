@@ -5,6 +5,8 @@ members = [
     "crates/ruststream-http",
     "crates/ruststream-storage",
     "crates/ruststream-plugins",
+    "crates/ruststream-extractors",
+    "crates/ruststream-subtitles",
     "crates/ruststream-cli",
 ]
 
