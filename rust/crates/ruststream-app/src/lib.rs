@@ -1,4 +1,6 @@
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use ruststream_core::api::{MainApi, MainPageRequest, ProviderInfo};
 use ruststream_core::error::RustStreamError;
@@ -10,6 +12,7 @@ use ruststream_downloads::{DownloadJob, DownloadManager};
 use ruststream_extractors::register_builtin_extractors;
 use ruststream_http::client::{HttpClient, HttpConfig};
 use ruststream_player::{PlaybackState, PlayerBackend, PlayerCommand};
+use ruststream_plugins::{PluginEntry, PluginManager, WasmPlugin};
 use ruststream_storage::{Bookmark, ResumePosition, Storage, WatchStatus};
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
@@ -29,6 +32,9 @@ pub struct AppState {
     pub bookmarks: Vec<Bookmark>,
     pub history: Vec<ResumePosition>,
     pub downloads: Vec<DownloadJob>,
+    pub repos: Vec<String>,
+    pub available_plugins: Vec<PluginEntry>,
+    pub installed_plugins: Vec<String>,
     pub error: Option<String>,
 }
 
@@ -43,16 +49,27 @@ pub enum AppEvent {
     PausePlayback,
     ResumePlayback,
     StopPlayback,
+    SaveResume {
+        media_url: String,
+        episode_data: String,
+        position_ms: u64,
+        duration_ms: u64,
+    },
     ToggleBookmark { status: WatchStatus },
+    AddRepo { url: String },
+    InstallPlugin { internal_name: String, url: String },
+    UninstallPlugin { internal_name: String },
     RefreshLibrary,
 }
 
-/// Central MVI controller orchestrating providers, extractors, storage, player, and downloads.
+/// Central MVI controller orchestrating providers, extractors, storage, plugins, player, and downloads.
 pub struct AppController {
+    http: HttpClient,
     holder: ApiHolder,
     storage: Arc<Storage>,
     player: Arc<dyn PlayerBackend>,
     downloads: DownloadManager,
+    plugins_dir: PathBuf,
     state: RwLock<AppState>,
 }
 
@@ -61,21 +78,55 @@ impl AppController {
         storage: Arc<Storage>,
         player: Arc<dyn PlayerBackend>,
     ) -> Result<Self, RustStreamError> {
+        let plugins_dir = std::env::temp_dir().join(format!("ruststream_plugins_{}", std::process::id()));
+        Self::new_with_plugins_dir(storage, player, plugins_dir).await
+    }
+
+    pub async fn new_with_plugins_dir(
+        storage: Arc<Storage>,
+        player: Arc<dyn PlayerBackend>,
+        plugins_dir: impl Into<PathBuf>,
+    ) -> Result<Self, RustStreamError> {
+        let plugins_dir = plugins_dir.into();
         let http = HttpClient::new(HttpConfig::default())?;
         let holder = ApiHolder::new();
-        register_builtin_extractors(&holder, http).await;
+        register_builtin_extractors(&holder, http.clone()).await;
         let downloads = DownloadManager::new()?;
+
+        let mgr = PluginManager::new(&plugins_dir)?;
+        let installed_plugins = mgr.list_installed()?;
+        for plugin in mgr.load_all()? {
+            holder.register_provider(plugin).await;
+        }
+
+        let providers: Vec<ProviderInfo> = holder
+            .all_providers()
+            .await
+            .into_iter()
+            .map(|p| p.info())
+            .collect();
+        let active_provider = providers.first().map(|p| p.name.clone());
         let bookmarks = storage.list_bookmarks(None)?;
         let history = storage.list_history(50)?;
+        let repos: Vec<String> = storage
+            .get_setting("repos")?
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
 
         Ok(Self {
+            http,
             holder,
             storage,
             player,
             downloads,
+            plugins_dir,
             state: RwLock::new(AppState {
+                providers,
+                active_provider,
                 bookmarks,
                 history,
+                repos,
+                installed_plugins,
                 ..Default::default()
             }),
         })
@@ -83,6 +134,10 @@ impl AppController {
 
     pub async fn register_provider(&self, provider: Arc<dyn MainApi>) {
         self.holder.register_provider(provider).await;
+        self.refresh_providers().await;
+    }
+
+    async fn refresh_providers(&self) {
         let providers: Vec<ProviderInfo> = self
             .holder
             .all_providers()
@@ -155,6 +210,21 @@ impl AppController {
                 self.player.send(PlayerCommand::Stop).await?;
                 self.state.write().await.playback = self.player.state().await;
             }
+            AppEvent::SaveResume {
+                media_url,
+                episode_data,
+                position_ms,
+                duration_ms,
+            } => {
+                self.storage.set_resume(
+                    &media_url,
+                    &episode_data,
+                    position_ms,
+                    duration_ms,
+                    unix_now(),
+                )?;
+                self.state.write().await.history = self.storage.list_history(50)?;
+            }
             AppEvent::ToggleBookmark { status } => {
                 let detail = self
                     .state
@@ -178,10 +248,43 @@ impl AppController {
                         tv_type: detail.tv_type,
                         poster_url: detail.poster_url,
                         watch_status: status,
-                        updated_at: 0,
+                        updated_at: unix_now(),
                     })?;
                 }
                 self.state.write().await.bookmarks = self.storage.list_bookmarks(None)?;
+            }
+            AppEvent::AddRepo { url } => {
+                let mgr = PluginManager::new(&self.plugins_dir)?;
+                let repo = mgr.fetch_repo(&self.http, &url).await?;
+                let mut entries = Vec::new();
+                for list_url in &repo.plugin_lists {
+                    if let Ok(mut list) = mgr.fetch_plugin_list(&self.http, list_url).await {
+                        entries.append(&mut list);
+                    }
+                }
+                let mut repos = self.state.read().await.repos.clone();
+                if !repos.contains(&url) {
+                    repos.push(url);
+                }
+                let repos_json =
+                    serde_json::to_string(&repos).map_err(|e| RustStreamError::Parse(e.to_string()))?;
+                self.storage.set_setting("repos", &repos_json)?;
+                let mut st = self.state.write().await;
+                st.repos = repos;
+                st.available_plugins = entries;
+            }
+            AppEvent::InstallPlugin { internal_name, url } => {
+                let bytes = self.http.get_bytes(&url).await?;
+                let mgr = PluginManager::new(&self.plugins_dir)?;
+                mgr.install_bytes(&internal_name, &bytes)?;
+                let plugin = WasmPlugin::from_bytes_with_http(&bytes, self.http.clone())?;
+                self.register_provider(Arc::new(plugin)).await;
+                self.state.write().await.installed_plugins = mgr.list_installed()?;
+            }
+            AppEvent::UninstallPlugin { internal_name } => {
+                let mgr = PluginManager::new(&self.plugins_dir)?;
+                mgr.uninstall(&internal_name)?;
+                self.state.write().await.installed_plugins = mgr.list_installed()?;
             }
             AppEvent::RefreshLibrary => {
                 let bookmarks = self.storage.list_bookmarks(None)?;
@@ -202,6 +305,13 @@ impl AppController {
             .await
             .ok_or_else(|| RustStreamError::NotFound(format!("provider `{name}` not found")))
     }
+}
+
+fn unix_now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -303,5 +413,14 @@ mod tests {
             status: WatchStatus::Watching,
         }).await.unwrap();
         assert_eq!(s5.bookmarks.len(), 1);
+
+        let s6 = app.dispatch(AppEvent::SaveResume {
+            media_url: "https://test.prov/m/1".into(),
+            episode_data: "ep-1".into(),
+            position_ms: 42_000,
+            duration_ms: 120_000,
+        }).await.unwrap();
+        assert_eq!(s6.history.len(), 1);
+        assert_eq!(s6.history[0].position_ms, 42_000);
     }
 }

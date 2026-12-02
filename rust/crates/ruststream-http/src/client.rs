@@ -55,6 +55,8 @@ impl HttpClient {
             let proxy = Proxy::all(proxy_url)
                 .map_err(|e| RustStreamError::Network(format!("invalid proxy `{proxy_url}`: {e}")))?;
             builder = builder.proxy(proxy);
+        } else {
+            builder = builder.no_proxy();
         }
 
         let inner = builder
@@ -73,6 +75,23 @@ impl HttpClient {
         headers: Option<&HashMap<String, String>>,
     ) -> Result<String, RustStreamError> {
         self.send_with_retry(Method::GET, url, headers, |req| req).await
+    }
+
+    pub async fn get_bytes(&self, url: &str) -> Result<Vec<u8>, RustStreamError> {
+        let resp = self
+            .inner
+            .get(url)
+            .send()
+            .await
+            .map_err(|e| RustStreamError::Network(format!("request failed for {url}: {e}")))?;
+        let status = resp.status();
+        if !status.is_success() {
+            return Err(RustStreamError::Network(format!("HTTP {status} for {url}")));
+        }
+        resp.bytes()
+            .await
+            .map(|b| b.to_vec())
+            .map_err(|e| RustStreamError::Network(format!("failed reading bytes: {e}")))
     }
 
     pub async fn post_form(

@@ -7,9 +7,9 @@ use ruststream_core::error::RustStreamError;
 use ruststream_core::models::{
     ExtractorLink, HomePageResponse, LoadResponse, SearchResponse, TvType,
 };
-use ruststream_http::client::HttpClient;
+use ruststream_http::client::{HttpClient, HttpConfig};
 use serde::{Deserialize, Serialize};
-use wasmtime::{Engine, Instance, Memory, Module, Store, TypedFunc};
+use wasmtime::{Caller, Engine, Instance, Linker, Memory, Module, Store, TypedFunc};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
@@ -119,15 +119,18 @@ impl PluginManager {
     }
 }
 
+struct HostData {
+    http: HttpClient,
+}
+
 struct WasmState {
-    store: Store<()>,
+    store: Store<HostData>,
     instance: Instance,
     memory: Memory,
     alloc: TypedFunc<i32, i32>,
 }
 
-/// Sandboxed WebAssembly plugin implementing `MainApi`.
-// shortcut: guest ABI uses pure JSON-in/JSON-out exports without host HTTP imports yet; add wasmtime Linker host_http_get when building real WASM provider crates.
+/// Sandboxed WebAssembly plugin implementing `MainApi` with `env.host_http_get`.
 pub struct WasmPlugin {
     info: ProviderInfo,
     inner: Mutex<WasmState>,
@@ -135,11 +138,63 @@ pub struct WasmPlugin {
 
 impl WasmPlugin {
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, RustStreamError> {
+        let http = HttpClient::new(HttpConfig::default())?;
+        Self::from_bytes_with_http(bytes, http)
+    }
+
+    pub fn from_bytes_with_http(bytes: &[u8], http: HttpClient) -> Result<Self, RustStreamError> {
         let engine = Engine::default();
         let module = Module::new(&engine, bytes)
             .map_err(|e| RustStreamError::ErrorLoading(format!("compile wasm: {e}")))?;
-        let mut store = Store::new(&engine, ());
-        let instance = Instance::new(&mut store, &module, &[])
+        let mut store = Store::new(&engine, HostData { http });
+        let mut linker = Linker::new(&engine);
+        linker
+            .func_wrap(
+                "env",
+                "host_http_get",
+                |mut caller: Caller<'_, HostData>, ptr: i32, len: i32| -> i64 {
+                    let Some(mem) = caller.get_export("memory").and_then(|e| e.into_memory()) else {
+                        return 0;
+                    };
+                    let mut url_buf = vec![0u8; len.max(0) as usize];
+                    if mem.read(&caller, ptr as usize, &mut url_buf).is_err() {
+                        return 0;
+                    }
+                    let Ok(url) = String::from_utf8(url_buf) else {
+                        return 0;
+                    };
+                    let http = caller.data().http.clone();
+                    let body = if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                        tokio::task::block_in_place(|| handle.block_on(http.get_text(&url, None)))
+                    } else {
+                        tokio::runtime::Runtime::new()
+                            .map_err(|e| RustStreamError::Network(e.to_string()))
+                            .and_then(|rt| rt.block_on(http.get_text(&url, None)))
+                    };
+                    let Ok(body) = body else {
+                        return 0;
+                    };
+                    let Some(alloc) = caller
+                        .get_export("alloc")
+                        .and_then(|e| e.into_func())
+                        .and_then(|f| f.typed::<i32, i32>(&caller).ok())
+                    else {
+                        return 0;
+                    };
+                    let out_bytes = body.as_bytes();
+                    let Ok(out_ptr) = alloc.call(&mut caller, out_bytes.len() as i32) else {
+                        return 0;
+                    };
+                    if mem.write(&mut caller, out_ptr as usize, out_bytes).is_err() {
+                        return 0;
+                    }
+                    (((out_ptr as u64) << 32) | (out_bytes.len() as u64)) as i64
+                },
+            )
+            .map_err(|e| RustStreamError::ErrorLoading(format!("linker wrap: {e}")))?;
+
+        let instance = linker
+            .instantiate(&mut store, &module)
             .map_err(|e| RustStreamError::ErrorLoading(format!("instantiate wasm: {e}")))?;
         let memory = instance
             .get_memory(&mut store, "memory")
@@ -209,7 +264,7 @@ impl WasmPlugin {
     }
 }
 
-fn read_packed(memory: &Memory, store: &Store<()>, packed: i64) -> Result<String, RustStreamError> {
+fn read_packed(memory: &Memory, store: &Store<HostData>, packed: i64) -> Result<String, RustStreamError> {
     let ptr = ((packed as u64) >> 32) as usize;
     let len = ((packed as u64) & 0xFFFF_FFFF) as usize;
     let mut buf = vec![0u8; len];
@@ -344,5 +399,58 @@ mod tests {
         mgr.uninstall("Local").unwrap();
         assert!(mgr.list_installed().unwrap().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn wasm_plugin_can_call_host_http_get() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            if let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = [0u8; 512];
+                let _ = sock.read(&mut buf).await;
+                let body = r#"[{"name":"FromHTTP","url":"https://h.test/1","apiName":"NetWasm","type":"Movie"}]"#;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = sock.write_all(resp.as_bytes()).await;
+            }
+        });
+
+        let url = format!("http://{addr}/search.json");
+        let info_json = r#"{"name":"NetWasm","mainUrl":"https://h.test","lang":"en","supportedTypes":["Movie"],"hasMainPage":false}"#;
+        let wat_src = format!(
+            r#"(module
+                (import "env" "host_http_get" (func $http_get (param i32 i32) (result i64)))
+                (memory (export "memory") 1)
+                (data (i32.const 1024) "{info_escaped}")
+                (data (i32.const 2048) "{url_escaped}")
+                (global $bump (mut i32) (i32.const 4096))
+                (func (export "alloc") (param $len i32) (result i32)
+                    (local $ptr i32)
+                    (local.set $ptr (global.get $bump))
+                    (global.set $bump (i32.add (global.get $bump) (local.get $len)))
+                    (local.get $ptr))
+                (func (export "rs_info") (result i64)
+                    (i64.or (i64.shl (i64.const 1024) (i64.const 32)) (i64.const {info_len})))
+                (func (export "rs_search") (param i32 i32) (result i64)
+                    (call $http_get (i32.const 2048) (i32.const {url_len})))
+            )"#,
+            info_escaped = info_json.replace('"', "\\\""),
+            info_len = info_json.len(),
+            url_escaped = url,
+            url_len = url.len(),
+        );
+
+        let wasm = wat::parse_str(&wat_src).unwrap();
+        let plugin = WasmPlugin::from_bytes(&wasm).unwrap();
+        let hits = plugin.search("anything", 1).await.unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].name, "FromHTTP");
     }
 }

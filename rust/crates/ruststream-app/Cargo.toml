@@ -11,6 +11,8 @@ ruststream-downloads = { path = "../ruststream-downloads" }
 ruststream-extractors = { path = "../ruststream-extractors" }
 ruststream-http = { path = "../ruststream-http" }
 ruststream-player = { path = "../ruststream-player" }
+ruststream-plugins = { path = "../ruststream-plugins" }
 ruststream-storage = { path = "../ruststream-storage" }
 serde.workspace = true
+serde_json.workspace = true
 tokio.workspace = true

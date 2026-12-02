@@ -1,6 +1,9 @@
 const invoke = window.__TAURI__?.core?.invoke;
 let activeTab = "home";
 let showingDetail = false;
+let showingPlayer = false;
+let activeLinkIdx = 0;
+let activeEpisodeData = "";
 let searchQuery = "";
 let toastMsg = null;
 let appState = {
@@ -10,9 +13,13 @@ let appState = {
   searchResults: [],
   detail: null,
   links: [],
+  subtitles: [],
   playback: { isPlaying: false },
   bookmarks: [],
   downloads: [],
+  repos: [],
+  availablePlugins: [],
+  installedPlugins: [],
 };
 
 function notify(msg) {
@@ -29,8 +36,14 @@ async function dispatch(event) {
   try {
     appState = await invoke("dispatch", { event });
     if (event.type === "loadDetail") showingDetail = true;
-    if (event.type === "playEpisode") notify("Launching playback...");
+    if (event.type === "playEpisode") {
+      activeLinkIdx = 0;
+      activeEpisodeData = event.data;
+      showingPlayer = true;
+    }
     if (event.type === "toggleBookmark") notify("Updated library bookmark");
+    if (event.type === "addRepo") notify("Repository loaded");
+    if (event.type === "installPlugin") notify("Plugin installed");
     render();
   } catch (err) {
     notify(String(err));
@@ -158,17 +171,79 @@ function renderSettings() {
   const provs = (appState.providers || [])
     .map((p) => `<div class="setting-item"><div><strong>${p.name}</strong><small>${p.mainUrl} · ${p.lang}</small></div><span class="pill">Active</span></div>`)
     .join("");
+  const avail = (appState.availablePlugins || [])
+    .map((p) => {
+      const installed = (appState.installedPlugins || []).includes(p.internalName);
+      return `<div class="setting-item">
+        <div><strong>${p.name}</strong><small>v${p.version} · ${p.language || "universal"}</small></div>
+        ${
+          installed
+            ? `<button class="btn btn-secondary" onclick='dispatch({type:"uninstallPlugin",internalName:${JSON.stringify(p.internalName)}})'>Uninstall</button>`
+            : `<button class="btn btn-primary" onclick='dispatch({type:"installPlugin",internalName:${JSON.stringify(p.internalName)},url:${JSON.stringify(p.url)}})'>Install</button>`
+        }
+      </div>`;
+    })
+    .join("");
+
   return `
     <section class="section">
       <h1>Settings &amp; Extensions</h1>
       <div class="settings-group">
         <div class="setting-item"><div><strong>Theme</strong><small>CloudStream Dark (#111111 / #3D50FA)</small></div><span class="pill primary">Dark</span></div>
-        <div class="setting-item"><div><strong>Playback Engine</strong><small>External mpv (headers + subtitles)</small></div><span class="pill">mpv</span></div>
+        <div class="setting-item"><div><strong>Playback Engine</strong><small>In-App HTML5 Player + SQLite Resume</small></div><span class="pill">Built-in</span></div>
         <div class="setting-item"><div><strong>Storage</strong><small>SQLite (ruststream.db)</small></div><span class="pill">Ready</span></div>
       </div>
+      <h2 style="margin-top:24px">Add Extension Repository (.wasm)</h2>
+      <div class="search-bar" style="padding:10px 0">
+        <input id="repo-url" class="search-input" placeholder="https://example.com/repo.json" />
+        <button class="btn btn-primary" onclick="const u=document.getElementById('repo-url').value;if(u)dispatch({type:'addRepo',url:u})">Add Repo</button>
+      </div>
+      ${avail ? `<div class="settings-group">${avail}</div>` : ""}
       <h2 style="margin-top:24px">Installed Providers</h2>
       <div class="settings-group">${provs || `<div class="setting-item"><small>No providers loaded.</small></div>`}</div>
     </section>`;
+}
+
+function closePlayer() {
+  const vid = document.getElementById("rs-video");
+  if (vid && appState.detail?.url && vid.duration > 0) {
+    dispatch({
+      type: "saveResume",
+      mediaUrl: appState.detail.url,
+      episodeData: activeEpisodeData,
+      positionMs: Math.floor(vid.currentTime * 1000),
+      durationMs: Math.floor(vid.duration * 1000),
+    });
+  }
+  showingPlayer = false;
+  render();
+}
+
+function renderPlayer() {
+  const links = appState.links || [];
+  const current = links[activeLinkIdx] || links[0];
+  if (!current) return "";
+  const qualityButtons = links
+    .map(
+      (l, idx) =>
+        `<button class="chip ${idx === activeLinkIdx ? "active" : ""}" onclick="activeLinkIdx=${idx};render()">${l.name || `${l.quality}p`}</button>`
+    )
+    .join("");
+  const tracks = (appState.subtitles || [])
+    .map((s) => `<track kind="subtitles" srclang="${s.lang}" label="${s.lang}" src="${s.url}" />`)
+    .join("");
+
+  return `
+    <div class="player-overlay">
+      <div class="player-topbar">
+        <div style="display:flex;align-items:center;gap:12px">
+          <button class="back-btn" style="margin:0" onclick="closePlayer()">← Close Player</button>
+          <strong>${appState.detail?.name || "Now Playing"}</strong>
+        </div>
+        <div style="display:flex;gap:8px">${qualityButtons}</div>
+      </div>
+      <video id="rs-video" class="player-video" src="${current.url}" controls autoplay>${tracks}</video>
+    </div>`;
 }
 
 function render() {
@@ -187,6 +262,7 @@ function render() {
   } else {
     html = renderSettings();
   }
+  if (showingPlayer) html += renderPlayer();
   if (toastMsg) html += `<div class="toast">${toastMsg}</div>`;
   view.innerHTML = html;
 }

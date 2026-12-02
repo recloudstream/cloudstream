@@ -7,8 +7,7 @@ use ruststream_core::error::RustStreamError;
 use ruststream_core::models::{
     Episode, ExtractorLink, HomePageList, HomePageResponse, LoadResponse, SearchResponse, TvType,
 };
-use ruststream_player::ExternalMpvBackend;
-use ruststream_plugins::PluginManager;
+use ruststream_player::InMemoryPlayer;
 use ruststream_storage::Storage;
 use tauri::State;
 
@@ -156,20 +155,13 @@ async fn dispatch(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let storage = Arc::new(Storage::open("ruststream.db").expect("open storage"));
-    let player = Arc::new(ExternalMpvBackend::default());
+    let player = Arc::new(InMemoryPlayer::default());
     let ctrl = tokio::runtime::Runtime::new()
         .expect("tokio runtime")
         .block_on(async {
-            let ctrl = AppController::new_with_deps(storage, player)
+            let ctrl = AppController::new_with_plugins_dir(storage, player, "plugins")
                 .await
                 .expect("init AppController");
-            if let Ok(mgr) = PluginManager::new("plugins") {
-                if let Ok(plugins) = mgr.load_all() {
-                    for p in plugins {
-                        ctrl.register_provider(p).await;
-                    }
-                }
-            }
             if ctrl.state().await.providers.is_empty() {
                 ctrl.register_provider(Arc::new(SampleCatalog)).await;
             }
