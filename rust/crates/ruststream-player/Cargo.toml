@@ -1,0 +1,11 @@
+[package]
+name = "ruststream-player"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+ruststream-core = { path = "../ruststream-core" }
+serde.workspace = true
+tokio.workspace = true

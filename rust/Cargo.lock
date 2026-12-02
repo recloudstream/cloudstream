@@ -2177,6 +2177,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ruststream-downloads"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "ruststream-core",
+ "serde",
+ "tokio",
+]
+
+[[package]]
 name = "ruststream-extractors"
 version = "0.1.0"
 dependencies = [
@@ -2192,6 +2202,16 @@ version = "0.1.0"
 dependencies = [
  "hickory-resolver",
  "reqwest",
+ "ruststream-core",
+ "serde",
+ "tokio",
+]
+
+[[package]]
+name = "ruststream-player"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
  "ruststream-core",
  "serde",
  "tokio",

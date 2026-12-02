@@ -1,0 +1,11 @@
+[package]
+name = "ruststream-downloads"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+reqwest.workspace = true
+ruststream-core = { path = "../ruststream-core" }
+serde.workspace = true
+tokio.workspace = true
