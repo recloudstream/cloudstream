@@ -1,0 +1,54 @@
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --accent: #f97316;
+  --text: #e6edf3;
+  --muted: #8b949e;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  min-height: 100vh;
+}
+.nav {
+  width: 210px;
+  background: var(--surface);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.brand { font-size: 1.25rem; font-weight: 700; color: var(--accent); margin-bottom: 12px; }
+.nav-btn {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.nav-btn.active, .nav-btn:focus-visible {
+  background: rgba(249, 115, 22, 0.16);
+  border-color: var(--accent);
+  outline: none;
+}
+main { flex: 1; padding: 24px; overflow-y: auto; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; }
+.card {
+  background: var(--surface);
+  border-radius: 10px;
+  padding: 12px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.card:focus-visible, .card:hover { border-color: var(--accent); outline: none; }
+@media (max-width: 720px) {
+  body { flex-direction: column-reverse; }
+  .nav { width: 100%; flex-direction: row; overflow-x: auto; }
+  .brand { display: none; }
+}

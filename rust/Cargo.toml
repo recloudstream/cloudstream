@@ -10,6 +10,7 @@ members = [
     "crates/ruststream-sync",
     "crates/ruststream-player",
     "crates/ruststream-downloads",
+    "crates/ruststream-app",
     "crates/ruststream-cli",
 ]
 

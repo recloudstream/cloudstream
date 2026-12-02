@@ -2152,6 +2152,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ruststream-app"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "ruststream-core",
+ "ruststream-downloads",
+ "ruststream-extractors",
+ "ruststream-http",
+ "ruststream-player",
+ "ruststream-storage",
+ "serde",
+ "tokio",
+]
+
+[[package]]
 name = "ruststream-cli"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,16 @@
+[package]
+name = "ruststream-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+ruststream-core = { path = "../ruststream-core" }
+ruststream-downloads = { path = "../ruststream-downloads" }
+ruststream-extractors = { path = "../ruststream-extractors" }
+ruststream-http = { path = "../ruststream-http" }
+ruststream-player = { path = "../ruststream-player" }
+ruststream-storage = { path = "../ruststream-storage" }
+serde.workspace = true
+tokio.workspace = true
