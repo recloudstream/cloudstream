@@ -1,0 +1,348 @@
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use ruststream_core::api::{MainApi, MainPageRequest, ProviderInfo};
+use ruststream_core::error::RustStreamError;
+use ruststream_core::models::{
+    ExtractorLink, HomePageResponse, LoadResponse, SearchResponse, TvType,
+};
+use ruststream_http::client::HttpClient;
+use serde::{Deserialize, Serialize};
+use wasmtime::{Engine, Instance, Memory, Module, Store, TypedFunc};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct RepoManifest {
+    pub name: String,
+    pub description: Option<String>,
+    pub manifest_version: u32,
+    pub plugin_lists: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PluginEntry {
+    pub name: String,
+    pub internal_name: String,
+    pub version: u32,
+    pub url: String,
+    pub description: Option<String>,
+    pub authors: Vec<String>,
+    pub language: Option<String>,
+    pub tv_types: Vec<TvType>,
+    pub icon_url: Option<String>,
+    pub status: i32,
+}
+
+/// Manages extension repositories and installed `.wasm` plugins on disk.
+pub struct PluginManager {
+    dir: PathBuf,
+}
+
+impl PluginManager {
+    pub fn new(dir: impl AsRef<Path>) -> Result<Self, RustStreamError> {
+        let dir = dir.as_ref().to_path_buf();
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| RustStreamError::ErrorLoading(format!("create plugins dir: {e}")))?;
+        Ok(Self { dir })
+    }
+
+    pub async fn fetch_repo(
+        &self,
+        http: &HttpClient,
+        url: &str,
+    ) -> Result<RepoManifest, RustStreamError> {
+        let body = http.get_text(url, None).await?;
+        serde_json::from_str(&body).map_err(|e| RustStreamError::Parse(e.to_string()))
+    }
+
+    pub async fn fetch_plugin_list(
+        &self,
+        http: &HttpClient,
+        url: &str,
+    ) -> Result<Vec<PluginEntry>, RustStreamError> {
+        let body = http.get_text(url, None).await?;
+        serde_json::from_str(&body).map_err(|e| RustStreamError::Parse(e.to_string()))
+    }
+
+    pub fn install_bytes(&self, internal_name: &str, wasm: &[u8]) -> Result<PathBuf, RustStreamError> {
+        let path = self.plugin_path(internal_name);
+        std::fs::write(&path, wasm)
+            .map_err(|e| RustStreamError::ErrorLoading(format!("write plugin: {e}")))?;
+        Ok(path)
+    }
+
+    pub fn uninstall(&self, internal_name: &str) -> Result<(), RustStreamError> {
+        let path = self.plugin_path(internal_name);
+        if path.exists() {
+            std::fs::remove_file(&path)
+                .map_err(|e| RustStreamError::ErrorLoading(format!("remove plugin: {e}")))?;
+        }
+        Ok(())
+    }
+
+    pub fn list_installed(&self) -> Result<Vec<String>, RustStreamError> {
+        let mut names = Vec::new();
+        for entry in std::fs::read_dir(&self.dir)
+            .map_err(|e| RustStreamError::ErrorLoading(format!("read plugins dir: {e}")))?
+        {
+            let path = entry
+                .map_err(|e| RustStreamError::ErrorLoading(e.to_string()))?
+                .path();
+            if path.extension().and_then(|s| s.to_str()) == Some("wasm") {
+                if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                    names.push(stem.to_string());
+                }
+            }
+        }
+        names.sort();
+        Ok(names)
+    }
+
+    pub fn load_all(&self) -> Result<Vec<Arc<dyn MainApi>>, RustStreamError> {
+        let mut out: Vec<Arc<dyn MainApi>> = Vec::new();
+        for name in self.list_installed()? {
+            let bytes = std::fs::read(self.plugin_path(&name))
+                .map_err(|e| RustStreamError::ErrorLoading(format!("read plugin `{name}`: {e}")))?;
+            out.push(Arc::new(WasmPlugin::from_bytes(&bytes)?));
+        }
+        Ok(out)
+    }
+
+    fn plugin_path(&self, internal_name: &str) -> PathBuf {
+        let safe: String = internal_name
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
+            .collect();
+        self.dir.join(format!("{safe}.wasm"))
+    }
+}
+
+struct WasmState {
+    store: Store<()>,
+    instance: Instance,
+    memory: Memory,
+    alloc: TypedFunc<i32, i32>,
+}
+
+/// Sandboxed WebAssembly plugin implementing `MainApi`.
+// shortcut: guest ABI uses pure JSON-in/JSON-out exports without host HTTP imports yet; add wasmtime Linker host_http_get when building real WASM provider crates.
+pub struct WasmPlugin {
+    info: ProviderInfo,
+    inner: Mutex<WasmState>,
+}
+
+impl WasmPlugin {
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, RustStreamError> {
+        let engine = Engine::default();
+        let module = Module::new(&engine, bytes)
+            .map_err(|e| RustStreamError::ErrorLoading(format!("compile wasm: {e}")))?;
+        let mut store = Store::new(&engine, ());
+        let instance = Instance::new(&mut store, &module, &[])
+            .map_err(|e| RustStreamError::ErrorLoading(format!("instantiate wasm: {e}")))?;
+        let memory = instance
+            .get_memory(&mut store, "memory")
+            .ok_or_else(|| RustStreamError::ErrorLoading("wasm missing `memory` export".into()))?;
+        let alloc = instance
+            .get_typed_func::<i32, i32>(&mut store, "alloc")
+            .map_err(|e| RustStreamError::ErrorLoading(format!("wasm missing `alloc`: {e}")))?;
+
+        let mut state = WasmState {
+            store,
+            instance,
+            memory,
+            alloc,
+        };
+        let info_fn = state
+            .instance
+            .get_typed_func::<(), i64>(&mut state.store, "rs_info")
+            .map_err(|e| RustStreamError::ErrorLoading(format!("wasm missing `rs_info`: {e}")))?;
+        let packed = info_fn
+            .call(&mut state.store, ())
+            .map_err(|e| RustStreamError::ErrorLoading(format!("rs_info trap: {e}")))?;
+        let info_json = read_packed(&state.memory, &state.store, packed)?;
+        let info: ProviderInfo =
+            serde_json::from_str(&info_json).map_err(|e| RustStreamError::Parse(e.to_string()))?;
+
+        Ok(Self {
+            info,
+            inner: Mutex::new(state),
+        })
+    }
+
+    fn call_json<Req: Serialize, Res: for<'de> Deserialize<'de>>(
+        &self,
+        export: &str,
+        req: &Req,
+    ) -> Result<Res, RustStreamError> {
+        let payload =
+            serde_json::to_vec(req).map_err(|e| RustStreamError::Parse(e.to_string()))?;
+        let mut guard = self
+            .inner
+            .lock()
+            .map_err(|_| RustStreamError::ErrorLoading("wasm mutex poisoned".into()))?;
+        let WasmState {
+            store,
+            instance,
+            memory,
+            alloc,
+        } = &mut *guard;
+
+        let func = instance
+            .get_typed_func::<(i32, i32), i64>(&mut *store, export)
+            .map_err(|e| RustStreamError::Unsupported(format!("wasm export `{export}`: {e}")))?;
+
+        let len = payload.len() as i32;
+        let ptr = alloc
+            .call(&mut *store, len)
+            .map_err(|e| RustStreamError::ErrorLoading(format!("alloc trap: {e}")))?;
+        memory
+            .write(&mut *store, ptr as usize, &payload)
+            .map_err(|e| RustStreamError::ErrorLoading(format!("wasm write: {e}")))?;
+
+        let packed = func
+            .call(&mut *store, (ptr, len))
+            .map_err(|e| RustStreamError::ErrorLoading(format!("{export} trap: {e}")))?;
+        let out = read_packed(memory, store, packed)?;
+        serde_json::from_str(&out).map_err(|e| RustStreamError::Parse(e.to_string()))
+    }
+}
+
+fn read_packed(memory: &Memory, store: &Store<()>, packed: i64) -> Result<String, RustStreamError> {
+    let ptr = ((packed as u64) >> 32) as usize;
+    let len = ((packed as u64) & 0xFFFF_FFFF) as usize;
+    let mut buf = vec![0u8; len];
+    memory
+        .read(store, ptr, &mut buf)
+        .map_err(|e| RustStreamError::ErrorLoading(format!("wasm read: {e}")))?;
+    String::from_utf8(buf).map_err(|e| RustStreamError::Parse(e.to_string()))
+}
+
+#[derive(Serialize)]
+struct PageSearchReq<'a> {
+    query: &'a str,
+    page: u32,
+}
+
+#[derive(Serialize)]
+struct MainPageReq<'a> {
+    page: u32,
+    request: &'a MainPageRequest,
+}
+
+#[async_trait]
+impl MainApi for WasmPlugin {
+    fn info(&self) -> ProviderInfo {
+        self.info.clone()
+    }
+
+    async fn get_main_page(
+        &self,
+        page: u32,
+        request: &MainPageRequest,
+    ) -> Result<HomePageResponse, RustStreamError> {
+        self.call_json("rs_get_main_page", &MainPageReq { page, request })
+    }
+
+    async fn search(&self, query: &str, page: u32) -> Result<Vec<SearchResponse>, RustStreamError> {
+        self.call_json("rs_search", &PageSearchReq { query, page })
+    }
+
+    async fn load(&self, url: &str) -> Result<LoadResponse, RustStreamError> {
+        self.call_json("rs_load", &url)
+    }
+
+    async fn load_links(&self, data: &str) -> Result<Vec<ExtractorLink>, RustStreamError> {
+        self.call_json("rs_load_links", &data)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ruststream_core::api::MainApi;
+    use ruststream_core::models::TvType;
+
+    #[test]
+    fn parses_cloudstream_repo_and_plugin_list_json() {
+        let repo_json = r#"{
+            "name": "English Providers",
+            "description": "Main repo",
+            "manifestVersion": 1,
+            "pluginLists": ["https://example.com/plugins.json"]
+        }"#;
+        let repo: RepoManifest = serde_json::from_str(repo_json).unwrap();
+        assert_eq!(repo.name, "English Providers");
+        assert_eq!(repo.plugin_lists.len(), 1);
+
+        let plugins_json = r#"[{
+            "name": "SampleProvider",
+            "internalName": "SampleProvider",
+            "version": 3,
+            "url": "https://example.com/sample.wasm",
+            "language": "en",
+            "tvTypes": ["Movie", "TvSeries"],
+            "status": 1
+        }]"#;
+        let entries: Vec<PluginEntry> = serde_json::from_str(plugins_json).unwrap();
+        assert_eq!(entries[0].internal_name, "SampleProvider");
+        assert_eq!(entries[0].tv_types, vec![TvType::Movie, TvType::TvSeries]);
+    }
+
+    #[tokio::test]
+    async fn wasm_plugin_executes_info_and_search_guest_exports() {
+        let info_json = r#"{"name":"WasmMock","mainUrl":"https://wasm.test","lang":"en","supportedTypes":["Movie"],"hasMainPage":false}"#;
+        let search_json = r#"[{"name":"Wasm Hit","url":"https://wasm.test/1","apiName":"WasmMock","type":"Movie"}]"#;
+
+        let wat_src = format!(
+            r#"(module
+                (memory (export "memory") 1)
+                (data (i32.const 1024) "{info_escaped}")
+                (data (i32.const 2048) "{search_escaped}")
+                (global $bump (mut i32) (i32.const 4096))
+                (func (export "alloc") (param $len i32) (result i32)
+                    (local $ptr i32)
+                    (local.set $ptr (global.get $bump))
+                    (global.set $bump (i32.add (global.get $bump) (local.get $len)))
+                    (local.get $ptr))
+                (func (export "rs_info") (result i64)
+                    (i64.or
+                        (i64.shl (i64.const 1024) (i64.const 32))
+                        (i64.const {info_len})))
+                (func (export "rs_search") (param i32 i32) (result i64)
+                    (i64.or
+                        (i64.shl (i64.const 2048) (i64.const 32))
+                        (i64.const {search_len})))
+            )"#,
+            info_escaped = info_json.replace('"', "\\\""),
+            info_len = info_json.len(),
+            search_escaped = search_json.replace('"', "\\\""),
+            search_len = search_json.len(),
+        );
+
+        let wasm_bytes = wat::parse_str(&wat_src).unwrap();
+        let plugin = WasmPlugin::from_bytes(&wasm_bytes).unwrap();
+        assert_eq!(plugin.info().name, "WasmMock");
+
+        let hits = plugin.search("matrix", 1).await.unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].name, "Wasm Hit");
+    }
+
+    #[test]
+    fn plugin_manager_installs_lists_and_uninstalls_local_wasm() {
+        let dir = std::env::temp_dir().join(format!("ruststream_plug_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mgr = PluginManager::new(&dir).unwrap();
+
+        let wasm = wat::parse_str(r#"(module (memory (export "memory") 1) (data (i32.const 0) "{\"name\":\"Local\",\"mainUrl\":\"https://l.test\",\"lang\":\"en\",\"supportedTypes\":[],\"hasMainPage\":false}") (func (export "alloc") (param i32) (result i32) (i32.const 1024)) (func (export "rs_info") (result i64) (i64.const 95)))"#).unwrap();
+        mgr.install_bytes("Local", &wasm).unwrap();
+        assert_eq!(mgr.list_installed().unwrap(), vec!["Local".to_string()]);
+        assert_eq!(mgr.load_all().unwrap().len(), 1);
+
+        mgr.uninstall("Local").unwrap();
+        assert!(mgr.list_installed().unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
