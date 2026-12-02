@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/ruststream-core",
     "crates/ruststream-http",
+    "crates/ruststream-storage",
     "crates/ruststream-cli",
 ]
 
@@ -16,6 +17,7 @@ async-trait = "0.1"
 clap = { version = "4", features = ["derive"] }
 hickory-resolver = { version = "0.24", features = ["dns-over-https-rustls"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "cookies", "gzip", "brotli", "json"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
 scraper = "0.20"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
