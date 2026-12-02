@@ -174,12 +174,13 @@ function renderSettings() {
   const avail = (appState.availablePlugins || [])
     .map((p) => {
       const installed = (appState.installedPlugins || []).includes(p.internalName);
+      const isCs3 = (p.url || "").toLowerCase().endsWith(".cs3");
       return `<div class="setting-item">
-        <div><strong>${p.name}</strong><small>v${p.version} · ${p.language || "universal"}</small></div>
+        <div><strong>${p.name}</strong> <span class="pill">${isCs3 ? ".cs3 (Legacy)" : ".wasm"}</span><small>v${p.version} · ${p.language || "universal"}</small></div>
         ${
           installed
             ? `<button class="btn btn-secondary" onclick='dispatch({type:"uninstallPlugin",internalName:${JSON.stringify(p.internalName)}})'>Uninstall</button>`
-            : `<button class="btn btn-primary" onclick='dispatch({type:"installPlugin",internalName:${JSON.stringify(p.internalName)},url:${JSON.stringify(p.url)}})'>Install</button>`
+            : `<button class="btn ${isCs3 ? "btn-secondary" : "btn-primary"}" onclick='dispatch({type:"installPlugin",internalName:${JSON.stringify(p.internalName)},url:${JSON.stringify(p.url)}})'>${isCs3 ? "Legacy .cs3" : "Install"}</button>`
         }
       </div>`;
     })
@@ -193,9 +194,9 @@ function renderSettings() {
         <div class="setting-item"><div><strong>Playback Engine</strong><small>In-App HTML5 Player + SQLite Resume</small></div><span class="pill">Built-in</span></div>
         <div class="setting-item"><div><strong>Storage</strong><small>SQLite (ruststream.db)</small></div><span class="pill">Ready</span></div>
       </div>
-      <h2 style="margin-top:24px">Add Extension Repository (.wasm)</h2>
+      <h2 style="margin-top:24px">Add Extension Repository (GitHub / repo.json)</h2>
       <div class="search-bar" style="padding:10px 0">
-        <input id="repo-url" class="search-input" placeholder="https://example.com/repo.json" />
+        <input id="repo-url" class="search-input" placeholder="https://github.com/phisher98/cloudstream-extensions-phisher" />
         <button class="btn btn-primary" onclick="const u=document.getElementById('repo-url').value;if(u)dispatch({type:'addRepo',url:u})">Add Repo</button>
       </div>
       ${avail ? `<div class="settings-group">${avail}</div>` : ""}

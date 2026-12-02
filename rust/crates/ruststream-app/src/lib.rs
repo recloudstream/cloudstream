@@ -12,7 +12,7 @@ use ruststream_downloads::{DownloadJob, DownloadManager};
 use ruststream_extractors::register_builtin_extractors;
 use ruststream_http::client::{HttpClient, HttpConfig};
 use ruststream_player::{PlaybackState, PlayerBackend, PlayerCommand};
-use ruststream_plugins::{PluginEntry, PluginManager, WasmPlugin};
+use ruststream_plugins::{is_legacy_cs3, PluginEntry, PluginManager, WasmPlugin};
 use ruststream_storage::{Bookmark, ResumePosition, Storage, WatchStatus};
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
@@ -255,7 +255,7 @@ impl AppController {
             }
             AppEvent::AddRepo { url } => {
                 let mgr = PluginManager::new(&self.plugins_dir)?;
-                let repo = mgr.fetch_repo(&self.http, &url).await?;
+                let repo = mgr.fetch_repo_smart(&self.http, &url).await?;
                 let mut entries = Vec::new();
                 for list_url in &repo.plugin_lists {
                     if let Ok(mut list) = mgr.fetch_plugin_list(&self.http, list_url).await {
@@ -274,7 +274,17 @@ impl AppController {
                 st.available_plugins = entries;
             }
             AppEvent::InstallPlugin { internal_name, url } => {
+                if is_legacy_cs3(&url, &[]) {
+                    return Err(RustStreamError::Unsupported(
+                        "Legacy .cs3 plugins use Android DEX bytecode and require a JVM/dex2jar bridge; only .wasm plugins run natively.".into(),
+                    ));
+                }
                 let bytes = self.http.get_bytes(&url).await?;
+                if is_legacy_cs3(&url, &bytes) {
+                    return Err(RustStreamError::Unsupported(
+                        "Legacy .cs3 plugins use Android DEX bytecode and require a JVM/dex2jar bridge; only .wasm plugins run natively.".into(),
+                    ));
+                }
                 let mgr = PluginManager::new(&self.plugins_dir)?;
                 mgr.install_bytes(&internal_name, &bytes)?;
                 let plugin = WasmPlugin::from_bytes_with_http(&bytes, self.http.clone())?;

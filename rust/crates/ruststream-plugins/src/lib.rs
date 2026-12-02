@@ -35,6 +35,29 @@ pub struct PluginEntry {
     pub status: i32,
 }
 
+/// Normalize a GitHub repo URL (e.g. `https://github.com/owner/repo`) into raw `repo.json` candidate URLs.
+pub fn resolve_repo_url_candidates(url: &str) -> Vec<String> {
+    let trimmed = url.trim().trim_end_matches('/');
+    if let Some(rest) = trimmed.strip_prefix("https://github.com/") {
+        let parts: Vec<&str> = rest.split('/').collect();
+        if parts.len() == 2 && !parts[0].is_empty() && !parts[1].is_empty() {
+            let (owner, repo) = (parts[0], parts[1]);
+            return vec![
+                format!("https://raw.githubusercontent.com/{owner}/{repo}/builds/repo.json"),
+                format!("https://raw.githubusercontent.com/{owner}/{repo}/master/repo.json"),
+                format!("https://raw.githubusercontent.com/{owner}/{repo}/main/repo.json"),
+            ];
+        }
+    }
+    vec![trimmed.to_string()]
+}
+
+/// Detect legacy CloudStream `.cs3` (ZIP/Android DEX) plugins by URL or magic bytes.
+pub fn is_legacy_cs3(url: &str, bytes: &[u8]) -> bool {
+    let lower = url.trim().to_ascii_lowercase();
+    lower.ends_with(".cs3") || bytes.starts_with(b"PK\x03\x04")
+}
+
 /// Manages extension repositories and installed `.wasm` plugins on disk.
 pub struct PluginManager {
     dir: PathBuf,
@@ -55,6 +78,21 @@ impl PluginManager {
     ) -> Result<RepoManifest, RustStreamError> {
         let body = http.get_text(url, None).await?;
         serde_json::from_str(&body).map_err(|e| RustStreamError::Parse(e.to_string()))
+    }
+
+    pub async fn fetch_repo_smart(
+        &self,
+        http: &HttpClient,
+        url: &str,
+    ) -> Result<RepoManifest, RustStreamError> {
+        let mut last_err = RustStreamError::Parse("no repo URL candidates".into());
+        for candidate in resolve_repo_url_candidates(url) {
+            match self.fetch_repo(http, &candidate).await {
+                Ok(repo) => return Ok(repo),
+                Err(e) => last_err = e,
+            }
+        }
+        Err(last_err)
     }
 
     pub async fn fetch_plugin_list(
@@ -452,5 +490,22 @@ mod tests {
         let hits = plugin.search("anything", 1).await.unwrap();
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].name, "FromHTTP");
+    }
+
+    #[test]
+    fn resolves_github_repo_url_to_raw_repo_json_candidates() {
+        let urls = resolve_repo_url_candidates("https://github.com/phisher98/cloudstream-extensions-phisher");
+        assert!(urls.contains(&"https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/master/repo.json".to_string()));
+        assert!(urls.contains(&"https://raw.githubusercontent.com/phisher98/cloudstream-extensions-phisher/builds/repo.json".to_string()));
+
+        let direct = resolve_repo_url_candidates("https://example.com/repo.json");
+        assert_eq!(direct, vec!["https://example.com/repo.json".to_string()]);
+    }
+
+    #[test]
+    fn detects_legacy_cs3_plugin_urls_and_zip_bytes() {
+        assert!(is_legacy_cs3("https://example.com/Phisher.cs3", b""));
+        assert!(is_legacy_cs3("https://example.com/plugin", b"PK\x03\x04dummy"));
+        assert!(!is_legacy_cs3("https://example.com/plugin.wasm", b"\0asm\x01\0\0\0"));
     }
 }
