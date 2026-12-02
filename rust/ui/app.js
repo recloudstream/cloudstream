@@ -32,8 +32,12 @@ function notify(msg) {
 }
 
 async function dispatch(event) {
-  if (!invoke) return;
+  if (!invoke) {
+    notify("Tauri IPC unavailable (window.__TAURI__ missing)");
+    return;
+  }
   try {
+    if (event.type === "addRepo") notify("Fetching repository...");
     appState = await invoke("dispatch", { event });
     if (event.type === "loadDetail") showingDetail = true;
     if (event.type === "playEpisode") {
@@ -42,7 +46,9 @@ async function dispatch(event) {
       showingPlayer = true;
     }
     if (event.type === "toggleBookmark") notify("Updated library bookmark");
-    if (event.type === "addRepo") notify("Repository loaded");
+    if (event.type === "addRepo") {
+      notify(`Loaded ${appState.availablePlugins?.length || 0} plugins`);
+    }
     if (event.type === "installPlugin") notify("Plugin installed");
     render();
   } catch (err) {
