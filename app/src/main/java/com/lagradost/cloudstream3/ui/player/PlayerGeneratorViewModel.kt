@@ -303,10 +303,8 @@ class PlayerGeneratorViewModel : ViewModel() {
         currentSubtitleJob = languageTag to viewModelScope.launchSafe {
             state.subtitles.filter { it.matchesLanguageCode(languageTag) }.map {
                 async {
-                    runCatching {
-                        semaphore.withPermit {
-                            it.fetchIsResponsive()
-                        }
+                    semaphore.withPermit {
+                        it.fetchIsResponsive()
                     }
                 }
             }.awaitAll()
