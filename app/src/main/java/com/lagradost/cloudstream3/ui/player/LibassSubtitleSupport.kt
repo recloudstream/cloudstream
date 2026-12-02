@@ -40,14 +40,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
 
 /**
- * Renders ASS/SSA subtitles with libass (built from source, see src/main/cpp) in a view on top of
- * the video, like mpv and VLC do. Other subtitle formats keep using the normal pipeline.
+ * Renders ASS/SSA subtitles with libass (bindings from https://github.com/recloudstream/libass,
+ * see [LibassNative]) in a view on top of the video, like mpv and VLC do. Other subtitle
+ * formats keep using the normal pipeline.
  *
  * Handles external .ass/.ssa files (see [CustomDecoder]) and ASS tracks embedded in MKV together
  * with their attached fonts (see [UpdatedMatroskaExtractor]).
  *
- * libass is not thread safe, every native call goes through [nativeLock].
- * Rendering is done on its own thread and the main thread never takes the lock.
+ * libass is not thread safe, every native call of every instance goes through [nativeLock].
+ * Rendering is done on its own thread, the main thread only takes the lock in [createIfEnabled].
  */
 @OptIn(UnstableApi::class)
 class LibassSubtitleSupport private constructor(
@@ -58,6 +59,12 @@ class LibassSubtitleSupport private constructor(
         private const val TAG = "LibassSupport"
         private const val COMMA = ','.code.toByte()
         private val trackPrefixRegex = Regex("""^\d+:""")
+
+        /**
+         * Shared by every instance, not one per instance: an old instance can still be freeing
+         * its native objects on its render thread while a new one is being created or used.
+         */
+        private val nativeLock = Any()
 
         // Avoid rendering at full 4K on TVs, the bitmap gets scaled instead
         private const val MAX_RENDER_PIXELS = 1920 * 1080
@@ -83,26 +90,30 @@ class LibassSubtitleSupport private constructor(
             if (!isEnabled(context) || LibassNative.load().isFailure) {
                 return null
             }
-            return try {
-                val library = LibassNative.libraryInit()
-                if (library == 0L) return null
-                val defaultFont = DEFAULT_FONTS.firstOrNull { File(it).canRead() }
-                val renderer = LibassNative.rendererInit(library, defaultFont)
-                if (renderer == 0L) {
-                    LibassNative.libraryDone(library)
-                    return null
+            val defaultFont = DEFAULT_FONTS.firstOrNull { File(it).canRead() }
+            return synchronized(nativeLock) {
+                var library = 0L
+                var renderer = 0L
+                try {
+                    library = LibassNative.libraryInit()
+                    if (library != 0L) renderer = LibassNative.rendererInit(library, defaultFont)
+                    if (renderer != 0L) return@synchronized LibassSubtitleSupport(library, renderer)
+                } catch (t: Throwable) {
+                    logError(t)
                 }
-                LibassSubtitleSupport(library, renderer)
-            } catch (t: Throwable) {
-                logError(t)
+                // Something failed, free whatever was created so far
+                try {
+                    if (renderer != 0L) LibassNative.rendererDone(renderer)
+                    if (library != 0L) LibassNative.libraryDone(library)
+                } catch (t: Throwable) {
+                    logError(t)
+                }
                 null
             }
         }
 
         private fun String.stripMergeId(): String = this.replace(trackPrefixRegex, "")
     }
-
-    private val nativeLock = Any()
 
     /** compareAndSet makes sure release() only frees the native objects once */
     private val isReleased = AtomicBoolean(false)
