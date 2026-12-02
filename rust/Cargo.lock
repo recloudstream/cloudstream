@@ -2233,6 +2233,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ruststream-sync"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "ruststream-core",
+ "ruststream-http",
+ "ruststream-storage",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
