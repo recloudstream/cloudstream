@@ -1,4 +1,7 @@
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -104,18 +107,21 @@ impl PluginManager {
         serde_json::from_str(&body).map_err(|e| RustStreamError::Parse(e.to_string()))
     }
 
-    pub fn install_bytes(&self, internal_name: &str, wasm: &[u8]) -> Result<PathBuf, RustStreamError> {
-        let path = self.plugin_path(internal_name);
-        std::fs::write(&path, wasm)
+    pub fn install_bytes(&self, internal_name: &str, bytes: &[u8]) -> Result<PathBuf, RustStreamError> {
+        let ext = if is_legacy_cs3("", bytes) { "cs3" } else { "wasm" };
+        let path = self.plugin_path_ext(internal_name, ext);
+        std::fs::write(&path, bytes)
             .map_err(|e| RustStreamError::ErrorLoading(format!("write plugin: {e}")))?;
         Ok(path)
     }
 
     pub fn uninstall(&self, internal_name: &str) -> Result<(), RustStreamError> {
-        let path = self.plugin_path(internal_name);
-        if path.exists() {
-            std::fs::remove_file(&path)
-                .map_err(|e| RustStreamError::ErrorLoading(format!("remove plugin: {e}")))?;
+        for ext in ["wasm", "cs3", "jar"] {
+            let path = self.plugin_path_ext(internal_name, ext);
+            if path.exists() {
+                std::fs::remove_file(&path)
+                    .map_err(|e| RustStreamError::ErrorLoading(format!("remove plugin: {e}")))?;
+            }
         }
         Ok(())
     }
@@ -128,9 +134,12 @@ impl PluginManager {
             let path = entry
                 .map_err(|e| RustStreamError::ErrorLoading(e.to_string()))?
                 .path();
-            if path.extension().and_then(|s| s.to_str()) == Some("wasm") {
+            let ext = path.extension().and_then(|s| s.to_str());
+            if matches!(ext, Some("wasm") | Some("cs3")) {
                 if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
-                    names.push(stem.to_string());
+                    if !names.iter().any(|n| n == stem) {
+                        names.push(stem.to_string());
+                    }
                 }
             }
         }
@@ -139,21 +148,313 @@ impl PluginManager {
     }
 
     pub fn load_all(&self) -> Result<Vec<Arc<dyn MainApi>>, RustStreamError> {
+        self.load_all_with_bridge(Arc::new(Cs3Bridge::new()))
+    }
+
+    pub fn load_all_with_bridge(
+        &self,
+        bridge: Arc<Cs3Bridge>,
+    ) -> Result<Vec<Arc<dyn MainApi>>, RustStreamError> {
         let mut out: Vec<Arc<dyn MainApi>> = Vec::new();
         for name in self.list_installed()? {
-            let bytes = std::fs::read(self.plugin_path(&name))
-                .map_err(|e| RustStreamError::ErrorLoading(format!("read plugin `{name}`: {e}")))?;
-            out.push(Arc::new(WasmPlugin::from_bytes(&bytes)?));
+            let wasm_path = self.plugin_path_ext(&name, "wasm");
+            if wasm_path.exists() {
+                match std::fs::read(&wasm_path)
+                    .map_err(|e| RustStreamError::ErrorLoading(format!("read plugin `{name}`: {e}")))
+                    .and_then(|bytes| WasmPlugin::from_bytes(&bytes))
+                {
+                    Ok(plugin) => out.push(Arc::new(plugin)),
+                    Err(e) => eprintln!("skipping plugin `{name}`: {e}"),
+                }
+                continue;
+            }
+            let cs3_path = self.plugin_path_ext(&name, "cs3");
+            if cs3_path.exists() {
+                match Cs3Plugin::load_with_bridge(cs3_path, bridge.clone()) {
+                    Ok(plugin) => out.push(Arc::new(plugin)),
+                    Err(e) => eprintln!("skipping .cs3 plugin `{name}`: {e}"),
+                }
+            }
         }
         Ok(out)
     }
 
-    fn plugin_path(&self, internal_name: &str) -> PathBuf {
+    fn plugin_path_ext(&self, internal_name: &str, ext: &str) -> PathBuf {
         let safe: String = internal_name
             .chars()
             .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
             .collect();
-        self.dir.join(format!("{safe}.wasm"))
+        self.dir.join(format!("{safe}.{ext}"))
+    }
+}
+
+struct BridgeProc {
+    _child: Child,
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+}
+
+/// Shared lazy-started JVM sidecar for running legacy `.cs3` plugins via `cs3-bridge`.
+pub struct Cs3Bridge {
+    proc: Mutex<Option<BridgeProc>>,
+    next_id: AtomicU64,
+}
+
+impl Default for Cs3Bridge {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Cs3Bridge {
+    pub fn new() -> Self {
+        Self {
+            proc: Mutex::new(None),
+            next_id: AtomicU64::new(1),
+        }
+    }
+
+    fn find_java() -> String {
+        if let Ok(j) = std::env::var("RUSTSTREAM_JAVA") {
+            if !j.trim().is_empty() {
+                return j;
+            }
+        }
+        let exe_name = if cfg!(windows) { "java.exe" } else { "java" };
+        if let Ok(home) = std::env::var("JAVA_HOME") {
+            let candidate = PathBuf::from(home).join("bin").join(exe_name);
+            if candidate.exists() {
+                return candidate.to_string_lossy().into_owned();
+            }
+        }
+        if cfg!(windows) {
+            if let Ok(entries) = std::fs::read_dir(r"C:\Program Files\Eclipse Adoptium") {
+                for entry in entries.flatten() {
+                    let candidate = entry.path().join("bin").join("java.exe");
+                    if candidate.exists() {
+                        return candidate.to_string_lossy().into_owned();
+                    }
+                }
+            }
+        }
+        "java".to_string()
+    }
+
+    fn find_bridge_lib_dir() -> Result<PathBuf, RustStreamError> {
+        if let Ok(dir) = std::env::var("RUSTSTREAM_CS3_BRIDGE_DIR") {
+            let p = PathBuf::from(dir);
+            if p.is_dir() {
+                return Ok(p);
+            }
+        }
+        let mut candidates = Vec::new();
+        if let Ok(exe) = std::env::current_exe() {
+            for dir in exe.ancestors().skip(1) {
+                candidates.push(dir.join("cs3-bridge").join("lib"));
+                candidates.push(dir.join("lib"));
+                candidates.push(
+                    dir.join("cs3-bridge")
+                        .join("build")
+                        .join("install")
+                        .join("cs3-bridge")
+                        .join("lib"),
+                );
+            }
+        }
+        if let Ok(cwd) = std::env::current_dir() {
+            for dir in cwd.ancestors() {
+                candidates.push(
+                    dir.join("cs3-bridge")
+                        .join("build")
+                        .join("install")
+                        .join("cs3-bridge")
+                        .join("lib"),
+                );
+            }
+        }
+        candidates
+            .into_iter()
+            .find(|p| p.is_dir())
+            .ok_or_else(|| {
+                RustStreamError::ErrorLoading(
+                    "cs3-bridge lib directory not found (run `./gradlew :cs3-bridge:installDist`)".into(),
+                )
+            })
+    }
+
+    fn call<Res: for<'de> Deserialize<'de>>(
+        &self,
+        req: serde_json::Value,
+    ) -> Result<Res, RustStreamError> {
+        let mut guard = self
+            .proc
+            .lock()
+            .map_err(|_| RustStreamError::ErrorLoading("cs3 bridge mutex poisoned".into()))?;
+
+        if guard.is_none() {
+            let java = Self::find_java();
+            let lib_dir = Self::find_bridge_lib_dir()?;
+            let cp = format!("{}/*", lib_dir.to_string_lossy());
+            let mut cmd = Command::new(&java);
+            cmd.arg("-Xmx256m")
+                .arg("-cp")
+                .arg(&cp)
+                .arg("com.ruststream.cs3.BridgeMainKt")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::inherit());
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                cmd.creation_flags(0x0800_0000);
+            }
+            let mut child = cmd
+                .spawn()
+                .map_err(|e| RustStreamError::ErrorLoading(format!("spawn java `{java}`: {e}")))?;
+
+            let stdin = child
+                .stdin
+                .take()
+                .ok_or_else(|| RustStreamError::ErrorLoading("cs3 bridge missing stdin".into()))?;
+            let stdout = child
+                .stdout
+                .take()
+                .ok_or_else(|| RustStreamError::ErrorLoading("cs3 bridge missing stdout".into()))?;
+            *guard = Some(BridgeProc {
+                _child: child,
+                stdin,
+                stdout: BufReader::new(stdout),
+            });
+        }
+
+        let proc = guard.as_mut().expect("bridge initialized");
+        let mut line = serde_json::to_string(&req).map_err(|e| RustStreamError::Parse(e.to_string()))?;
+        line.push('\n');
+        if let Err(e) = proc.stdin.write_all(line.as_bytes()).and_then(|_| proc.stdin.flush()) {
+            *guard = None;
+            return Err(RustStreamError::ErrorLoading(format!("cs3 bridge write failed: {e}")));
+        }
+
+        let mut resp_line = String::new();
+        if let Err(e) = proc.stdout.read_line(&mut resp_line) {
+            *guard = None;
+            return Err(RustStreamError::ErrorLoading(format!("cs3 bridge read failed: {e}")));
+        }
+        if resp_line.trim().is_empty() {
+            *guard = None;
+            return Err(RustStreamError::ErrorLoading("cs3 bridge exited unexpectedly".into()));
+        }
+
+        #[derive(Deserialize)]
+        struct BridgeResp<T> {
+            ok: bool,
+            result: Option<T>,
+            error: Option<String>,
+        }
+
+        let resp: BridgeResp<Res> =
+            serde_json::from_str(&resp_line).map_err(|e| RustStreamError::Parse(e.to_string()))?;
+        if resp.ok {
+            resp.result
+                .ok_or_else(|| RustStreamError::Parse("cs3 bridge returned null result".into()))
+        } else {
+            Err(RustStreamError::ErrorLoading(
+                resp.error.unwrap_or_else(|| "unknown cs3 bridge error".into()),
+            ))
+        }
+    }
+
+    fn next_req_id(&self) -> u64 {
+        self.next_id.fetch_add(1, Ordering::Relaxed)
+    }
+}
+
+/// Legacy `.cs3` plugin executed through the lightweight `Cs3Bridge` JVM sidecar.
+pub struct Cs3Plugin {
+    info: ProviderInfo,
+    path: PathBuf,
+    bridge: Arc<Cs3Bridge>,
+}
+
+impl Cs3Plugin {
+    pub fn load_with_bridge(
+        path: impl Into<PathBuf>,
+        bridge: Arc<Cs3Bridge>,
+    ) -> Result<Self, RustStreamError> {
+        let path = path.into();
+        let info: ProviderInfo = bridge.call(serde_json::json!({
+            "id": bridge.next_req_id(),
+            "op": "load_plugin",
+            "path": path.to_string_lossy(),
+        }))?;
+        Ok(Self { info, path, bridge })
+    }
+}
+
+#[async_trait]
+impl MainApi for Cs3Plugin {
+    fn info(&self) -> ProviderInfo {
+        self.info.clone()
+    }
+
+    async fn get_main_page(
+        &self,
+        page: u32,
+        request: &MainPageRequest,
+    ) -> Result<HomePageResponse, RustStreamError> {
+        let bridge = self.bridge.clone();
+        let req = serde_json::json!({
+            "id": bridge.next_req_id(),
+            "op": "get_main_page",
+            "path": self.path.to_string_lossy(),
+            "page": page,
+            "requestName": request.name,
+            "requestData": request.data,
+            "horizontalImages": request.horizontal_images,
+        });
+        tokio::task::spawn_blocking(move || bridge.call(req))
+            .await
+            .map_err(|e| RustStreamError::ErrorLoading(format!("cs3 bridge task: {e}")))?
+    }
+
+    async fn search(&self, query: &str, page: u32) -> Result<Vec<SearchResponse>, RustStreamError> {
+        let bridge = self.bridge.clone();
+        let req = serde_json::json!({
+            "id": bridge.next_req_id(),
+            "op": "search",
+            "path": self.path.to_string_lossy(),
+            "query": query,
+            "page": page,
+        });
+        tokio::task::spawn_blocking(move || bridge.call(req))
+            .await
+            .map_err(|e| RustStreamError::ErrorLoading(format!("cs3 bridge task: {e}")))?
+    }
+
+    async fn load(&self, url: &str) -> Result<LoadResponse, RustStreamError> {
+        let bridge = self.bridge.clone();
+        let req = serde_json::json!({
+            "id": bridge.next_req_id(),
+            "op": "load",
+            "path": self.path.to_string_lossy(),
+            "url": url,
+        });
+        tokio::task::spawn_blocking(move || bridge.call(req))
+            .await
+            .map_err(|e| RustStreamError::ErrorLoading(format!("cs3 bridge task: {e}")))?
+    }
+
+    async fn load_links(&self, data: &str) -> Result<Vec<ExtractorLink>, RustStreamError> {
+        let bridge = self.bridge.clone();
+        let req = serde_json::json!({
+            "id": bridge.next_req_id(),
+            "op": "load_links",
+            "path": self.path.to_string_lossy(),
+            "data": data,
+        });
+        tokio::task::spawn_blocking(move || bridge.call(req))
+            .await
+            .map_err(|e| RustStreamError::ErrorLoading(format!("cs3 bridge task: {e}")))?
     }
 }
 
@@ -507,5 +808,52 @@ mod tests {
         assert!(is_legacy_cs3("https://example.com/Phisher.cs3", b""));
         assert!(is_legacy_cs3("https://example.com/plugin", b"PK\x03\x04dummy"));
         assert!(!is_legacy_cs3("https://example.com/plugin.wasm", b"\0asm\x01\0\0\0"));
+    }
+
+    #[test]
+    fn parses_real_world_cloudstream_tv_types() {
+        let plugins_json = r#"[{
+            "name": "Anichi",
+            "internalName": "Anichi",
+            "version": 31,
+            "url": "https://example.com/Anichi.cs3",
+            "language": "en",
+            "tvTypes": ["AnimeMovie", "Anime", "OVA", "NSFW", "Music", "All", "Movie,Anime,Cartoon"],
+            "status": 1
+        }]"#;
+        let entries: Vec<PluginEntry> = serde_json::from_str(plugins_json).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(
+            entries[0].tv_types,
+            vec![
+                TvType::AnimeMovie,
+                TvType::Anime,
+                TvType::Ova,
+                TvType::Nsfw,
+                TvType::Audio,
+                TvType::Others,
+                TvType::Others,
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn sample_wasm_provider_executes_full_main_api() {
+        let wasm = include_bytes!("../../../extensions/SampleWasmProvider.wasm");
+        let plugin = WasmPlugin::from_bytes(wasm).unwrap();
+        assert_eq!(plugin.info().name, "SampleWasmProvider");
+
+        let home = plugin.get_main_page(1, &MainPageRequest::default()).await.unwrap();
+        assert_eq!(home.items[0].list.len(), 1);
+
+        let hits = plugin.search("bunny", 1).await.unwrap();
+        assert_eq!(hits.len(), 1);
+
+        let detail = plugin.load(&hits[0].url).await.unwrap();
+        assert_eq!(detail.episodes.len(), 1);
+
+        let links = plugin.load_links(&detail.episodes[0].data).await.unwrap();
+        assert_eq!(links.len(), 1);
+        assert!(links[0].url.ends_with(".mp4"));
     }
 }

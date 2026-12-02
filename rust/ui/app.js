@@ -182,11 +182,11 @@ function renderSettings() {
       const installed = (appState.installedPlugins || []).includes(p.internalName);
       const isCs3 = (p.url || "").toLowerCase().endsWith(".cs3");
       return `<div class="setting-item">
-        <div><strong>${p.name}</strong> <span class="pill">${isCs3 ? ".cs3 (Legacy)" : ".wasm"}</span><small>v${p.version} · ${p.language || "universal"}</small></div>
+        <div><strong>${p.name}</strong> <span class="pill">${isCs3 ? ".cs3" : ".wasm"}</span><small>v${p.version} · ${p.language || "universal"}</small></div>
         ${
           installed
             ? `<button class="btn btn-secondary" onclick='dispatch({type:"uninstallPlugin",internalName:${JSON.stringify(p.internalName)}})'>Uninstall</button>`
-            : `<button class="btn ${isCs3 ? "btn-secondary" : "btn-primary"}" onclick='dispatch({type:"installPlugin",internalName:${JSON.stringify(p.internalName)},url:${JSON.stringify(p.url)}})'>${isCs3 ? "Legacy .cs3" : "Install"}</button>`
+            : `<button class="btn btn-primary" onclick='dispatch({type:"installPlugin",internalName:${JSON.stringify(p.internalName)},url:${JSON.stringify(p.url)}})'>Install</button>`
         }
       </div>`;
     })
@@ -202,8 +202,8 @@ function renderSettings() {
       </div>
       <h2 style="margin-top:24px">Add Extension Repository (GitHub / repo.json)</h2>
       <div class="search-bar" style="padding:10px 0">
-        <input id="repo-url" class="search-input" placeholder="https://github.com/phisher98/cloudstream-extensions-phisher" />
-        <button class="btn btn-primary" onclick="const u=document.getElementById('repo-url').value;if(u)dispatch({type:'addRepo',url:u})">Add Repo</button>
+        <input id="repo-url" class="search-input" placeholder="https://github.com/phisher98/cloudstream-extensions-phisher" onkeydown="if(event.key==='Enter'){const u=this.value.trim();if(u)dispatch({type:'addRepo',url:u})}" />
+        <button class="btn btn-primary" onclick="const u=document.getElementById('repo-url').value.trim();if(u)dispatch({type:'addRepo',url:u})">Add Repo</button>
       </div>
       ${avail ? `<div class="settings-group">${avail}</div>` : ""}
       <h2 style="margin-top:24px">Installed Providers</h2>

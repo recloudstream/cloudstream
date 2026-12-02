@@ -156,17 +156,15 @@ async fn dispatch(
 pub fn run() {
     let storage = Arc::new(Storage::open("ruststream.db").expect("open storage"));
     let player = Arc::new(InMemoryPlayer::default());
-    let ctrl = tokio::runtime::Runtime::new()
-        .expect("tokio runtime")
-        .block_on(async {
-            let ctrl = AppController::new_with_plugins_dir(storage, player, "plugins")
-                .await
-                .expect("init AppController");
-            if ctrl.state().await.providers.is_empty() {
-                ctrl.register_provider(Arc::new(SampleCatalog)).await;
-            }
-            ctrl
-        });
+    let ctrl = tauri::async_runtime::block_on(async {
+        let ctrl = AppController::new_with_plugins_dir(storage, player, "plugins")
+            .await
+            .expect("init AppController");
+        if ctrl.state().await.providers.is_empty() {
+            ctrl.register_provider(Arc::new(SampleCatalog)).await;
+        }
+        ctrl
+    });
 
     tauri::Builder::default()
         .manage(Arc::new(ctrl))

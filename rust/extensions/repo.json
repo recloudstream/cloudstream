@@ -1,0 +1,8 @@
+{
+  "name": "RustStream Extensions",
+  "description": "Native WASM extension repository for RustStream",
+  "manifestVersion": 1,
+  "pluginLists": [
+    "https://raw.githubusercontent.com/YOUR_USER/YOUR_REPO/builds/plugins.json"
+  ]
+}

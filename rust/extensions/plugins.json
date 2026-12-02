@@ -1,0 +1,13 @@
+[
+  {
+    "name": "SampleWasmProvider",
+    "internalName": "SampleWasmProvider",
+    "version": 1,
+    "url": "https://raw.githubusercontent.com/YOUR_USER/YOUR_REPO/builds/SampleWasmProvider.wasm",
+    "description": "Minimal native WASM provider template for RustStream",
+    "authors": ["RustStream"],
+    "language": "en",
+    "tvTypes": ["Movie"],
+    "status": 1
+  }
+]

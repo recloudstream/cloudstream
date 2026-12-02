@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 /// Media category matching CloudStream's `TvType`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Default)]
 pub enum TvType {
     #[default]
     Movie,
@@ -21,6 +21,33 @@ pub enum TvType {
     CustomMedia,
     Audio,
     Podcast,
+}
+
+impl<'de> Deserialize<'de> for TvType {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let raw = String::deserialize(deserializer)?;
+        Ok(match raw.trim().to_ascii_lowercase().as_str() {
+            "movie" => TvType::Movie,
+            "tvseries" | "tv_series" | "series" => TvType::TvSeries,
+            "anime" => TvType::Anime,
+            "animemovie" | "anime_movie" => TvType::AnimeMovie,
+            "ova" => TvType::Ova,
+            "cartoon" => TvType::Cartoon,
+            "documentary" => TvType::Documentary,
+            "live" => TvType::Live,
+            "nsfw" => TvType::Nsfw,
+            "torrent" => TvType::Torrent,
+            "asiandrama" | "asian_drama" => TvType::AsianDrama,
+            "audiobook" | "audio_book" => TvType::AudioBook,
+            "custommedia" | "custom_media" => TvType::CustomMedia,
+            "audio" | "music" => TvType::Audio,
+            "podcast" => TvType::Podcast,
+            _ => TvType::Others,
+        })
+    }
 }
 
 /// Release status of a series or anime.

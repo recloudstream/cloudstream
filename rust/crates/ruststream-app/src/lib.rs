@@ -12,7 +12,9 @@ use ruststream_downloads::{DownloadJob, DownloadManager};
 use ruststream_extractors::register_builtin_extractors;
 use ruststream_http::client::{HttpClient, HttpConfig};
 use ruststream_player::{PlaybackState, PlayerBackend, PlayerCommand};
-use ruststream_plugins::{is_legacy_cs3, PluginEntry, PluginManager, WasmPlugin};
+use ruststream_plugins::{
+    is_legacy_cs3, Cs3Bridge, Cs3Plugin, PluginEntry, PluginManager, WasmPlugin,
+};
 use ruststream_storage::{Bookmark, ResumePosition, Storage, WatchStatus};
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
@@ -40,7 +42,7 @@ pub struct AppState {
 
 /// Singular MVI event enum dispatched from the UI or CLI.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum AppEvent {
     LoadHome { provider: String, page: u32 },
     Search { query: String, page: u32 },
@@ -70,6 +72,7 @@ pub struct AppController {
     player: Arc<dyn PlayerBackend>,
     downloads: DownloadManager,
     plugins_dir: PathBuf,
+    cs3_bridge: Arc<Cs3Bridge>,
     state: RwLock<AppState>,
 }
 
@@ -93,9 +96,10 @@ impl AppController {
         register_builtin_extractors(&holder, http.clone()).await;
         let downloads = DownloadManager::new()?;
 
+        let cs3_bridge = Arc::new(Cs3Bridge::new());
         let mgr = PluginManager::new(&plugins_dir)?;
         let installed_plugins = mgr.list_installed()?;
-        for plugin in mgr.load_all()? {
+        for plugin in mgr.load_all_with_bridge(cs3_bridge.clone())? {
             holder.register_provider(plugin).await;
         }
 
@@ -120,6 +124,7 @@ impl AppController {
             player,
             downloads,
             plugins_dir,
+            cs3_bridge,
             state: RwLock::new(AppState {
                 providers,
                 active_provider,
@@ -254,12 +259,23 @@ impl AppController {
                 self.state.write().await.bookmarks = self.storage.list_bookmarks(None)?;
             }
             AppEvent::AddRepo { url } => {
+                let url = url.trim().to_string();
+                if url.is_empty() {
+                    return Err(RustStreamError::Parse("repository URL cannot be empty".into()));
+                }
                 let mgr = PluginManager::new(&self.plugins_dir)?;
                 let repo = mgr.fetch_repo_smart(&self.http, &url).await?;
                 let mut entries = Vec::new();
+                let mut last_err = None;
                 for list_url in &repo.plugin_lists {
-                    if let Ok(mut list) = mgr.fetch_plugin_list(&self.http, list_url).await {
-                        entries.append(&mut list);
+                    match mgr.fetch_plugin_list(&self.http, list_url).await {
+                        Ok(mut list) => entries.append(&mut list),
+                        Err(e) => last_err = Some(e),
+                    }
+                }
+                if entries.is_empty() {
+                    if let Some(err) = last_err {
+                        return Err(err);
                     }
                 }
                 let mut repos = self.state.read().await.repos.clone();
@@ -274,21 +290,21 @@ impl AppController {
                 st.available_plugins = entries;
             }
             AppEvent::InstallPlugin { internal_name, url } => {
-                if is_legacy_cs3(&url, &[]) {
-                    return Err(RustStreamError::Unsupported(
-                        "Legacy .cs3 plugins use Android DEX bytecode and require a JVM/dex2jar bridge; only .wasm plugins run natively.".into(),
-                    ));
-                }
                 let bytes = self.http.get_bytes(&url).await?;
-                if is_legacy_cs3(&url, &bytes) {
-                    return Err(RustStreamError::Unsupported(
-                        "Legacy .cs3 plugins use Android DEX bytecode and require a JVM/dex2jar bridge; only .wasm plugins run natively.".into(),
-                    ));
-                }
                 let mgr = PluginManager::new(&self.plugins_dir)?;
-                mgr.install_bytes(&internal_name, &bytes)?;
-                let plugin = WasmPlugin::from_bytes_with_http(&bytes, self.http.clone())?;
-                self.register_provider(Arc::new(plugin)).await;
+                let path = mgr.install_bytes(&internal_name, &bytes)?;
+                if is_legacy_cs3(&url, &bytes) {
+                    let cs3_bridge = self.cs3_bridge.clone();
+                    let plugin = tokio::task::spawn_blocking(move || {
+                        Cs3Plugin::load_with_bridge(path, cs3_bridge)
+                    })
+                    .await
+                    .map_err(|e| RustStreamError::ErrorLoading(format!("cs3 load task: {e}")))??;
+                    self.register_provider(Arc::new(plugin)).await;
+                } else {
+                    let plugin = WasmPlugin::from_bytes_with_http(&bytes, self.http.clone())?;
+                    self.register_provider(Arc::new(plugin)).await;
+                }
                 self.state.write().await.installed_plugins = mgr.list_installed()?;
             }
             AppEvent::UninstallPlugin { internal_name } => {
