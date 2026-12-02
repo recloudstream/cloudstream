@@ -1,7 +1,2 @@
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn it_compiles() {
-        assert_eq!(2 + 2, 4);
-    }
-}
+pub mod error;
+pub mod models;
