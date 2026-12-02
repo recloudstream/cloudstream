@@ -1,0 +1,13 @@
+[package]
+name = "ruststream-http"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hickory-resolver.workspace = true
+reqwest.workspace = true
+ruststream-core = { path = "../ruststream-core" }
+thiserror.workspace = true
+tokio.workspace = true
+url.workspace = true
