@@ -300,18 +300,16 @@ class PlayerGeneratorViewModel : ViewModel() {
         val semaphore = Semaphore(3)
 
         currentSubtitleJob?.second?.cancel()
-        currentSubtitleJob = languageTag to viewModelScope.launch {
-            runCatching {
-                state.subtitles.filter { it.matchesLanguageCode(languageTag) }.map {
-                    async {
+        currentSubtitleJob = languageTag to viewModelScope.launchSafe {
+            state.subtitles.filter { it.matchesLanguageCode(languageTag) }.map {
+                async {
+                    runCatching {
                         semaphore.withPermit {
                             it.fetchIsResponsive()
                         }
                     }
-                }.awaitAll()
-            }.onFailure {
-                logError(it)
-            }
+                }
+            }.awaitAll()
         }
     }
 
