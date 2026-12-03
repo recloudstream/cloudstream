@@ -26,8 +26,12 @@ import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.annotations.Contract
 import java.util.concurrent.ConcurrentHashMap
 
@@ -116,25 +120,26 @@ data class VideoState(
     }
 
     @Contract(pure = true)
-    fun add(item: SubtitleData): VideoState = copy(subtitles = subtitles.add(item))
+    fun add(item: SubtitleData): VideoState = copy(subtitles = subtitles.adding(item))
 
     @Contract(pure = true)
-    fun add(item: VideoLink): VideoState = copy(links = links.add(item))
+    fun add(item: VideoLink): VideoState = copy(links = links.adding(item))
 
     @Contract(pure = true)
-    fun add(item: VideoSkipStamp): VideoState = copy(stamps = stamps.add(item))
+    fun add(item: VideoSkipStamp): VideoState = copy(stamps = stamps.adding(item))
 
     @JvmName("addSubtitleData")
     @Contract(pure = true)
-    fun add(items: Collection<SubtitleData>): VideoState = copy(subtitles = subtitles.addAll(items))
+    fun add(items: Collection<SubtitleData>): VideoState =
+        copy(subtitles = subtitles.addingAll(items))
 
     @JvmName("addVideoLink")
     @Contract(pure = true)
-    fun add(items: Collection<VideoLink>): VideoState = copy(links = links.addAll(items))
+    fun add(items: Collection<VideoLink>): VideoState = copy(links = links.addingAll(items))
 
     @JvmName("addVideoSkipStamp")
     @Contract(pure = true)
-    fun add(items: Collection<VideoSkipStamp>): VideoState = copy(stamps = stamps.addAll(items))
+    fun add(items: Collection<VideoSkipStamp>): VideoState = copy(stamps = stamps.addingAll(items))
 
     @Contract(pure = true)
     fun set(item: SubtitleData): VideoState = copy(subtitles = persistentSetOf(item))
@@ -158,10 +163,11 @@ data class VideoState(
     fun set(items: Collection<VideoSkipStamp>): VideoState = copy(stamps = items.toPersistentList())
 
     @Contract(pure = true)
-    fun addError(item: VideoLink): VideoState = copy(erroredLinks = erroredLinks.add(item))
+    fun addError(item: VideoLink): VideoState = copy(erroredLinks = erroredLinks.adding(item))
 
     @Contract(pure = true)
-    fun setError(items: Collection<VideoLink>): VideoState = copy(erroredLinks = items.toPersistentSet())
+    fun setError(items: Collection<VideoLink>): VideoState =
+        copy(erroredLinks = items.toPersistentSet())
 }
 
 data class VideoLive<T>(
@@ -280,6 +286,31 @@ class PlayerGeneratorViewModel : ViewModel() {
         return generator?.hasPrev(episodeIndex)
     }
 
+    fun preloadSubtitleResponsiveness(currentSubtitle: SubtitleData?) {
+        val languageTag = currentSubtitle?.getIETF_tag() ?: return
+
+        // Avoid restarting the job
+        if (languageTag == currentSubtitleJob?.first) {
+            return
+        }
+
+        // Limit concurrent HEAD requests to 3.
+        // Subtitle responsiveness is a cosmetic feature 
+        // and should not throttle video loading.
+        val semaphore = Semaphore(3)
+
+        currentSubtitleJob?.second?.cancel()
+        currentSubtitleJob = languageTag to viewModelScope.launchSafe {
+            state.subtitles.filter { it.matchesLanguageCode(languageTag) }.map {
+                async {
+                    semaphore.withPermit {
+                        it.fetchIsResponsive()
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
     fun preLoadNextLinks() {
         val id = generator?.getId(episodeIndex)
         // Do not preload if already loading
@@ -336,6 +367,9 @@ class PlayerGeneratorViewModel : ViewModel() {
     }
 
     private var currentJob: Job? = null
+
+    // Currently processed language, Job
+    private var currentSubtitleJob: Pair<String, Job>? = null
     private var currentStampJob: Job? = null
 
     fun loadStamps(duration: Long) {
