@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3.utils
 
 import android.app.Activity
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager.NameNotFoundException
 import android.net.Uri
@@ -36,6 +37,12 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.IOException
 import java.io.InputStreamReader
+
+internal fun AlertDialog.Builder.showWithUpdateDefaultFocus(): AlertDialog {
+    return show().apply {
+        setDefaultFocus(DialogInterface.BUTTON_POSITIVE)
+    }
+}
 
 object InAppUpdater {
     private const val GITHUB_USER_NAME = "recloudstream"
@@ -353,7 +360,7 @@ object InAppUpdater {
                         }
                     }
                 }
-                builder.show().setDefaultFocus()
+                builder.showWithUpdateDefaultFocus()
             }
         }
         return true
