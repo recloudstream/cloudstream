@@ -1257,17 +1257,11 @@ class GeneratorPlayer : FullScreenPlayer() {
                             view.findViewById<TextView>(android.R.id.text1)?.apply {
                                 text = spannable
 
-                                val maxAlpha = 255
-                                val alpha =
-                                    if (isResponsive) maxAlpha else (maxAlpha * 0.75).roundToInt()
-
-                                // Use text color to keep the alpha of the drawables
-                                setTextColor(
-                                    ColorUtils.setAlphaComponent(
-                                        currentTextColor,
-                                        alpha.coerceIn(0, maxAlpha)
-                                    )
-                                )
+                                if (isResponsive) {
+                                    setTextColor(context.colorFromAttribute(R.attr.textColor))
+                                } else {
+                                    setTextColor(context.colorFromAttribute(R.attr.grayTextColor))
+                                }
 
                                 val drawable = if (isResponsive) {
                                     null
