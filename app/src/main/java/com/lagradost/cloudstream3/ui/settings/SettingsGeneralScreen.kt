@@ -4,14 +4,16 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.res.painterResource
@@ -40,9 +42,10 @@ import com.lagradost.cloudstream3.utils.SubtitleHelper.fromTagToLanguageName
 import com.lagradost.cloudstream3.utils.SubtitleHelper.getNameNextToFlagEmoji
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.compose.ActionDialog
+import com.lagradost.cloudstream4.compose.BlackButton
 import com.lagradost.cloudstream4.compose.BlackTextField
 import com.lagradost.cloudstream4.compose.PHONE
-import com.lagradost.cloudstream4.compose.SingleSelectDialog
+import com.lagradost.cloudstream4.compose.WhiteButton
 import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.cancel
@@ -58,6 +61,56 @@ import kotlinx.collections.immutable.toPersistentMap
 
 object SettingsGeneralScreen : SearchableSettings {
     private const val CUSTOM_DNS = 9
+
+    private fun reinitializeClients() {
+        (CloudStreamApp.context)?.let { ctx ->
+            app.initClient(ctx, ignoreSSL = false)
+            @OptIn(UnsafeSSL::class)
+            insecureApp.initClient(ctx, ignoreSSL = true)
+        }
+    }
+
+    @Composable
+    private fun DnsCustomDialog(url: String, dismiss: () -> Unit, confirm: (String) -> Unit) {
+        var value by remember { mutableStateOf(url) }
+        val save = {
+            val dohUrl = value.toDohUrlOrNull()
+            if (dohUrl == null) {
+                showToast(R.string.error_invalid_url)
+            } else {
+                confirm(dohUrl.toString())
+            }
+        }
+
+        AlertDialog(
+            containerColor = MaterialTheme.colorScheme.background,
+            onDismissRequest = dismiss,
+            title = { Text(text = stringResource(R.string.custom)) },
+            text = {
+                BlackTextField(
+                    value = value,
+                    placeHolder = stringResource(R.string.dns_custom_url_hint),
+                    keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Uri),
+                    keyboardActions = KeyboardActions(onDone = { save() }),
+                    singleLine = true
+                ) { newValue ->
+                    value = newValue
+                }
+            },
+            confirmButton = {
+                WhiteButton(
+                    text = org.jetbrains.compose.resources.stringResource(Res.string.ok),
+                    onClick = save
+                )
+            },
+            dismissButton = {
+                BlackButton(
+                    text = org.jetbrains.compose.resources.stringResource(Res.string.cancel),
+                    onClick = dismiss
+                )
+            }
+        )
+    }
 
     @Composable
     override fun getTitleRes(): String = stringResource(R.string.category_general)
@@ -98,51 +151,20 @@ object SettingsGeneralScreen : SearchableSettings {
         val downloadPathVisual by settings.general.downloadPathVisual.collectAsState()
         //val downloadPath by settings.general.downloadPath.collectAsState()
 
-        val dns by settings.general.dns.collectAsState()
         val dnsCustomUrl by settings.general.dnsCustomUrl.collectAsState()
-        var isDnsDialogShown by remember { mutableStateOf(false) }
+        var isDnsCustomShown by remember { mutableStateOf(false) }
         var isBatteryShown by remember { mutableStateOf(false) }
         val context = LocalContext.current
 
-        if (isDnsDialogShown) {
-            var customUrl by remember { mutableStateOf(dnsCustomUrl) }
-            SingleSelectDialog(
-                title = stringResource(R.string.dns_pref),
-                entries = integerArrayResource(R.array.dns_pref_values).zip(
-                    stringArrayResource(R.array.dns_pref)
-                ).toMap(),
-                selectedKey = dns,
-                confirmText = org.jetbrains.compose.resources.stringResource(Res.string.ok),
-                dismissText = org.jetbrains.compose.resources.stringResource(Res.string.cancel),
-                dismiss = { isDnsDialogShown = false },
-                footer = { selected ->
-                    if (selected == CUSTOM_DNS) {
-                        BlackTextField(
-                            value = customUrl,
-                            placeHolder = stringResource(R.string.dns_custom_url_hint),
-                            modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                            singleLine = true,
-                            onValueChange = { customUrl = it },
-                        )
-                    }
-                },
-                confirm = { newDns ->
-                    if (newDns == CUSTOM_DNS) {
-                        val customDohUrl = customUrl.toDohUrlOrNull()
-                        if (customDohUrl == null) {
-                            showToast(R.string.error_invalid_url)
-                            return@SingleSelectDialog
-                        }
-                        settings.general.dnsCustomUrl.set(customDohUrl.toString())
-                    }
-                    settings.general.dns.set(newDns) // Must set the value before initClient is called
-                    (CloudStreamApp.context)?.let { ctx ->
-                        app.initClient(ctx, ignoreSSL = false)
-                        @OptIn(UnsafeSSL::class)
-                        insecureApp.initClient(ctx, ignoreSSL = true)
-                    }
-                    isDnsDialogShown = false
+        if (isDnsCustomShown) {
+            DnsCustomDialog(
+                url = dnsCustomUrl,
+                dismiss = { isDnsCustomShown = false },
+                confirm = { newUrl ->
+                    settings.general.dnsCustomUrl.set(newUrl)
+                    settings.general.dns.set(CUSTOM_DNS)
+                    reinitializeClients()
+                    isDnsCustomShown = false
                 }
             )
         }
@@ -273,11 +295,23 @@ object SettingsGeneralScreen : SearchableSettings {
                             }
                         }
                     ),
-                    Preference.PreferenceItem.TextPreference(
+                    Preference.PreferenceItem.ListPreference(
                         title = stringResource(R.string.dns_pref),
                         subtitle = stringResource(R.string.dns_pref_summary),
                         icon = painterResource(R.drawable.dns_24px),
-                        onClick = { isDnsDialogShown = true }
+                        preference = settings.general.dns,
+                        entries = integerArrayResource(R.array.dns_pref_values).zip(
+                            stringArrayResource(R.array.dns_pref)
+                        ).toMap(),
+                        onValueChanged = { newValue ->
+                            if (newValue == CUSTOM_DNS) {
+                                isDnsCustomShown = true
+                                return@ListPreference false
+                            }
+                            settings.general.dns.set(newValue) // Must set the value before initClient is called
+                            reinitializeClients()
+                            return@ListPreference true
+                        },
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         title = stringResource(R.string.jsdelivr_proxy),
