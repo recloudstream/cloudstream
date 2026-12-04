@@ -225,4 +225,8 @@ fabric.properties
 
 !/gradle/wrapper/gradle-wrapper.jar
 
+# RustStream runtime data
+ruststream.db*
+/plugins/
+
 # End of https://www.toptal.com/developers/gitignore/api/kotlin,java,android,androidstudio,visualstudiocode

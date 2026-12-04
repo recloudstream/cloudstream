@@ -13,7 +13,7 @@ use ruststream_extractors::register_builtin_extractors;
 use ruststream_http::client::{HttpClient, HttpConfig};
 use ruststream_player::{PlaybackState, PlayerBackend, PlayerCommand};
 use ruststream_plugins::{
-    is_legacy_cs3, Cs3Bridge, Cs3Plugin, PluginEntry, PluginManager, WasmPlugin,
+    PluginEntry, PluginManager, WasmPlugin,
 };
 use ruststream_storage::{Bookmark, ResumePosition, Storage, WatchStatus};
 use serde::{Deserialize, Serialize};
@@ -72,7 +72,6 @@ pub struct AppController {
     player: Arc<dyn PlayerBackend>,
     downloads: DownloadManager,
     plugins_dir: PathBuf,
-    cs3_bridge: Arc<Cs3Bridge>,
     state: RwLock<AppState>,
 }
 
@@ -96,10 +95,9 @@ impl AppController {
         register_builtin_extractors(&holder, http.clone()).await;
         let downloads = DownloadManager::new()?;
 
-        let cs3_bridge = Arc::new(Cs3Bridge::new());
         let mgr = PluginManager::new(&plugins_dir)?;
         let installed_plugins = mgr.list_installed()?;
-        for plugin in mgr.load_all_with_bridge(cs3_bridge.clone())? {
+        for plugin in mgr.load_all()? {
             holder.register_provider(plugin).await;
         }
 
@@ -124,7 +122,6 @@ impl AppController {
             player,
             downloads,
             plugins_dir,
-            cs3_bridge,
             state: RwLock::new(AppState {
                 providers,
                 active_provider,
@@ -291,20 +288,10 @@ impl AppController {
             }
             AppEvent::InstallPlugin { internal_name, url } => {
                 let bytes = self.http.get_bytes(&url).await?;
+                let plugin = WasmPlugin::from_bytes_with_http(&bytes, self.http.clone())?;
                 let mgr = PluginManager::new(&self.plugins_dir)?;
-                let path = mgr.install_bytes(&internal_name, &bytes)?;
-                if is_legacy_cs3(&url, &bytes) {
-                    let cs3_bridge = self.cs3_bridge.clone();
-                    let plugin = tokio::task::spawn_blocking(move || {
-                        Cs3Plugin::load_with_bridge(path, cs3_bridge)
-                    })
-                    .await
-                    .map_err(|e| RustStreamError::ErrorLoading(format!("cs3 load task: {e}")))??;
-                    self.register_provider(Arc::new(plugin)).await;
-                } else {
-                    let plugin = WasmPlugin::from_bytes_with_http(&bytes, self.http.clone())?;
-                    self.register_provider(Arc::new(plugin)).await;
-                }
+                mgr.install_bytes(&internal_name, &bytes)?;
+                self.register_provider(Arc::new(plugin)).await;
                 self.state.write().await.installed_plugins = mgr.list_installed()?;
             }
             AppEvent::UninstallPlugin { internal_name } => {
