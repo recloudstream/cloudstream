@@ -715,19 +715,23 @@ object HomeScreen : Screen {
                 LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
             Box(
                 modifier = Modifier
-                    .aspectRatio(
-                        if (isHorizontal) {
-                            HORIZONTAL_ASPECT_RATIO * 1.5f
-                        } else {
-                            VERTICAL_ASPECT_RATIO
-                        }
-                    )
+                    .aspectRatio(aspectRatioPhoneHero(isHorizontal))
                     .fillMaxWidth()
                     .loading()
                     .fadedOutline()
             )
+            Spacer(modifier = Modifier.height(MaterialTheme.padding.extraSmall))
             LoadingLine(0.7f)
+            LoadingLine()
+            LoadingLine()
+            LoadingLine(0.4f)
         }
+    }
+
+    fun aspectRatioPhoneHero(isHorizontal : Boolean) = if (isHorizontal) {
+        HORIZONTAL_ASPECT_RATIO * 1.5f
+    } else {
+        VERTICAL_ASPECT_RATIO * 1.1f
     }
 
     @Composable
@@ -785,13 +789,7 @@ object HomeScreen : Screen {
                             alignment = Alignment.TopCenter,// BiasAlignment(0f, -0.5f),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(
-                                    if (isHorizontal) {
-                                        HORIZONTAL_ASPECT_RATIO * 1.5f
-                                    } else {
-                                        VERTICAL_ASPECT_RATIO * 1.1f
-                                    }
-                                )
+                                .aspectRatio(aspectRatioPhoneHero(isHorizontal))
                                 .let { modifier ->
                                     if (hero.isLoading) {
                                         modifier.gradientEffect(shimmerColor)
@@ -909,7 +907,6 @@ object HomeScreen : Screen {
                     LoadingLine()
                     LoadingLine(0.4f)
                 }
-
             } else {
                 FlowRow(
                     itemVerticalAlignment = Alignment.CenterVertically,
@@ -1597,7 +1594,7 @@ object HomeScreen : Screen {
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Icon(
-                        painter = painterResource(R.drawable.arrow_forward),
+                        painter = painterResource(R.drawable.chevron_right),
                         contentDescription = stringResource(R.string.home_more_info)
                     )
                 }
