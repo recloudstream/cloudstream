@@ -9,6 +9,7 @@ import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.toUri
 import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
 import com.lagradost.cloudstream3.ActorData
 import com.lagradost.cloudstream3.AnimeSearchResponse
@@ -20,6 +21,7 @@ import com.lagradost.cloudstream3.SearchQuality
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.TvSeriesSearchResponse
 import com.lagradost.cloudstream3.TvType
+import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream4.state.UniqueItem
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
@@ -102,45 +104,52 @@ data class ImmutableSearchResponse(
     val watchEpisode: ImmutableWatchEpisode? = null,
 ) : UniqueItem {
     @Composable
-    fun imageRequest(): ImageRequest {
+    fun imageRequest(): ImageRequest? {
         val context = LocalPlatformContext.current
-        return remember(context, posterUrl, backgroundPosterUrl) {
-            ImageRequest(context)
+        return remember(context, posterUrl, backgroundPosterUrl, posterHeaders) {
+            imageRequest(context)
         }
     }
 
     @Composable
-    fun backgroundImageRequest(): ImageRequest {
+    fun backgroundImageRequest(): ImageRequest? {
         val context = LocalPlatformContext.current
-        return remember(context, posterUrl, backgroundPosterUrl) {
-            BackgroundImageRequest(context)
+        return remember(context, posterUrl, backgroundPosterUrl, posterHeaders) {
+            backgroundImageRequest(context)
         }
     }
 
-    fun BackgroundImageRequest(context: PlatformContext): ImageRequest =
-        ImageRequest.Builder(context).data(
-            if (backgroundPosterUrl.isNullOrBlank()) {
+    @Composable
+    fun logoImageRequest(): ImageRequest? {
+        val context = LocalPlatformContext.current
+        return remember(context, logoUrl, posterHeaders) {
+            logoImageRequest(context)
+        }
+    }
+
+    fun logoImageRequest(context: PlatformContext): ImageRequest? =
+        buildImageRequest(context, url = logoUrl, headers = posterHeaders)
+
+    fun backgroundImageRequest(context: PlatformContext): ImageRequest? =
+        buildImageRequest(
+            context, url = if (backgroundPosterUrl.isNullOrBlank()) {
                 posterUrl
             } else {
                 backgroundPosterUrl
-            }
-        ).httpHeaders(NetworkHeaders.Builder().also { headerBuilder ->
-            posterHeaders.forEach { (key, value) ->
-                headerBuilder[key] = value
-            }
-        }.build()).crossfade(true).build()
+            }, headers = posterHeaders
+        )
 
-    fun ImageRequest(context: PlatformContext): ImageRequest = ImageRequest.Builder(context).data(
-        if (posterUrl.isNullOrBlank()) {
-            backgroundPosterUrl
-        } else {
-            posterUrl
-        }
-    ).httpHeaders(NetworkHeaders.Builder().also { headerBuilder ->
-        posterHeaders.forEach { (key, value) ->
-            headerBuilder[key] = value
-        }
-    }.build()).crossfade(true).build()
+
+    fun imageRequest(context: PlatformContext): ImageRequest? =
+        buildImageRequest(
+            context,
+            url =
+                if (posterUrl.isNullOrBlank()) {
+                    backgroundPosterUrl
+                } else {
+                    posterUrl
+                }, headers = posterHeaders
+        )
 
     companion object {
         val previewMovie = ImmutableSearchResponse(
@@ -255,7 +264,7 @@ data class ImmutableHomePageList(
     val name: String,
     /** Unique identifier */
     override val uuid: Uuid = Uuid.random(),
-    val isEnabled : Boolean = true,
+    val isEnabled: Boolean = true,
     val page: Int,
     val hasNext: Boolean,
     val isLoading: Boolean,
@@ -263,3 +272,35 @@ data class ImmutableHomePageList(
     val items: PersistentList<ImmutableSearchResponse>,
     val apiName: String,
 ) : UniqueItem
+
+
+private fun buildImageRequest(
+    context: PlatformContext,
+    url: String?,
+    headers: Map<String, String>
+): ImageRequest? {
+    if (url.isNullOrBlank()) {
+        return null
+    }
+
+    val uri = url.toUri()
+
+    /**
+     * Only accept http(s) images, therefore we require that correct scheme and authority (domain)
+     *
+     * This is to avoid both security issues, and logging for invalid URLs
+     * */
+    if (uri.scheme != "http" && uri.scheme != "https") {
+        return null
+    }
+    if (uri.authority.isNullOrBlank()) {
+        return null
+    }
+    return ImageRequest.Builder(context).data(url)
+        .httpHeaders(NetworkHeaders.Builder().also { headerBuilder ->
+            headerBuilder["User-Agent"] = USER_AGENT
+            headers.forEach { (key, value) ->
+                headerBuilder[key] = value
+            }
+        }.build()).crossfade(true).build()
+}

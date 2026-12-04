@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
@@ -48,6 +49,7 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,6 +74,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -90,6 +93,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.ColorImage
 import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKey
@@ -156,6 +160,7 @@ import com.lagradost.cloudstream4.compose.whiteOutline
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.no_results_found
 import com.lagradost.cloudstream4.rememberAccountData
+import com.lagradost.cloudstream4.rememberAppSettings
 import com.lagradost.cloudstream4.rememberDatabase
 import com.lagradost.cloudstream4.state.ObserveEffect
 import com.lagradost.cloudstream4.state.SearchableData
@@ -425,20 +430,23 @@ object HomeScreen : Screen {
         }
         //HandleReload(homeViewModel::onAction)
         val state by homeViewModel.state.collectAsState()
-        ObserveEffect(homeViewModel.effect) {effect->
-            when(effect) {
-                is HomeEffect.Error ->  {
+        ObserveEffect(homeViewModel.effect) { effect ->
+            when (effect) {
+                is HomeEffect.Error -> {
 
                 }
+
                 is HomeEffect.ResultEffect -> {
                     val response = effect.data.response
-                    when(effect.data.operation) {
+                    when (effect.data.operation) {
                         SearchResponseOperation.OpenInBrowser -> {
                             openBrowser(response.url)
                         }
-                        SearchResponseOperation.Open ->  {
-                            loadResult(response.url,response.apiName,response.name)
+
+                        SearchResponseOperation.Open -> {
+                            loadResult(response.url, response.apiName, response.name)
                         }
+
                         SearchResponseOperation.Metadata -> {
 
                         }
@@ -460,28 +468,62 @@ object HomeScreen : Screen {
         expanded: MutableState<Boolean>,
         onAction: (HomeAction) -> Unit
     ) {
-        ExtendedFloatingActionButton(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-            elevation = FloatingActionButtonDefaults.elevation(
-                defaultElevation = 0.dp,
-                pressedElevation = 0.dp,
-                focusedElevation = 0.dp,
-                hoveredElevation = 0.dp
-            ),
-            expanded = expanded.value,
-            text = {
-                Text(state.activeApi ?: "None")
-            },
-            icon = {
-                Icon(
-                    painter = painterResource(R.drawable.extension_24px),
-                    contentDescription = stringResource(R.string.extensions)
-                )
-            },
-            onClick = {
-                onAction(HomeAction.OpenApiDialog)
-            })
+        Column(horizontalAlignment = Alignment.End) {
+            val settings = rememberAppSettings()
+            val randomEnabled by settings.ui.randomButtonEnabled.collectAsState()
+            if (randomEnabled && state.hero.data.isNotEmpty()) {
+                SmallFloatingActionButton(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onBackground,
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 0.dp,
+                        pressedElevation = 0.dp,
+                        focusedElevation = 0.dp,
+                        hoveredElevation = 0.dp
+                    ),
+                    content = {
+                        Icon(
+                            painter = painterResource(R.drawable.shuffle_24px),
+                            contentDescription = stringResource(R.string.random_button_settings)
+                        )
+                    },
+                    onClick = {
+                        state.hero.data.values.randomOrNull()?.let { hero ->
+                            onAction(
+                                HomeAction.ResultAction(
+                                    SearchResponseAction(
+                                        response = hero.response,
+                                        operation = SearchResponseOperation.Open
+                                    )
+                                )
+                            )
+                        }
+                    })
+            }
+
+            ExtendedFloatingActionButton(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                elevation = FloatingActionButtonDefaults.elevation(
+                    defaultElevation = 0.dp,
+                    pressedElevation = 0.dp,
+                    focusedElevation = 0.dp,
+                    hoveredElevation = 0.dp
+                ),
+                expanded = expanded.value,
+                text = {
+                    Text(state.activeApi ?: "None")
+                },
+                icon = {
+                    Icon(
+                        painter = painterResource(R.drawable.extension_24px),
+                        contentDescription = stringResource(R.string.extensions)
+                    )
+                },
+                onClick = {
+                    onAction(HomeAction.OpenApiDialog)
+                })
+        }
     }
 
     @Composable
@@ -552,13 +594,12 @@ object HomeScreen : Screen {
                         }
 
                         val openInBrowserUrl = state.activeApiUrl
-                        if(error?.isNetworkError == true) {
+                        if (error?.isNetworkError == true) {
                             val activity = LocalActivity.current
                             BlackButton(text = stringResource(R.string.go_to_downloads)) {
                                 activity.navigate(R.id.navigation_downloads)
                             }
-                        }
-                        else if (openInBrowserUrl != null) {
+                        } else if (openInBrowserUrl != null) {
                             BlackButton(text = stringResource(R.string.result_open_in_browser)) {
                                 openBrowser(openInBrowserUrl)
                             }
@@ -721,50 +762,124 @@ object HomeScreen : Screen {
                     val interactionSource = remember { MutableInteractionSource() }
                     val isHorizontal =
                         LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+                    Box(contentAlignment = Alignment.BottomCenter) {
+                        AsyncImage(
+                            model = when {
+                                hero.isLoading -> {
+                                    null
+                                }
 
-                    AsyncImage(
-                        model = if (hero.isLoading) {
-                            Color.Transparent
-                        } else if (isHorizontal) {
-                            hero.response.backgroundImageRequest()
-                        } else {
-                            hero.response.imageRequest()
-                        },
-                        contentDescription = hero.response.name,
-                        contentScale = ContentScale.Crop,
-                        clipToBounds = true,
-                        alignment = BiasAlignment(0f, -0.5f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(
-                                if (isHorizontal) {
-                                    HORIZONTAL_ASPECT_RATIO * 1.5f
-                                } else {
-                                    VERTICAL_ASPECT_RATIO
+                                isHorizontal -> {
+                                    hero.response.backgroundImageRequest()
                                 }
-                            )
-                            .let { modifier ->
-                                if (hero.isLoading) {
-                                    modifier.gradientEffect(shimmerColor)
-                                } else {
-                                    modifier
+
+                                else -> {
+                                    hero.response.backgroundImageRequest()
                                 }
-                            }
-                            .clickable(
-                                onClickLabel = stringResource(R.string.home_more_info),
-                                role = Role.Image,
-                                interactionSource = interactionSource
-                            ) {
-                                loadResult(
-                                    hero.response.url, hero.response.apiName, hero.response.name
+                            } ?: ColorImage(0),
+                            contentDescription = hero.response.name,
+                            contentScale = ContentScale.Crop,
+                            clipToBounds = true,
+                            alignment = Alignment.TopCenter,// BiasAlignment(0f, -0.5f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(
+                                    if (isHorizontal) {
+                                        HORIZONTAL_ASPECT_RATIO * 1.5f
+                                    } else {
+                                        VERTICAL_ASPECT_RATIO * 1.1f
+                                    }
                                 )
-                            }/*.graphicsLayer {
+                                .let { modifier ->
+                                    if (hero.isLoading) {
+                                        modifier.gradientEffect(shimmerColor)
+                                    } else {
+                                        modifier
+                                    }
+                                }
+                                .clickable(
+                                    onClickLabel = stringResource(R.string.home_more_info),
+                                    role = Role.Image,
+                                    interactionSource = interactionSource
+                                ) {
+                                    loadResult(
+                                        hero.response.url, hero.response.apiName, hero.response.name
+                                    )
+                                }/*.graphicsLayer {
                                 val offset = pagerState.currentPageOffsetFraction + pagerState.currentPage - page
                                 this.translationX = maxOf(offset, 0.0f) * 300.dp.toPx()
                             }*/
-                    )
+                        )
+
+                        Box(
+                            Modifier
+                                .height(150.dp)
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.0f to Color.Transparent,
+                                        0.5f to MaterialTheme.colorScheme.background.copy(alpha = 0.7f)
+                                    )
+                                )
+                        )
+
+                        Box(
+                            contentAlignment =
+                                if (isHorizontal) {
+                                    Alignment.BottomStart
+                                } else {
+                                    Alignment.BottomCenter
+                                },
+                            modifier = Modifier
+                                .padding(
+                                    MaterialTheme.padding.medium
+                                )
+                                .fillMaxWidth()
+                        ) {
+                            var imageVisible by remember { mutableStateOf(false) }
+
+                            AsyncImage(
+                                model = if (hero.isLoading) {
+                                    Color.Transparent
+                                } else {
+                                    hero.response.logoImageRequest() ?: Color.Transparent
+                                },
+                                alpha = if (imageVisible) {
+                                    1.0f
+                                } else {
+                                    0.0f
+                                },
+                                contentDescription = null,
+                                onError = {
+                                    imageVisible = false
+                                },
+                                onLoading = {
+                                    imageVisible = true
+                                },
+                                onSuccess = {
+                                    imageVisible = true
+                                },
+                                modifier = Modifier
+                                    .height(100.dp)
+                                    .widthIn(min = 100.dp, max = 200.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                            if (!imageVisible) {
+                                Text(
+                                    text = hero.response.name,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    textAlign =
+                                        if (isHorizontal) {
+                                            TextAlign.Start
+                                        } else {
+                                            TextAlign.Center
+                                        },
+                                )
+                            }
+                        }
+                    }
                 }
-                DotsIndicator(pagerState.currentPage,pagerState.settledPage,pagerState.pageCount)
+                DotsIndicator(pagerState.currentPage, pagerState.settledPage, pagerState.pageCount)
             }
 
             Spacer(Modifier.height(MaterialTheme.padding.extraSmall))
@@ -772,7 +887,6 @@ object HomeScreen : Screen {
             val uuid = row.sorted[pagerState.currentPage]
             val hero = row[uuid]!!
 
-            Text(text = hero.response.name, style = MaterialTheme.typography.titleLarge)
             if (hero.isLoading) {
                 Spacer(modifier = Modifier.height(MaterialTheme.padding.extraSmall))
                 LoadingLine(0.4f)
@@ -884,7 +998,8 @@ object HomeScreen : Screen {
         ) {
             var hasFocus by remember { mutableStateOf(false) }
 
-            Box(contentAlignment = Alignment.BottomCenter,
+            Box(
+                contentAlignment = Alignment.BottomCenter,
                 modifier = Modifier
                     .fillMaxWidth()
                     .rounded()
@@ -952,7 +1067,7 @@ object HomeScreen : Screen {
                                 )
                             })
                 }
-                DotsIndicator(pagerState.currentPage,pagerState.settledPage,pagerState.pageCount)
+                DotsIndicator(pagerState.currentPage, pagerState.settledPage, pagerState.pageCount)
             }
 
             Spacer(Modifier.height(MaterialTheme.padding.extraSmall))
@@ -1769,17 +1884,76 @@ object HomeScreen : Screen {
                 MaterialTheme.padding.small,
                 Alignment.Start
             ),
-            modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium)
+            modifier = Modifier.padding(
+                top = MaterialTheme.padding.medium,
+                start = MaterialTheme.padding.small,
+                end = MaterialTheme.padding.small
+            )
         ) {
+            val state = rememberTextFieldState()
+
+            SettingsFragmentScreen.SettingsSearch(
+                placeHolder = if (api != null) {
+                    stringResource(R.string.search_hint_site, api)
+                } else {
+                    stringResource(R.string.search_hint)
+                }, textFieldState = state, onKeyboardAction = { default ->
+                    if (api != null) {
+                        QuickSearchFragment.pushSearch(
+                            activity = activity,
+                            autoSearch = state.text.toString(),
+                            providers = arrayOf(api)
+                        )
+                    } else {
+                        QuickSearchFragment.pushSearch(
+                            activity = activity, autoSearch = state.text.toString()
+                        )
+                    }
+                    default()
+                },
+                trailingIcon = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                    ) {
+                        FocusIconButton(onClick = {
+                            editMenu = true
+                        }, transparent = false) {
+                            Icon(
+                                painter = painterResource(R.drawable.edit_24px),
+                                contentDescription = stringResource(R.string.edit),
+                            )
+                        }
+                        AccountPin(35.dp)
+                        Spacer(Modifier.width(MaterialTheme.padding.extraSmall))
+                    }
+                })
+            /*
+            FocusIconButton(onClick = {
+                if (api != null) {
+                    QuickSearchFragment.pushSearch(
+                        activity = activity, autoSearch = null, providers = arrayOf(api)
+                    )
+                }
+            }, transparent = false) {
+                Icon(
+                    painter = painterResource(R.drawable.search_icon),
+                    contentDescription = stringResource(R.string.search),
+                )
+            }
+
+            Spacer(Modifier.weight(1.0f))
+
             FocusIconButton(onClick = {
                 editMenu = true
-            }, transparent = true) {
+            }, transparent = false) {
                 Icon(
                     painter = painterResource(R.drawable.edit_24px),
                     contentDescription = stringResource(R.string.edit),
                 )
             }
-            Button(
+
+            /*Button(
                 onClick = {
                     if (api != null) {
                         QuickSearchFragment.pushSearch(
@@ -1809,8 +1983,8 @@ object HomeScreen : Screen {
                     )
                     Text(text = title)
                 }
-            }
-            AccountPin(35.dp)
+            }*/
+            AccountPin(35.dp)*/
         }
     }
 
@@ -1868,17 +2042,6 @@ object HomeScreen : Screen {
                     onAction(HomeAction.OpenApiDialog)
                 }, transparent = false, modifier = Modifier.focusRequester(defaultFocusRequester)
             )
-            // TODO
-            /*DropdownMenu(expanded = dialog != null, onDismissRequest = {
-                onAction(HomeAction.DismissDialog)
-            }) {
-                if (dialog == null) {
-                    return@DropdownMenu
-                }
-                Column {
-                    SelectAPIDialog(dialog = dialog, onAction = onAction)
-                }
-            }*/
             FocusButton(
                 text = stringResource(R.string.title_search), onClick = {
                     activity?.navigate(

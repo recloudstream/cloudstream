@@ -4,8 +4,13 @@ import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.os.Bundle
 import androidx.activity.result.ActivityResultLauncher
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,12 +24,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -344,9 +349,13 @@ object SettingsFragmentScreen : Screen {
             )
         }.toPersistentList()
 
-    @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
     @Composable
-    fun SettingsSearch(textFieldState: TextFieldState) {
+    fun SettingsSearch(
+        textFieldState: TextFieldState,
+        trailingIcon: @Composable (() -> Unit)? = null,
+        placeHolder: String = stringResource(R.string.search_hint),
+        onKeyboardAction: KeyboardActionHandler? = null,
+    ) {
         var hasFocus by remember { mutableStateOf(false) }
         var isWritable by remember { mutableStateOf(false) }
         val focusProgress by animateFloatAsState(targetValue = if (hasFocus) 1.0f else 0.0f)
@@ -364,8 +373,9 @@ object SettingsFragmentScreen : Screen {
                  * showKeyboardOnFocus is somewhat bugged, so need to change this to true when you
                  * press it, as otherwise no keyboard will show even with keyboardController
                  * */
-                showKeyboardOnFocus = if (isTv) isWritable else true
+                showKeyboardOnFocus = !isTv || isWritable,
             ),
+            onKeyboardAction = onKeyboardAction,
             lineLimits = TextFieldLineLimits.SingleLine,
             modifier = Modifier
                 .fillMaxWidth()
@@ -395,7 +405,7 @@ object SettingsFragmentScreen : Screen {
                     }
                 },
             placeholder = {
-                Text(text = stringResource(R.string.search_hint))
+                Text(text = placeHolder)
             },
             shape = CircleShape,
             colors = TextFieldDefaults.colors(
@@ -439,11 +449,24 @@ object SettingsFragmentScreen : Screen {
                 }
             },
             trailingIcon = {
-                Crossfade(
+                /**
+                 * We use AnimatedContent as we want it to be Alignment.CenterEnd,
+                 * but the crossfade aligns it on the left if they are of different sizes causing
+                 * weird jumping UI
+                 * */
+                AnimatedContent(
                     targetState = hasFocus,
-                    label = "rightsearch",
-                ) { value ->
-                    if (value) {
+                    contentAlignment = Alignment.CenterEnd,
+                    transitionSpec = {
+                        ContentTransform(
+                            targetContentEnter = fadeIn(animationSpec = tween()),
+                            initialContentExit = fadeOut(animationSpec = tween()),
+                            sizeTransform = null
+                        )
+                    },
+                    label = "trailingIcon",
+                ) { state ->
+                    if (state) {
                         IconButton(onClick = {
                             textFieldState.edit { replace(0, length, "") }
                         }) {
@@ -452,6 +475,8 @@ object SettingsFragmentScreen : Screen {
                                 contentDescription = null
                             )
                         }
+                    } else {
+                        trailingIcon?.invoke()
                     }
                 }
             },
