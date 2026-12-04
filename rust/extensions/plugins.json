@@ -3,11 +3,17 @@
     "name": "SampleWasmProvider",
     "internalName": "SampleWasmProvider",
     "version": 1,
-    "url": "https://raw.githubusercontent.com/YOUR_USER/YOUR_REPO/builds/SampleWasmProvider.wasm",
+    "url": "https://raw.githubusercontent.com/Sartuck/ruststream/builds/SampleWasmProvider.wasm",
+    "sha256": "63775fc638d30c031e1d3133902bd740d051a430d87e63088b47c96bf32b3755",
     "description": "Minimal native WASM provider template for RustStream",
     "authors": ["RustStream"],
     "language": "en",
     "tvTypes": ["Movie"],
-    "status": 1
+    "status": 1,
+    "permissions": {
+      "allowedDomains": [],
+      "allowCookies": false,
+      "allowStorage": false
+    }
   }
 ]

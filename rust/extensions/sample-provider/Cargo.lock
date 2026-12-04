@@ -33,11 +33,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "sample-wasm-provider"
+name = "ruststream-sdk"
 version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "sample-wasm-provider"
+version = "0.1.0"
+dependencies = [
+ "ruststream-sdk",
 ]
 
 [[package]]

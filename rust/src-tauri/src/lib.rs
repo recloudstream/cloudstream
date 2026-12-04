@@ -1,15 +1,61 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use ruststream_app::{AppController, AppEvent, AppState};
+use ruststream_app::{AppController, AppEvent, AppState, InstallConfirmer};
 use ruststream_core::api::{MainApi, MainPageRequest, ProviderInfo};
 use ruststream_core::error::RustStreamError;
 use ruststream_core::models::{
     Episode, ExtractorLink, HomePageList, HomePageResponse, LoadResponse, SearchResponse, TvType,
 };
-use ruststream_player::InMemoryPlayer;
+use ruststream_player::{ExternalMpvBackend, InMemoryPlayer, PlayerBackend};
+use ruststream_plugins::PluginEntry;
 use ruststream_storage::Storage;
-use tauri::State;
+use tauri::{Manager, State};
+
+struct NativeInstallConfirmer;
+
+#[async_trait]
+impl InstallConfirmer for NativeInstallConfirmer {
+    async fn confirm_install(&self, entry: &PluginEntry) -> bool {
+        let domains = if entry.permissions.allowed_domains.is_empty() {
+            "Any HTTPS domain (unrestricted)".to_string()
+        } else {
+            entry.permissions.allowed_domains.join(", ")
+        };
+        let msg = format!(
+            "Install RustStream plugin?\n\nName: {} (v{})\nURL: {}\nSHA-256: {}\nAllowed Domains: {}\nCookies: {} | Storage: {}",
+            entry.name,
+            entry.version,
+            entry.url,
+            entry.sha256.as_deref().unwrap_or("<missing>"),
+            domains,
+            entry.permissions.allow_cookies,
+            entry.permissions.allow_storage,
+        );
+        tokio::task::spawn_blocking(move || confirm_native_dialog("RustStream Plugin Install", &msg))
+            .await
+            .unwrap_or(false)
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn confirm_native_dialog(title: &str, message: &str) -> bool {
+    #[link(name = "user32")]
+    extern "system" {
+        fn MessageBoxW(hwnd: isize, text: *const u16, caption: *const u16, utype: u32) -> i32;
+    }
+    const MB_YESNO: u32 = 0x0000_0004;
+    const MB_ICONQUESTION: u32 = 0x0000_0020;
+    const IDYES: i32 = 6;
+    let text_w: Vec<u16> = message.encode_utf16().chain(std::iter::once(0)).collect();
+    let title_w: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe { MessageBoxW(0, text_w.as_ptr(), title_w.as_ptr(), MB_YESNO | MB_ICONQUESTION) == IDYES }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn confirm_native_dialog(_title: &str, _message: &str) -> bool {
+    false
+}
 
 struct SampleCatalog;
 
@@ -154,21 +200,41 @@ async fn dispatch(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let storage = Arc::new(Storage::open("ruststream.db").expect("open storage"));
-    let player = Arc::new(InMemoryPlayer::default());
-    let ctrl = tauri::async_runtime::block_on(async {
-        let ctrl = AppController::new_with_plugins_dir(storage, player, "plugins")
-            .await
-            .expect("init AppController");
-        if ctrl.state().await.providers.is_empty() {
-            ctrl.register_provider(Arc::new(SampleCatalog)).await;
-        }
-        ctrl
-    });
-
     tauri::Builder::default()
-        .manage(Arc::new(ctrl))
+        .setup(|app| {
+            let data_dir = app
+                .path()
+                .app_data_dir()
+                .unwrap_or_else(|_| std::path::PathBuf::from("."));
+            std::fs::create_dir_all(&data_dir)?;
+            let db_path = data_dir.join("ruststream.db");
+            let plugins_dir = data_dir.join("plugins");
+
+            let storage = Arc::new(
+                Storage::open(&db_path)
+                    .map_err(|e| Box::new(e) as Box<dyn std::error::Error>)?,
+            );
+            let player: Arc<dyn PlayerBackend> =
+                if std::env::var("RUSTSTREAM_PLAYER").as_deref() == Ok("mpv") {
+                    Arc::new(ExternalMpvBackend::default())
+                } else {
+                    Arc::new(InMemoryPlayer::default())
+                };
+            let ctrl = tauri::async_runtime::block_on(async {
+                let ctrl = AppController::new_with_plugins_dir(storage, player, plugins_dir)
+                    .await?
+                    .with_install_confirmer(Arc::new(NativeInstallConfirmer));
+                if ctrl.state().await.providers.is_empty() {
+                    ctrl.register_provider(Arc::new(SampleCatalog)).await;
+                }
+                Ok::<_, RustStreamError>(ctrl)
+            })
+            .map_err(|e| Box::new(e) as Box<dyn std::error::Error>)?;
+
+            app.manage(Arc::new(ctrl));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![get_state, dispatch])
         .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .unwrap_or_else(|e| eprintln!("error while running tauri application: {e}"));
 }

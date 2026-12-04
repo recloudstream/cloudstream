@@ -1,0 +1,35 @@
+name: Build RustStream WASM Plugins
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "rust/extensions/**"
+
+jobs:
+  build-plugins:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build sample WASM provider
+        working-directory: rust/extensions/sample-provider
+        run: cargo build --target wasm32-unknown-unknown --release
+      - name: Generate SHA-256 & plugins.json
+        run: |
+          WASM=rust/extensions/sample-provider/target/wasm32-unknown-unknown/release/sample_provider.wasm
+          cargo run --manifest-path rust/Cargo.toml -p ruststream-cli -- \
+            plugin pack "$WASM" \
+            --name SampleWasmProvider \
+            --url "https://raw.githubusercontent.com/${{ github.repository }}/builds/SampleWasmProvider.wasm" \
+            > plugins.json
+          cat plugins.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ruststream-plugins
+          path: |
+            plugins.json
+            rust/extensions/sample-provider/target/wasm32-unknown-unknown/release/sample_provider.wasm

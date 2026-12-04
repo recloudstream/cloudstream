@@ -3,6 +3,6 @@
   "description": "Native WASM extension repository for RustStream",
   "manifestVersion": 1,
   "pluginLists": [
-    "https://raw.githubusercontent.com/YOUR_USER/YOUR_REPO/builds/plugins.json"
+    "https://raw.githubusercontent.com/Sartuck/ruststream/builds/plugins.json"
   ]
 }

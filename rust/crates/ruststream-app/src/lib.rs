@@ -13,7 +13,8 @@ use ruststream_extractors::register_builtin_extractors;
 use ruststream_http::client::{HttpClient, HttpConfig};
 use ruststream_player::{PlaybackState, PlayerBackend, PlayerCommand};
 use ruststream_plugins::{
-    PluginEntry, PluginManager, WasmPlugin,
+    cs3_android::{cs3_supported_on_platform, Cs3Bridge, Cs3Plugin},
+    HostHttpPolicy, PluginEntry, PluginManager, WasmPlugin,
 };
 use ruststream_storage::{Bookmark, ResumePosition, Storage, WatchStatus};
 use serde::{Deserialize, Serialize};
@@ -59,9 +60,40 @@ pub enum AppEvent {
     },
     ToggleBookmark { status: WatchStatus },
     AddRepo { url: String },
-    InstallPlugin { internal_name: String, url: String },
+    InstallPlugin {
+        internal_name: String,
+        url: String,
+        #[serde(default)]
+        sha256: Option<String>,
+    },
     UninstallPlugin { internal_name: String },
     RefreshLibrary,
+}
+
+/// Native-layer user confirmation hook required before installing any plugin.
+#[async_trait::async_trait]
+pub trait InstallConfirmer: Send + Sync {
+    async fn confirm_install(&self, entry: &PluginEntry) -> bool;
+}
+
+/// Fail-closed default confirmer that denies plugin installation unless a native confirmer is wired.
+pub struct DenyAllConfirmer;
+
+#[async_trait::async_trait]
+impl InstallConfirmer for DenyAllConfirmer {
+    async fn confirm_install(&self, _entry: &PluginEntry) -> bool {
+        false
+    }
+}
+
+/// Confirmer that allows all installations (for automated tests or explicit CLI `--yes`).
+pub struct AllowAllConfirmer;
+
+#[async_trait::async_trait]
+impl InstallConfirmer for AllowAllConfirmer {
+    async fn confirm_install(&self, _entry: &PluginEntry) -> bool {
+        true
+    }
 }
 
 /// Central MVI controller orchestrating providers, extractors, storage, plugins, player, and downloads.
@@ -72,6 +104,8 @@ pub struct AppController {
     player: Arc<dyn PlayerBackend>,
     downloads: DownloadManager,
     plugins_dir: PathBuf,
+    install_confirmer: Arc<dyn InstallConfirmer>,
+    cs3_bridge: Option<Arc<dyn Cs3Bridge>>,
     state: RwLock<AppState>,
 }
 
@@ -122,6 +156,8 @@ impl AppController {
             player,
             downloads,
             plugins_dir,
+            install_confirmer: Arc::new(DenyAllConfirmer),
+            cs3_bridge: None,
             state: RwLock::new(AppState {
                 providers,
                 active_provider,
@@ -132,6 +168,16 @@ impl AppController {
                 ..Default::default()
             }),
         })
+    }
+
+    pub fn with_install_confirmer(mut self, confirmer: Arc<dyn InstallConfirmer>) -> Self {
+        self.install_confirmer = confirmer;
+        self
+    }
+
+    pub fn with_cs3_bridge(mut self, bridge: Arc<dyn Cs3Bridge>) -> Self {
+        self.cs3_bridge = Some(bridge);
+        self
     }
 
     pub async fn register_provider(&self, provider: Arc<dyn MainApi>) {
@@ -286,12 +332,63 @@ impl AppController {
                 st.repos = repos;
                 st.available_plugins = entries;
             }
-            AppEvent::InstallPlugin { internal_name, url } => {
+            AppEvent::InstallPlugin {
+                internal_name,
+                url,
+                sha256,
+            } => {
+                let is_cs3 = url.to_ascii_lowercase().ends_with(".cs3");
+                if is_cs3 && !cs3_supported_on_platform() {
+                    return Err(RustStreamError::Unsupported(
+                        ".cs3 plugins are only supported on Android".into(),
+                    ));
+                }
+                let entry = {
+                    let st = self.state.read().await;
+                    st.available_plugins
+                        .iter()
+                        .find(|p| p.internal_name == internal_name && p.url == url)
+                        .cloned()
+                        .unwrap_or_else(|| PluginEntry {
+                            name: internal_name.clone(),
+                            internal_name: internal_name.clone(),
+                            url: url.clone(),
+                            sha256: sha256.clone(),
+                            ..Default::default()
+                        })
+                };
+                let expected_sha256 = entry
+                    .sha256
+                    .as_deref()
+                    .or(sha256.as_deref())
+                    .ok_or_else(|| {
+                        RustStreamError::ErrorLoading(
+                            "plugin installation requires a sha256 digest in plugins.json".into(),
+                        )
+                    })?
+                    .to_string();
+
+                if !self.install_confirmer.confirm_install(&entry).await {
+                    return Err(RustStreamError::ErrorLoading(
+                        "plugin installation cancelled by user".into(),
+                    ));
+                }
+
                 let bytes = self.http.get_bytes(&url).await?;
-                let plugin = WasmPlugin::from_bytes_with_http(&bytes, self.http.clone())?;
                 let mgr = PluginManager::new(&self.plugins_dir)?;
-                mgr.install_bytes(&internal_name, &bytes)?;
-                self.register_provider(Arc::new(plugin)).await;
+                if is_cs3 {
+                    let bridge = self.cs3_bridge.clone().ok_or_else(|| {
+                        RustStreamError::Unsupported("Android Cs3Bridge not initialized".into())
+                    })?;
+                    let path = mgr.install_cs3_bytes_verified(&internal_name, &bytes, &expected_sha256)?;
+                    let plugin = Cs3Plugin::from_path(&internal_name, &path, bridge).await?;
+                    self.register_provider(Arc::new(plugin)).await;
+                } else {
+                    mgr.install_bytes_verified(&internal_name, &bytes, &expected_sha256)?;
+                    let policy = HostHttpPolicy::from_permissions(&entry.permissions);
+                    let plugin = WasmPlugin::from_bytes_with_policy(&bytes, self.http.clone(), policy)?;
+                    self.register_provider(Arc::new(plugin)).await;
+                }
                 self.state.write().await.installed_plugins = mgr.list_installed()?;
             }
             AppEvent::UninstallPlugin { internal_name } => {
@@ -435,5 +532,174 @@ mod tests {
         }).await.unwrap();
         assert_eq!(s6.history.len(), 1);
         assert_eq!(s6.history[0].position_ms, 42_000);
+    }
+
+    #[tokio::test]
+    async fn install_plugin_requires_confirmation_and_sha256() {
+        let storage = Arc::new(Storage::open_in_memory().unwrap());
+        let player = Arc::new(InMemoryPlayer::default());
+        let app_deny = AppController::new_with_deps(storage.clone(), player.clone())
+            .await
+            .unwrap();
+        let err = app_deny
+            .dispatch(AppEvent::InstallPlugin {
+                internal_name: "Test".into(),
+                url: "https://example.com/test.wasm".into(),
+                sha256: Some("0".repeat(64)),
+            })
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("cancelled by user"));
+
+        let app_allow = AppController::new_with_deps(storage, player)
+            .await
+            .unwrap()
+            .with_install_confirmer(Arc::new(AllowAllConfirmer));
+        let err_hash = app_allow
+            .dispatch(AppEvent::InstallPlugin {
+                internal_name: "Test".into(),
+                url: "https://example.com/test.wasm".into(),
+                sha256: None,
+            })
+            .await
+            .unwrap_err();
+        assert!(err_hash.to_string().contains("sha256"));
+    }
+
+    #[tokio::test]
+    async fn m3_three_lawful_providers_work_end_to_end_with_playback() {
+        use ruststream_plugins::declarative::{DeclarativeProvider, DeclarativeSpec};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            for _ in 0..3 {
+                if let Ok((mut sock, _)) = listener.accept().await {
+                    let mut buf = [0u8; 512];
+                    let _ = sock.read(&mut buf).await;
+                    let body = "<html><body><h1>Index of /movies/</h1><pre><a href=\"/movies/bbb.mp4\">bbb.mp4</a></pre></body></html>";
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    let _ = sock.write_all(resp.as_bytes()).await;
+                }
+            }
+        });
+
+        let storage = Arc::new(Storage::open_in_memory().unwrap());
+        let player = Arc::new(InMemoryPlayer::default());
+        let app = AppController::new_with_deps(storage, player).await.unwrap();
+
+        // 1. Tier 2 WASM: SampleWasmProvider
+        let sample_wasm = include_bytes!("../../../extensions/SampleWasmProvider.wasm");
+        app.register_provider(Arc::new(WasmPlugin::from_bytes(sample_wasm).unwrap()))
+            .await;
+
+        // 2. Tier 2 WASM: InternetArchive
+        let ia_wasm = include_bytes!("../../../extensions/internet-archive/InternetArchive.wasm");
+        app.register_provider(Arc::new(WasmPlugin::from_bytes(ia_wasm).unwrap()))
+            .await;
+
+        // 3. Tier 1 Declarative: NginxAutoindex
+        let nginx_json = include_str!("../../../extensions/declarative/nginx-autoindex.provider.json")
+            .replace("https://media.example.org", &format!("http://{addr}"));
+        let spec = DeclarativeSpec::from_json(&nginx_json).unwrap();
+        let http = HttpClient::new(HttpConfig {
+            use_system_proxy: false,
+            ..Default::default()
+        })
+        .unwrap();
+        app.register_provider(Arc::new(DeclarativeProvider::from_spec(spec, http).unwrap()))
+            .await;
+
+        // Drive SampleWasmProvider end-to-end
+        let s = app
+            .dispatch(AppEvent::LoadHome {
+                provider: "SampleWasmProvider".into(),
+                page: 1,
+            })
+            .await
+            .unwrap();
+        let first_url = s.home.unwrap().items[0].list[0].url.clone();
+        let s = app
+            .dispatch(AppEvent::LoadDetail {
+                provider: "SampleWasmProvider".into(),
+                url: first_url,
+            })
+            .await
+            .unwrap();
+        let ep_data = s.detail.unwrap().episodes[0].data.clone();
+        let s = app
+            .dispatch(AppEvent::PlayEpisode {
+                provider: "SampleWasmProvider".into(),
+                data: ep_data,
+            })
+            .await
+            .unwrap();
+        assert!(s.playback.is_playing);
+        assert!(s.links[0].url.ends_with(".mp4"));
+
+        // Drive InternetArchive load_links -> playback
+        let s = app
+            .dispatch(AppEvent::PlayEpisode {
+                provider: "InternetArchive".into(),
+                data: "https://archive.org/download/BigBuckBunny_328/BigBuckBunny_512kb.mp4".into(),
+            })
+            .await
+            .unwrap();
+        assert!(s.playback.is_playing);
+        assert_eq!(s.links[0].source, "InternetArchive");
+
+        // Drive NginxAutoindex Tier 1 end-to-end -> playback
+        let s = app
+            .dispatch(AppEvent::LoadHome {
+                provider: "NginxAutoindex".into(),
+                page: 1,
+            })
+            .await
+            .unwrap();
+        let nginx_url = s.home.unwrap().items[0].list[0].url.clone();
+        let s = app
+            .dispatch(AppEvent::LoadDetail {
+                provider: "NginxAutoindex".into(),
+                url: nginx_url,
+            })
+            .await
+            .unwrap();
+        let nginx_ep = s.detail.unwrap().episodes[0].data.clone();
+        let s = app
+            .dispatch(AppEvent::PlayEpisode {
+                provider: "NginxAutoindex".into(),
+                data: nginx_ep,
+            })
+            .await
+            .unwrap();
+        assert!(s.playback.is_playing);
+        assert!(s.links[0].url.ends_with("/movies/bbb.mp4"));
+    }
+
+    #[tokio::test]
+    async fn cs3_install_is_rejected_on_desktop() {
+        let storage = Arc::new(Storage::open_in_memory().unwrap());
+        let player = Arc::new(InMemoryPlayer::default());
+        let app = AppController::new_with_deps(storage, player)
+            .await
+            .unwrap()
+            .with_install_confirmer(Arc::new(AllowAllConfirmer));
+        let err = app
+            .dispatch(AppEvent::InstallPlugin {
+                internal_name: "Legacy".into(),
+                url: "https://example.com/Legacy.cs3".into(),
+                sha256: Some("0".repeat(64)),
+            })
+            .await
+            .unwrap_err();
+        if !cs3_supported_on_platform() {
+            assert!(err.to_string().contains("only supported on Android"));
+        }
     }
 }

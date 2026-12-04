@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "name": "LibriVox",
+  "mainUrl": "https://librivox.org",
+  "lang": "en",
+  "tvTypes": ["AudioBook"],
+  "mainPage": {
+    "urlTemplate": "{mainUrl}/search/get_results?primary_key=0&search_category=title&sub_category=&search_page={page}",
+    "listName": "Public Domain Audiobooks",
+    "itemSelector": "li.catalog-result",
+    "nameSelector": "h3 a",
+    "urlSelector": "h3 a",
+    "posterSelector": "img.book-cover"
+  },
+  "search": {
+    "urlTemplate": "{mainUrl}/search/get_results?primary_key=0&search_category=title&q={query}&search_page={page}",
+    "itemSelector": "li.catalog-result",
+    "nameSelector": "h3 a",
+    "urlSelector": "h3 a",
+    "posterSelector": "img.book-cover"
+  },
+  "load": {
+    "titleSelector": "h1",
+    "plotSelector": ".description",
+    "posterSelector": ".book-page-book-cover img",
+    "episodeSelector": "table.chapter-download a.chapter-name",
+    "episodeNameSelector": ".",
+    "episodeUrlSelector": "."
+  },
+  "loadLinks": {
+    "isM3u8": false,
+    "quality": 128
+  }
+}

@@ -3,12 +3,41 @@ use std::time::Duration;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::{Client, Method, Proxy, RequestBuilder, StatusCode};
 use ruststream_core::error::RustStreamError;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::doh::DohProvider;
 
-pub const DEFAULT_USER_AGENT: &str =
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36";
+pub const DEFAULT_USER_AGENT: &str = "RustStream/0.1";
+pub const DEFAULT_MAX_BYTES: usize = 32 * 1024 * 1024;
+
+/// Persisted per-provider session (User-Agent + clearance cookies, e.g. from challenge solver).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ProviderSession {
+    pub user_agent: String,
+    pub cookies: HashMap<String, String>,
+}
+
+impl ProviderSession {
+    pub fn apply_to_headers(&self, headers: &mut HashMap<String, String>) {
+        if !self.user_agent.is_empty() {
+            headers
+                .entry("User-Agent".to_string())
+                .or_insert_with(|| self.user_agent.clone());
+        }
+        if !self.cookies.is_empty() {
+            let cookie_str: String = self
+                .cookies
+                .iter()
+                .map(|(k, v)| format!("{k}={v}"))
+                .collect::<Vec<_>>()
+                .join("; ");
+            headers
+                .entry("Cookie".to_string())
+                .or_insert(cookie_str);
+        }
+    }
+}
 
 /// Configuration for `HttpClient`.
 #[derive(Debug, Clone)]
@@ -16,8 +45,10 @@ pub struct HttpConfig {
     pub user_agent: String,
     pub timeout_secs: u64,
     pub max_retries: u32,
+    pub max_bytes: usize,
     pub doh_provider: DohProvider,
     pub proxy_url: Option<String>,
+    pub use_system_proxy: bool,
 }
 
 impl Default for HttpConfig {
@@ -26,8 +57,10 @@ impl Default for HttpConfig {
             user_agent: DEFAULT_USER_AGENT.to_string(),
             timeout_secs: 20,
             max_retries: 2,
+            max_bytes: DEFAULT_MAX_BYTES,
             doh_provider: DohProvider::None,
             proxy_url: None,
+            use_system_proxy: true,
         }
     }
 }
@@ -37,6 +70,7 @@ impl Default for HttpConfig {
 pub struct HttpClient {
     inner: Client,
     max_retries: u32,
+    max_bytes: usize,
 }
 
 impl HttpClient {
@@ -55,7 +89,7 @@ impl HttpClient {
             let proxy = Proxy::all(proxy_url)
                 .map_err(|e| RustStreamError::Network(format!("invalid proxy `{proxy_url}`: {e}")))?;
             builder = builder.proxy(proxy);
-        } else {
+        } else if !config.use_system_proxy {
             builder = builder.no_proxy();
         }
 
@@ -66,6 +100,7 @@ impl HttpClient {
         Ok(Self {
             inner,
             max_retries: config.max_retries,
+            max_bytes: config.max_bytes,
         })
     }
 
@@ -78,20 +113,40 @@ impl HttpClient {
     }
 
     pub async fn get_bytes(&self, url: &str) -> Result<Vec<u8>, RustStreamError> {
-        let resp = self
+        let safe = redact_url(url);
+        let mut resp = self
             .inner
             .get(url)
             .send()
             .await
-            .map_err(|e| RustStreamError::Network(format!("request failed for {url}: {e}")))?;
+            .map_err(|e| RustStreamError::Network(format!("request failed for {safe}: {}", e.without_url())))?;
         let status = resp.status();
         if !status.is_success() {
-            return Err(RustStreamError::Network(format!("HTTP {status} for {url}")));
+            return Err(RustStreamError::Network(format!("HTTP {status} for {safe}")));
         }
-        resp.bytes()
+        if let Some(len) = resp.content_length() {
+            if len as usize > self.max_bytes {
+                return Err(RustStreamError::Network(format!(
+                    "response Content-Length {len} exceeds cap {} for {safe}",
+                    self.max_bytes
+                )));
+            }
+        }
+        let mut buf = Vec::new();
+        while let Some(chunk) = resp
+            .chunk()
             .await
-            .map(|b| b.to_vec())
-            .map_err(|e| RustStreamError::Network(format!("failed reading bytes: {e}")))
+            .map_err(|e| RustStreamError::Network(format!("failed reading bytes for {safe}: {e}")))?
+        {
+            if buf.len().saturating_add(chunk.len()) > self.max_bytes {
+                return Err(RustStreamError::Network(format!(
+                    "response body exceeds cap {} for {safe}",
+                    self.max_bytes
+                )));
+            }
+            buf.extend_from_slice(&chunk);
+        }
+        Ok(buf)
     }
 
     pub async fn post_form(
@@ -141,6 +196,8 @@ impl HttpClient {
         F: Fn(RequestBuilder) -> RequestBuilder,
     {
         let header_map = build_header_map(headers)?;
+        let safe = redact_url(url);
+        let can_retry = is_idempotent(&method);
         let mut last_err = None;
 
         for attempt in 0..=self.max_retries {
@@ -155,15 +212,18 @@ impl HttpClient {
                             RustStreamError::Network(format!("failed reading response body: {e}"))
                         });
                     }
-                    let err = RustStreamError::Network(format!("HTTP {status} for {url}"));
-                    if !should_retry_status(status) || attempt == self.max_retries {
+                    let err = RustStreamError::Network(format!("HTTP {status} for {safe}"));
+                    if !can_retry || !should_retry_status(status) || attempt == self.max_retries {
                         return Err(err);
                     }
                     last_err = Some(err);
                 }
                 Err(e) => {
-                    let err = RustStreamError::Network(format!("request failed for {url}: {e}"));
-                    if attempt == self.max_retries {
+                    let err = RustStreamError::Network(format!(
+                        "request failed for {safe}: {}",
+                        e.without_url()
+                    ));
+                    if !can_retry || attempt == self.max_retries {
                         return Err(err);
                     }
                     last_err = Some(err);
@@ -176,6 +236,17 @@ impl HttpClient {
 
         Err(last_err.unwrap_or_else(|| RustStreamError::Network("unknown HTTP failure".into())))
     }
+}
+
+fn is_idempotent(method: &Method) -> bool {
+    matches!(
+        *method,
+        Method::GET | Method::HEAD | Method::PUT | Method::DELETE | Method::OPTIONS
+    )
+}
+
+fn redact_url(url: &str) -> String {
+    url.split(['?', '#']).next().unwrap_or(url).to_string()
 }
 
 fn should_retry_status(status: StatusCode) -> bool {
@@ -220,14 +291,64 @@ mod tests {
         let client = HttpClient::new(HttpConfig {
             timeout_secs: 2,
             max_retries: 0,
+            use_system_proxy: false,
             ..Default::default()
         })
         .unwrap();
 
         let err = client
-            .get_text(&format!("http://127.0.0.1:{port}/test"), None)
+            .get_text(&format!("http://127.0.0.1:{port}/test?token=secret123"), None)
             .await
             .unwrap_err();
         assert!(matches!(err, RustStreamError::Network(_)));
+        assert!(!err.to_string().contains("token=secret123"));
+    }
+
+    #[tokio::test]
+    async fn post_is_not_retried_and_get_bytes_enforces_cap() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let hits = Arc::new(AtomicUsize::new(0));
+        let hits_bg = hits.clone();
+        tokio::spawn(async move {
+            for _ in 0..2 {
+                if let Ok((mut sock, _)) = listener.accept().await {
+                    let mut buf = [0u8; 512];
+                    let _ = sock.read(&mut buf).await;
+                    let n = hits_bg.fetch_add(1, Ordering::SeqCst);
+                    let resp = if n == 0 {
+                        "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                    } else {
+                        "HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: close\r\n\r\n0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"
+                    };
+                    let _ = sock.write_all(resp.as_bytes()).await;
+                }
+            }
+        });
+
+        let client = HttpClient::new(HttpConfig {
+            max_retries: 2,
+            max_bytes: 16,
+            use_system_proxy: false,
+            ..Default::default()
+        })
+        .unwrap();
+
+        assert!(client
+            .request_text("POST", &format!("http://{addr}/submit"), None, Some("a=1"))
+            .await
+            .is_err());
+        assert_eq!(hits.load(Ordering::SeqCst), 1);
+
+        let err = client
+            .get_bytes(&format!("http://{addr}/big"))
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("exceeds cap"));
     }
 }

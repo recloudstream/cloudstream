@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "name": "NginxAutoindex",
+  "mainUrl": "https://media.example.org",
+  "lang": "en",
+  "tvTypes": ["Movie"],
+  "mainPage": {
+    "urlTemplate": "{mainUrl}/movies/",
+    "listName": "Self-Hosted Movies",
+    "itemSelector": "pre a",
+    "nameSelector": ".",
+    "urlSelector": "."
+  },
+  "search": {
+    "urlTemplate": "{mainUrl}/movies/",
+    "itemSelector": "pre a",
+    "nameSelector": ".",
+    "urlSelector": "."
+  },
+  "load": {
+    "titleSelector": "h1"
+  },
+  "loadLinks": {
+    "isM3u8": false,
+    "quality": 1080
+  }
+}

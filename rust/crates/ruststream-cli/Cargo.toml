@@ -9,5 +9,6 @@ async-trait.workspace = true
 clap.workspace = true
 ruststream-core = { path = "../ruststream-core" }
 ruststream-http = { path = "../ruststream-http" }
+ruststream-plugins = { path = "../ruststream-plugins" }
 serde_json.workspace = true
 tokio.workspace = true

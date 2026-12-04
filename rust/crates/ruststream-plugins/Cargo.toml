@@ -6,11 +6,16 @@ license.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+base64.workspace = true
+reqwest.workspace = true
 ruststream-core = { path = "../ruststream-core" }
 ruststream-http = { path = "../ruststream-http" }
+scraper.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 tokio.workspace = true
+url.workspace = true
 wasmtime.workspace = true
 
 [dev-dependencies]

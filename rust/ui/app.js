@@ -22,6 +22,22 @@ let appState = {
   installedPlugins: [],
 };
 
+function esc(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeUrl(url) {
+  const s = String(url ?? "").trim();
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) return esc(s);
+  return "";
+}
+
 function notify(msg) {
   toastMsg = msg;
   render();
@@ -57,13 +73,14 @@ async function dispatch(event) {
 }
 
 function posterCard(item) {
-  const badge = item.quality || item.type || "HD";
-  const img = item.posterUrl ? `<img src="${item.posterUrl}" alt="" loading="lazy" />` : "";
+  const badge = esc(item.quality || item.type || "HD");
+  const poster = safeUrl(item.posterUrl);
+  const img = poster ? `<img src="${poster}" alt="" loading="lazy" />` : "";
   return `
-    <button class="poster-card" onclick='dispatch({type:"loadDetail",provider:${JSON.stringify(item.apiName)},url:${JSON.stringify(item.url)}})'>
+    <button class="poster-card" data-action="load-detail" data-provider="${esc(item.apiName)}" data-url="${esc(item.url)}">
       <div class="poster-art">${img}<span class="poster-badge">${badge}</span></div>
-      <div class="poster-title">${item.name}</div>
-      <div class="poster-sub">${item.apiName}${item.year ? ` · ${item.year}` : ""}</div>
+      <div class="poster-title">${esc(item.name)}</div>
+      <div class="poster-sub">${esc(item.apiName)}${item.year ? ` · ${esc(item.year)}` : ""}</div>
     </button>`;
 }
 
@@ -74,15 +91,15 @@ function renderHome() {
     ? `
       <section class="hero">
         <div class="hero-meta">
-          <span class="pill primary">${featured.apiName}</span>
-          <span class="pill ongoing">${featured.type}</span>
-          ${featured.year ? `<span class="pill">${featured.year}</span>` : ""}
+          <span class="pill primary">${esc(featured.apiName)}</span>
+          <span class="pill ongoing">${esc(featured.type)}</span>
+          ${featured.year ? `<span class="pill">${esc(featured.year)}</span>` : ""}
         </div>
-        <h1>${featured.name}</h1>
+        <h1>${esc(featured.name)}</h1>
         <p>Powered by RustStream Core · Extensions, SQLite Library, DoH Networking &amp; Local Playback.</p>
         <div class="hero-actions">
-          <button class="btn btn-primary" onclick='dispatch({type:"loadDetail",provider:${JSON.stringify(featured.apiName)},url:${JSON.stringify(featured.url)}})'>▶ Watch Now</button>
-          <button class="btn btn-secondary" onclick='dispatch({type:"loadDetail",provider:${JSON.stringify(featured.apiName)},url:${JSON.stringify(featured.url)}})'>ⓘ Details</button>
+          <button class="btn btn-primary" data-action="load-detail" data-provider="${esc(featured.apiName)}" data-url="${esc(featured.url)}">▶ Watch Now</button>
+          <button class="btn btn-secondary" data-action="load-detail" data-provider="${esc(featured.apiName)}" data-url="${esc(featured.url)}">ⓘ Details</button>
         </div>
       </section>`
     : `<section class="hero"><h1>RustStream</h1><p>Install a WASM extension or select a provider to load your home feed.</p></section>`;
@@ -91,7 +108,7 @@ function renderHome() {
     ? `<div class="chips">${appState.providers
         .map(
           (p) =>
-            `<button class="chip ${p.name === appState.activeProvider ? "active" : ""}" onclick='dispatch({type:"loadHome",provider:${JSON.stringify(p.name)},page:1})'>${p.name}</button>`
+            `<button class="chip ${p.name === appState.activeProvider ? "active" : ""}" data-action="load-home" data-provider="${esc(p.name)}">${esc(p.name)}</button>`
         )
         .join("")}</div>`
     : "";
@@ -100,8 +117,8 @@ function renderHome() {
     .map(
       (r) => `
       <section class="section">
-        <div class="section-header"><h2 class="section-title">${r.name}</h2></div>
-        <div class="carousel">${r.list.map(posterCard).join("")}</div>
+        <div class="section-header"><h2 class="section-title">${esc(r.name)}</h2></div>
+        <div class="carousel">${(r.list || []).map(posterCard).join("")}</div>
       </section>`
     )
     .join("");
@@ -118,34 +135,35 @@ function renderDetail() {
       (ep, i) => `
       <div class="episode-row">
         <div>
-          <strong>${ep.name || `Episode ${ep.episode ?? i + 1}`}</strong>
-          <div style="color:var(--muted);font-size:12px">${ep.season ? `Season ${ep.season}` : d.type}</div>
+          <strong>${esc(ep.name || `Episode ${ep.episode ?? i + 1}`)}</strong>
+          <div style="color:var(--muted);font-size:12px">${ep.season ? `Season ${esc(ep.season)}` : esc(d.type)}</div>
         </div>
-        <button class="btn btn-primary" onclick='dispatch({type:"playEpisode",provider:${JSON.stringify(d.apiName)},data:${JSON.stringify(ep.data)}})'>▶ Play</button>
+        <button class="btn btn-primary" data-action="play-episode" data-provider="${esc(d.apiName)}" data-ep="${esc(ep.data)}">▶ Play</button>
       </div>`
     )
     .join("");
 
+  const poster = safeUrl(d.posterUrl);
   return `
     <div class="detail-page">
-      <button class="back-btn" onclick="showingDetail=false;render()">← Back</button>
+      <button class="back-btn" data-action="close-detail">← Back</button>
       <div class="detail-header">
-        <div class="detail-poster">${d.posterUrl ? `<img src="${d.posterUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:12px"/>` : d.type}</div>
+        <div class="detail-poster">${poster ? `<img src="${poster}" style="width:100%;height:100%;object-fit:cover;border-radius:12px"/>` : esc(d.type)}</div>
         <div class="detail-info">
           <div class="hero-meta">
-            <span class="pill primary">${d.apiName}</span>
-            <span class="pill">${d.type}</span>
-            ${d.year ? `<span class="pill">${d.year}</span>` : ""}
+            <span class="pill primary">${esc(d.apiName)}</span>
+            <span class="pill">${esc(d.type)}</span>
+            ${d.year ? `<span class="pill">${esc(d.year)}</span>` : ""}
           </div>
-          <h1>${d.name}</h1>
-          <p>${d.plot || "No synopsis available."}</p>
+          <h1>${esc(d.name)}</h1>
+          <p>${esc(d.plot || "No synopsis available.")}</p>
           <div class="hero-actions">
-            ${d.episodes?.[0] ? `<button class="btn btn-primary" onclick='dispatch({type:"playEpisode",provider:${JSON.stringify(d.apiName)},data:${JSON.stringify(d.episodes[0].data)}})'>▶ Play</button>` : ""}
-            <button class="btn btn-secondary" onclick='dispatch({type:"toggleBookmark",status:"Watching"})'>${isBookmarked ? "✓ In Library" : "+ Add to Library"}</button>
+            ${d.episodes?.[0] ? `<button class="btn btn-primary" data-action="play-episode" data-provider="${esc(d.apiName)}" data-ep="${esc(d.episodes[0].data)}">▶ Play</button>` : ""}
+            <button class="btn btn-secondary" data-action="toggle-bookmark">${isBookmarked ? "✓ In Library" : "+ Add to Library"}</button>
           </div>
         </div>
       </div>
-      <h2>Episodes (${d.episodes?.length || 0})</h2>
+      <h2>Episodes (${esc(d.episodes?.length || 0)})</h2>
       <div class="episode-list">${episodes || `<p style="color:var(--muted)">No episodes listed.</p>`}</div>
     </div>`;
 }
@@ -153,8 +171,8 @@ function renderDetail() {
 function renderSearch() {
   return `
     <div class="search-bar">
-      <input id="q" class="search-input" value="${searchQuery}" placeholder="Search movies, series, anime..." onkeydown="if(event.key==='Enter'){searchQuery=this.value;dispatch({type:'search',query:this.value,page:1})}" />
-      <button class="btn btn-primary" onclick="const v=document.getElementById('q').value;searchQuery=v;dispatch({type:'search',query:v,page:1})">Search</button>
+      <input id="q" class="search-input" value="${esc(searchQuery)}" placeholder="Search movies, series, anime..." />
+      <button class="btn btn-primary" data-action="search">Search</button>
     </div>
     <section class="section">
       <div class="grid">${(appState.searchResults || []).map(posterCard).join("") || `<p style="color:var(--muted)">Type a query to search across all active providers.</p>`}</div>
@@ -168,25 +186,25 @@ function renderLibrary() {
 
 function renderDownloads() {
   const rows = (appState.downloads || [])
-    .map((j) => `<div class="setting-item"><div><strong>${j.url}</strong><small>${j.downloadedBytes} bytes · ${j.state}</small></div></div>`)
+    .map((j) => `<div class="setting-item"><div><strong>${esc(j.url)}</strong><small>${esc(j.downloadedBytes)} bytes · ${esc(j.state)}</small></div></div>`)
     .join("");
   return `<section class="section"><h1>Downloads</h1><div class="settings-group">${rows || `<div class="setting-item"><small>No active or completed downloads.</small></div>`}</div></section>`;
 }
 
 function renderSettings() {
   const provs = (appState.providers || [])
-    .map((p) => `<div class="setting-item"><div><strong>${p.name}</strong><small>${p.mainUrl} · ${p.lang}</small></div><span class="pill">Active</span></div>`)
+    .map((p) => `<div class="setting-item"><div><strong>${esc(p.name)}</strong><small>${esc(p.mainUrl)} · ${esc(p.lang)}</small></div><span class="pill">Active</span></div>`)
     .join("");
   const avail = (appState.availablePlugins || [])
     .map((p) => {
       const installed = (appState.installedPlugins || []).includes(p.internalName);
       const isCs3 = (p.url || "").toLowerCase().endsWith(".cs3");
       return `<div class="setting-item">
-        <div><strong>${p.name}</strong> <span class="pill">${isCs3 ? ".cs3" : ".wasm"}</span><small>v${p.version} · ${p.language || "universal"}</small></div>
+        <div><strong>${esc(p.name)}</strong> <span class="pill">${isCs3 ? ".cs3" : ".wasm"}</span><small>v${esc(p.version)} · ${esc(p.language || "universal")}</small></div>
         ${
           installed
-            ? `<button class="btn btn-secondary" onclick='dispatch({type:"uninstallPlugin",internalName:${JSON.stringify(p.internalName)}})'>Uninstall</button>`
-            : `<button class="btn btn-primary" onclick='dispatch({type:"installPlugin",internalName:${JSON.stringify(p.internalName)},url:${JSON.stringify(p.url)}})'>Install</button>`
+            ? `<button class="btn btn-secondary" data-action="uninstall-plugin" data-name="${esc(p.internalName)}">Uninstall</button>`
+            : `<button class="btn btn-primary" data-action="install-plugin" data-name="${esc(p.internalName)}" data-url="${esc(p.url)}" data-sha256="${esc(p.sha256 || "")}">Install</button>`
         }
       </div>`;
     })
@@ -202,8 +220,8 @@ function renderSettings() {
       </div>
       <h2 style="margin-top:24px">Add Extension Repository (GitHub / repo.json)</h2>
       <div class="search-bar" style="padding:10px 0">
-        <input id="repo-url" class="search-input" placeholder="https://github.com/phisher98/cloudstream-extensions-phisher" onkeydown="if(event.key==='Enter'){const u=this.value.trim();if(u)dispatch({type:'addRepo',url:u})}" />
-        <button class="btn btn-primary" onclick="const u=document.getElementById('repo-url').value.trim();if(u)dispatch({type:'addRepo',url:u})">Add Repo</button>
+        <input id="repo-url" class="search-input" placeholder="https://github.com/owner/repo" />
+        <button class="btn btn-primary" data-action="add-repo">Add Repo</button>
       </div>
       ${avail ? `<div class="settings-group">${avail}</div>` : ""}
       <h2 style="margin-top:24px">Installed Providers</h2>
@@ -230,26 +248,31 @@ function renderPlayer() {
   const links = appState.links || [];
   const current = links[activeLinkIdx] || links[0];
   if (!current) return "";
+  const streamUrl = safeUrl(current.url);
+  if (!streamUrl) return "";
   const qualityButtons = links
     .map(
       (l, idx) =>
-        `<button class="chip ${idx === activeLinkIdx ? "active" : ""}" onclick="activeLinkIdx=${idx};render()">${l.name || `${l.quality}p`}</button>`
+        `<button class="chip ${idx === activeLinkIdx ? "active" : ""}" data-action="select-link" data-idx="${idx}">${esc(l.name || `${l.quality}p`)}</button>`
     )
     .join("");
   const tracks = (appState.subtitles || [])
-    .map((s) => `<track kind="subtitles" srclang="${s.lang}" label="${s.lang}" src="${s.url}" />`)
+    .map((s) => {
+      const src = safeUrl(s.url);
+      return src ? `<track kind="subtitles" srclang="${esc(s.lang)}" label="${esc(s.lang)}" src="${src}" />` : "";
+    })
     .join("");
 
   return `
     <div class="player-overlay">
       <div class="player-topbar">
         <div style="display:flex;align-items:center;gap:12px">
-          <button class="back-btn" style="margin:0" onclick="closePlayer()">← Close Player</button>
-          <strong>${appState.detail?.name || "Now Playing"}</strong>
+          <button class="back-btn" style="margin:0" data-action="close-player">← Close Player</button>
+          <strong>${esc(appState.detail?.name || "Now Playing")}</strong>
         </div>
         <div style="display:flex;gap:8px">${qualityButtons}</div>
       </div>
-      <video id="rs-video" class="player-video" src="${current.url}" controls autoplay>${tracks}</video>
+      <video id="rs-video" class="player-video" src="${streamUrl}" controls autoplay>${tracks}</video>
     </div>`;
 }
 
@@ -270,9 +293,77 @@ function render() {
     html = renderSettings();
   }
   if (showingPlayer) html += renderPlayer();
-  if (toastMsg) html += `<div class="toast">${toastMsg}</div>`;
+  if (toastMsg) html += `<div class="toast">${esc(toastMsg)}</div>`;
   view.innerHTML = html;
 }
+
+const viewEl = document.getElementById("view");
+
+viewEl.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-action]");
+  if (!btn) return;
+  const action = btn.dataset.action;
+  switch (action) {
+    case "load-detail":
+      dispatch({ type: "loadDetail", provider: btn.dataset.provider, url: btn.dataset.url });
+      break;
+    case "load-home":
+      dispatch({ type: "loadHome", provider: btn.dataset.provider, page: 1 });
+      break;
+    case "play-episode":
+      dispatch({ type: "playEpisode", provider: btn.dataset.provider, data: btn.dataset.ep });
+      break;
+    case "close-detail":
+      showingDetail = false;
+      render();
+      break;
+    case "toggle-bookmark":
+      dispatch({ type: "toggleBookmark", status: "Watching" });
+      break;
+    case "search": {
+      const qEl = document.getElementById("q");
+      const v = qEl ? qEl.value : "";
+      searchQuery = v;
+      dispatch({ type: "search", query: v, page: 1 });
+      break;
+    }
+    case "add-repo": {
+      const repoEl = document.getElementById("repo-url");
+      const u = repoEl ? repoEl.value.trim() : "";
+      if (u) dispatch({ type: "addRepo", url: u });
+      break;
+    }
+    case "install-plugin":
+      dispatch({
+        type: "installPlugin",
+        internalName: btn.dataset.name,
+        url: btn.dataset.url,
+        sha256: btn.dataset.sha256 || null,
+      });
+      break;
+    case "uninstall-plugin":
+      dispatch({ type: "uninstallPlugin", internalName: btn.dataset.name });
+      break;
+    case "select-link":
+      activeLinkIdx = Number(btn.dataset.idx) || 0;
+      render();
+      break;
+    case "close-player":
+      closePlayer();
+      break;
+  }
+});
+
+viewEl.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  if (e.target.id === "q") {
+    searchQuery = e.target.value;
+    dispatch({ type: "search", query: e.target.value, page: 1 });
+  } else if (e.target.id === "repo-url") {
+    const u = e.target.value.trim();
+    if (u) dispatch({ type: "addRepo", url: u });
+  }
+});
 
 document.querySelectorAll(".nav-btn").forEach((btn) => {
   btn.addEventListener("click", () => {

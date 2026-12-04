@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "name": "IPTV-Org",
+  "mainUrl": "https://iptv-org.github.io",
+  "lang": "en",
+  "tvTypes": ["Live"],
+  "mainPage": {
+    "urlTemplate": "{mainUrl}/",
+    "listName": "Public Live Channels",
+    "itemSelector": "tr.channel",
+    "nameSelector": "td.name",
+    "urlSelector": "td.stream a"
+  },
+  "load": {
+    "titleSelector": "h1"
+  },
+  "loadLinks": {
+    "isM3u8": true,
+    "quality": 720
+  }
+}

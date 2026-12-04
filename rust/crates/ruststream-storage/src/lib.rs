@@ -70,6 +70,8 @@ struct BackupPayload {
     settings: HashMap<String, String>,
 }
 
+pub const SCHEMA_VERSION: u32 = 1;
+
 /// SQLite-backed persistence for bookmarks, watch history, settings, credentials, and backups.
 pub struct Storage {
     conn: Mutex<Connection>,
@@ -86,34 +88,54 @@ impl Storage {
         Self::from_conn(conn)
     }
 
+    pub fn schema_version(&self) -> Result<u32, RustStreamError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| RustStreamError::ErrorLoading("storage mutex poisoned".into()))?;
+        conn.query_row("PRAGMA user_version", [], |row| row.get(0))
+            .map_err(db_err)
+    }
+
     fn from_conn(conn: Connection) -> Result<Self, RustStreamError> {
-        conn.execute_batch(
-            "CREATE TABLE IF NOT EXISTS bookmarks (
-                url TEXT PRIMARY KEY,
-                api_name TEXT NOT NULL,
-                name TEXT NOT NULL,
-                tv_type TEXT NOT NULL,
-                poster_url TEXT,
-                watch_status TEXT NOT NULL,
-                updated_at INTEGER NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS history (
-                media_url TEXT PRIMARY KEY,
-                episode_data TEXT NOT NULL,
-                position_ms INTEGER NOT NULL,
-                duration_ms INTEGER NOT NULL,
-                updated_at INTEGER NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS settings (
-                key TEXT PRIMARY KEY,
-                value TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS credentials (
-                provider TEXT PRIMARY KEY,
-                payload TEXT NOT NULL
-            );",
-        )
-        .map_err(db_err)?;
+        let current: u32 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .map_err(db_err)?;
+        if current > SCHEMA_VERSION {
+            return Err(RustStreamError::ErrorLoading(format!(
+                "database schema version {current} is newer than supported {SCHEMA_VERSION}"
+            )));
+        }
+        if current < 1 {
+            conn.execute_batch(
+                "CREATE TABLE IF NOT EXISTS bookmarks (
+                    url TEXT PRIMARY KEY,
+                    api_name TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    tv_type TEXT NOT NULL,
+                    poster_url TEXT,
+                    watch_status TEXT NOT NULL,
+                    updated_at INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS history (
+                    media_url TEXT PRIMARY KEY,
+                    episode_data TEXT NOT NULL,
+                    position_ms INTEGER NOT NULL,
+                    duration_ms INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS settings (
+                    key TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS credentials (
+                    provider TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL
+                );
+                PRAGMA user_version = 1;",
+            )
+            .map_err(db_err)?;
+        }
         Ok(Self {
             conn: Mutex::new(conn),
         })
@@ -442,5 +464,20 @@ mod tests {
             "ep-3"
         );
         assert_eq!(dst.get_setting("theme").unwrap().as_deref(), Some("dark"));
+    }
+
+    #[test]
+    fn schema_version_is_set_and_newer_versions_are_rejected() {
+        let db = Storage::open_in_memory().unwrap();
+        assert_eq!(db.schema_version().unwrap(), SCHEMA_VERSION);
+
+        let dir = std::env::temp_dir().join(format!("ruststream_mig_test_{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&dir);
+        {
+            let conn = Connection::open(&dir).unwrap();
+            conn.execute_batch("PRAGMA user_version = 999;").unwrap();
+        }
+        assert!(Storage::open(&dir).is_err());
+        let _ = std::fs::remove_file(&dir);
     }
 }

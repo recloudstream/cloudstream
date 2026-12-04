@@ -2176,6 +2176,7 @@ dependencies = [
  "clap",
  "ruststream-core",
  "ruststream-http",
+ "ruststream-plugins",
  "serde_json",
  "tokio",
 ]
@@ -2239,13 +2240,26 @@ name = "ruststream-plugins"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
+ "reqwest",
  "ruststream-core",
  "ruststream-http",
+ "scraper",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
+ "url",
  "wasmtime",
  "wat",
+]
+
+[[package]]
+name = "ruststream-sdk"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

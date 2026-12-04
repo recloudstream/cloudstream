@@ -1,0 +1,36 @@
+name: Rust CI & Benchmarks
+
+on:
+  push:
+    branches: [main, WasmPlugin-Work]
+  pull_request:
+
+jobs:
+  test-and-bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run workspace tests
+        run: cargo test --manifest-path rust/Cargo.toml --workspace
+      - name: Build release CLI & enforce size/latency budgets
+        run: |
+          cargo build --manifest-path rust/Cargo.toml -p ruststream-cli --release
+          BIN=rust/target/release/ruststream-cli
+          SIZE=$(wc -c < "$BIN")
+          echo "ruststream-cli release size: $SIZE bytes"
+          if [ "$SIZE" -gt 31457280 ]; then
+            echo "ERROR: binary size $SIZE exceeds 30 MiB budget"
+            exit 1
+          fi
+          "$BIN" providers >/dev/null
+          START_NS=$(date +%s%N)
+          "$BIN" search "test" >/dev/null
+          END_NS=$(date +%s%N)
+          ELAPSED_MS=$(( (END_NS - START_NS) / 1000000 ))
+          echo "ruststream-cli search latency: ${ELAPSED_MS} ms"
+          if [ "$ELAPSED_MS" -gt 1000 ]; then
+            echo "ERROR: search latency ${ELAPSED_MS}ms exceeds 1000ms budget"
+            exit 1
+          fi
+          "$BIN" plugin test rust/extensions/SampleWasmProvider.wasm >/dev/null
