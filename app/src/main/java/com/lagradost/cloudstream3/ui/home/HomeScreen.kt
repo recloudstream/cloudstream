@@ -48,6 +48,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
@@ -125,6 +126,7 @@ import com.lagradost.cloudstream3.utils.DataStoreHelper.getLastWatched
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getViewPos
 import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
+import com.lagradost.cloudstream4.compose.ActionDialog
 import com.lagradost.cloudstream4.compose.BlackButton
 import com.lagradost.cloudstream4.compose.Colors
 import com.lagradost.cloudstream4.compose.DotsIndicator
@@ -152,6 +154,7 @@ import com.lagradost.cloudstream4.compose.WhiteFilterChip
 import com.lagradost.cloudstream4.compose.fadedOutline
 import com.lagradost.cloudstream4.compose.gradientEffect
 import com.lagradost.cloudstream4.compose.grayColor
+import com.lagradost.cloudstream4.compose.html
 import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.compose.loading
 import com.lagradost.cloudstream4.compose.rounded
@@ -745,9 +748,12 @@ object HomeScreen : Screen {
 
         Column(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-            modifier = Modifier.padding(MaterialTheme.padding.medium)
         ) {
-            Box(contentAlignment = Alignment.BottomCenter) {
+            Spacer(Modifier.height(MaterialTheme.padding.medium))
+            Box(
+                contentAlignment = Alignment.BottomCenter,
+                modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium)
+            ) {
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier
@@ -768,12 +774,8 @@ object HomeScreen : Screen {
                                 hero.isLoading -> {
                                     null
                                 }
-
-                                isHorizontal -> {
-                                    hero.response.backgroundImageRequest()
-                                }
-
                                 else -> {
+                                    /** We use backgroundImageRequest to avoid having a double poster */
                                     hero.response.backgroundImageRequest()
                                 }
                             } ?: ColorImage(0),
@@ -818,7 +820,11 @@ object HomeScreen : Screen {
                                 .background(
                                     Brush.verticalGradient(
                                         0.0f to Color.Transparent,
-                                        0.5f to MaterialTheme.colorScheme.background.copy(alpha = 0.7f)
+                                        /**
+                                         * We use a hardcoded color to avoid white theme
+                                         * having a white shadow
+                                         * */
+                                        0.5f to Color(0xB3111111)
                                     )
                                 )
                         )
@@ -832,7 +838,9 @@ object HomeScreen : Screen {
                                 },
                             modifier = Modifier
                                 .padding(
-                                    MaterialTheme.padding.medium
+                                    start = MaterialTheme.padding.medium,
+                                    end = MaterialTheme.padding.medium,
+                                    bottom = MaterialTheme.padding.large
                                 )
                                 .fillMaxWidth()
                         ) {
@@ -867,7 +875,10 @@ object HomeScreen : Screen {
                             if (!imageVisible) {
                                 Text(
                                     text = hero.response.name,
-                                    style = MaterialTheme.typography.titleLarge,
+                                    /** Hardcode the color as we always want white on black
+                                     * no matter the theme */
+                                    color = Color(0xFFE9EAEE),
+                                    style = MaterialTheme.typography.titleLargeEmphasized,
                                     textAlign =
                                         if (isHorizontal) {
                                             TextAlign.Start
@@ -888,88 +899,157 @@ object HomeScreen : Screen {
             val hero = row[uuid]!!
 
             if (hero.isLoading) {
-                Spacer(modifier = Modifier.height(MaterialTheme.padding.extraSmall))
-                LoadingLine(0.4f)
-                LoadingLine()
-                LoadingLine()
-                LoadingLine(0.7f)
+                Column(
+                    modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium),
+                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                ) {
+                    Spacer(modifier = Modifier.height(MaterialTheme.padding.extraSmall))
+                    LoadingLine(0.7f)
+                    LoadingLine()
+                    LoadingLine()
+                    LoadingLine(0.4f)
+                }
+
             } else {
                 FlowRow(
                     itemVerticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                    horizontalArrangement = Arrangement.spacedBy(
+                        space = MaterialTheme.padding.small
+                    ),
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-                    maxLines = 1
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium)
                 ) {
-                    var addDot = false
-                    val centerDotColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    val tvType = hero.response.type
-                    if (tvType != null) {
-                        Text(text = stringResource(tvType.toStringRes()))
-                        addDot = true
-                    }
-                    if (hero.response.year != null) {
-                        if (addDot) {
-                            Text(text = "·", color = centerDotColor)
+                    ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                        val tvType = hero.response.type
+                        val contentRating = hero.response.contentRating
+                        if (contentRating != null) {
+                            Text(
+                                text = contentRating,
+                                modifier = Modifier
+                                    .rounded()
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .padding(
+                                        vertical = MaterialTheme.padding.extraSmall,
+                                        horizontal = MaterialTheme.padding.small
+                                    )
+                            )
                         }
-                        Text(text = hero.response.year.toString())
-                        addDot = true
-                    }
-                    if (tvType != null) {
-                        val episodes = hero.response.episodes.maxOfOrNull { it.value }
 
-                        when (tvType) {
-                            TvType.AnimeMovie, TvType.Live, TvType.Movie, TvType.Torrent, TvType.Video -> {
-                                if (hero.response.duration != null) {
-                                    Text(text = "·", color = centerDotColor)
-                                    Text(text = hero.response.duration.toString())
-                                    addDot = true
+                        if (tvType != null) {
+                            Text(text = stringResource(tvType.toStringRes()))
+                        }
+                        if (hero.response.year != null) {
+                            Text(text = hero.response.year.toString())
+                        }
+                        if (tvType != null) {
+                            val episodes = hero.response.episodes.maxOfOrNull { it.value }
+
+                            when (tvType) {
+                                TvType.AnimeMovie, TvType.Live, TvType.Movie, TvType.Torrent, TvType.Video -> {
+                                    if (hero.response.duration != null) {
+                                        Text(text = hero.response.duration.toString())
+                                    }
                                 }
-                            }
 
-                            TvType.Anime, TvType.AsianDrama, TvType.Cartoon, TvType.TvSeries -> {
-                                if (episodes != null && episodes > 0) {
-                                    Text(text = "·", color = centerDotColor)
-                                    Text(text = "$episodes ${stringResource(R.string.episodes)}")
-                                    addDot = true
+                                TvType.Anime, TvType.AsianDrama, TvType.Cartoon, TvType.TvSeries -> {
+                                    if (episodes != null && episodes > 0) {
+                                        Text(text = "$episodes ${stringResource(R.string.episodes)}")
+                                    }
                                 }
+
+                                else -> {}
                             }
-
-                            else -> {}
                         }
-                    }
-                    hero.response.score?.toStringNull(minScore = 0.1, maxScore = 10)?.let { score ->
-                        if (addDot) {
-                            Text(text = "·", color = centerDotColor)
+                        hero.response.score?.toStringNull(minScore = 0.1, maxScore = 10)
+                            ?.let { score ->
+                                Text(text = "★ $score")
+                            }
+                        hero.response.tags.take(10).forEach { tag ->
+                            Text(
+                                style = MaterialTheme.typography.bodyMedium,
+                                text = tag,
+                                modifier = Modifier
+                                    .rounded()
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .padding(
+                                        vertical = MaterialTheme.padding.extraSmall,
+                                        horizontal = MaterialTheme.padding.small
+                                    )
+                            )
                         }
-                        Text(text = "★ $score")
-                        addDot = true
-                    }
-
-                    if (addDot) {
-                        Spacer(Modifier.width(MaterialTheme.padding.extraSmall))
-                    }
-                    hero.response.tags.take(10).forEach { tag ->
-                        Text(
-                            text = tag, modifier = Modifier
-                                .border(
-                                    width = 1.5.dp,
-                                    color = Color.White.copy(alpha = 0.1f),
-                                    shape = RoundedShape()
-                                )
-                                .padding(
-                                    vertical = MaterialTheme.padding.extraSmall,
-                                    horizontal = MaterialTheme.padding.small
-                                )
-                        )
                     }
                 }
+                /*if (hero.response.tags.isNotEmpty()) {
+                    FlowRow(
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium)
+                    ) {
+                        hero.response.tags.take(10).forEach { tag ->
+                            Text(
+                                style = MaterialTheme.typography.bodyMedium,
+                                text = tag,
+                                modifier = Modifier
+                                    .rounded()
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .padding(
+                                        vertical = MaterialTheme.padding.extraSmall,
+                                        horizontal = MaterialTheme.padding.small
+                                    )
+                            )
+                        }
+                    }
+                }*/
 
-                val plot = hero.response.plot
+                val plot = hero.response.plot?.html()
+
                 if (!plot.isNullOrBlank()) {
+                    var plotShown by remember { mutableStateOf(false) }
+                    if (plotShown) {
+                        AlertDialog(
+                            properties = DialogProperties(usePlatformDefaultWidth = false),
+                            containerColor = MaterialTheme.colorScheme.background,
+                            onDismissRequest = {
+                                plotShown = false
+                            },
+                            title = {
+                                Text(
+                                    text = stringResource(R.string.synopsis),
+                                )
+                            },
+                            text = {
+                                Text(
+                                    text = plot,
+                                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                            },
+                            confirmButton = {
+                            },
+                            dismissButton = {
+                                BlackButton(text = stringResource(R.string.dismiss)) {
+                                    plotShown = false
+                                }
+                            }
+                        )
+                    }
+
                     Text(
                         text = plot,
-                        maxLines = 5,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 8,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(horizontal = MaterialTheme.padding.small)
+                            .rounded()
+                            .clickable {
+                                plotShown = true
+                            }
+                            .padding(MaterialTheme.padding.small)
+
                     )
                 }
             }
@@ -1886,8 +1966,8 @@ object HomeScreen : Screen {
             ),
             modifier = Modifier.padding(
                 top = MaterialTheme.padding.medium,
-                start = MaterialTheme.padding.small,
-                end = MaterialTheme.padding.small
+                start = MaterialTheme.padding.extraSmall,
+                end = MaterialTheme.padding.extraSmall
             )
         ) {
             val state = rememberTextFieldState()
@@ -1920,7 +2000,7 @@ object HomeScreen : Screen {
                             editMenu = true
                         }, transparent = false) {
                             Icon(
-                                painter = painterResource(R.drawable.edit_24px),
+                                painter = painterResource(R.drawable.page_info),
                                 contentDescription = stringResource(R.string.edit),
                             )
                         }
@@ -2028,7 +2108,7 @@ object HomeScreen : Screen {
                 editMenu = true
             }, transparent = true) {
                 Icon(
-                    painter = painterResource(R.drawable.edit_24px),
+                    painter = painterResource(R.drawable.page_info),
                     contentDescription = stringResource(R.string.edit),
                 )
             }
@@ -2200,7 +2280,11 @@ object HomeScreen : Screen {
                             Text(
                                 text = api.name,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onBackground,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.onBackground
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                                 modifier = Modifier.padding(MaterialTheme.padding.medium)
                             )
                             Spacer(modifier = Modifier.weight(1.0f))
