@@ -228,5 +228,6 @@ fabric.properties
 # RustStream runtime data
 ruststream.db*
 /plugins/
+rust/extensions/*/target/
 
 # End of https://www.toptal.com/developers/gitignore/api/kotlin,java,android,androidstudio,visualstudiocode

@@ -1,0 +1,8 @@
+{
+  "name": "Internet Archive RustStream Extension",
+  "description": "Public-domain movies from archive.org for RustStream",
+  "manifestVersion": 1,
+  "pluginLists": [
+    "./plugins.json"
+  ]
+}

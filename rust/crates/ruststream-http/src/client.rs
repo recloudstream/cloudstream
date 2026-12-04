@@ -114,6 +114,22 @@ impl HttpClient {
             .await
     }
 
+    pub async fn request_text(
+        &self,
+        method: &str,
+        url: &str,
+        headers: Option<&HashMap<String, String>>,
+        body: Option<&str>,
+    ) -> Result<String, RustStreamError> {
+        let method = Method::from_bytes(method.as_bytes())
+            .map_err(|e| RustStreamError::Parse(format!("invalid HTTP method `{method}`: {e}")))?;
+        self.send_with_retry(method, url, headers, |req| match body {
+            Some(b) => req.body(b.to_string()),
+            None => req,
+        })
+        .await
+    }
+
     async fn send_with_retry<F>(
         &self,
         method: Method,

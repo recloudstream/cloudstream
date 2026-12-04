@@ -1,0 +1,13 @@
+[
+  {
+    "name": "InternetArchive",
+    "internalName": "InternetArchive",
+    "version": 1,
+    "url": "./InternetArchive.wasm",
+    "description": "Public-domain and Creative Commons movies from archive.org",
+    "authors": ["RustStream"],
+    "language": "en",
+    "tvTypes": ["Movie", "Documentary"],
+    "status": 1
+  }
+]

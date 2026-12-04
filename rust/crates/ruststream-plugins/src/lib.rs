@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -167,7 +168,65 @@ struct WasmState {
     alloc: TypedFunc<i32, i32>,
 }
 
-/// Sandboxed WebAssembly plugin implementing `MainApi` with `env.host_http_get`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HostHttpRequest {
+    #[serde(default = "default_http_method")]
+    method: String,
+    url: String,
+    #[serde(default)]
+    headers: Option<HashMap<String, String>>,
+    #[serde(default)]
+    body: Option<String>,
+    #[serde(default)]
+    form: Option<HashMap<String, String>>,
+}
+
+fn default_http_method() -> String {
+    "GET".to_string()
+}
+
+fn read_guest_str(caller: &mut Caller<'_, HostData>, ptr: i32, len: i32) -> Option<String> {
+    let mem = caller.get_export("memory").and_then(|e| e.into_memory())?;
+    let mut buf = vec![0u8; len.max(0) as usize];
+    mem.read(&*caller, ptr as usize, &mut buf).ok()?;
+    String::from_utf8(buf).ok()
+}
+
+fn write_guest_str(caller: &mut Caller<'_, HostData>, text: &str) -> i64 {
+    let Some(mem) = caller.get_export("memory").and_then(|e| e.into_memory()) else {
+        return 0;
+    };
+    let Some(alloc) = caller
+        .get_export("alloc")
+        .and_then(|e| e.into_func())
+        .and_then(|f| f.typed::<i32, i32>(&*caller).ok())
+    else {
+        return 0;
+    };
+    let out_bytes = text.as_bytes();
+    let Ok(out_ptr) = alloc.call(&mut *caller, out_bytes.len() as i32) else {
+        return 0;
+    };
+    if mem.write(&mut *caller, out_ptr as usize, out_bytes).is_err() {
+        return 0;
+    }
+    (((out_ptr as u64) << 32) | (out_bytes.len() as u64)) as i64
+}
+
+fn block_on_http<F: std::future::Future<Output = Result<String, RustStreamError>>>(
+    fut: F,
+) -> Result<String, RustStreamError> {
+    if let Ok(handle) = tokio::runtime::Handle::try_current() {
+        tokio::task::block_in_place(|| handle.block_on(fut))
+    } else {
+        tokio::runtime::Runtime::new()
+            .map_err(|e| RustStreamError::Network(e.to_string()))?
+            .block_on(fut)
+    }
+}
+
+/// Sandboxed WebAssembly plugin implementing `MainApi` with `env.host_http_get` and `env.host_http_request`.
 pub struct WasmPlugin {
     info: ProviderInfo,
     inner: Mutex<WasmState>,
@@ -190,42 +249,44 @@ impl WasmPlugin {
                 "env",
                 "host_http_get",
                 |mut caller: Caller<'_, HostData>, ptr: i32, len: i32| -> i64 {
-                    let Some(mem) = caller.get_export("memory").and_then(|e| e.into_memory()) else {
-                        return 0;
-                    };
-                    let mut url_buf = vec![0u8; len.max(0) as usize];
-                    if mem.read(&caller, ptr as usize, &mut url_buf).is_err() {
-                        return 0;
-                    }
-                    let Ok(url) = String::from_utf8(url_buf) else {
+                    let Some(url) = read_guest_str(&mut caller, ptr, len) else {
                         return 0;
                     };
                     let http = caller.data().http.clone();
-                    let body = if let Ok(handle) = tokio::runtime::Handle::try_current() {
-                        tokio::task::block_in_place(|| handle.block_on(http.get_text(&url, None)))
+                    let Ok(body) = block_on_http(http.get_text(&url, None)) else {
+                        return 0;
+                    };
+                    write_guest_str(&mut caller, &body)
+                },
+            )
+            .map_err(|e| RustStreamError::ErrorLoading(format!("linker wrap: {e}")))?;
+        linker
+            .func_wrap(
+                "env",
+                "host_http_request",
+                |mut caller: Caller<'_, HostData>, ptr: i32, len: i32| -> i64 {
+                    let Some(req_json) = read_guest_str(&mut caller, ptr, len) else {
+                        return 0;
+                    };
+                    let Ok(req) = serde_json::from_str::<HostHttpRequest>(&req_json) else {
+                        return 0;
+                    };
+                    let http = caller.data().http.clone();
+                    let headers = req.headers.as_ref();
+                    let res = if let Some(form) = req.form.as_ref() {
+                        block_on_http(http.post_form(&req.url, form, headers))
                     } else {
-                        tokio::runtime::Runtime::new()
-                            .map_err(|e| RustStreamError::Network(e.to_string()))
-                            .and_then(|rt| rt.block_on(http.get_text(&url, None)))
+                        block_on_http(http.request_text(
+                            &req.method,
+                            &req.url,
+                            headers,
+                            req.body.as_deref(),
+                        ))
                     };
-                    let Ok(body) = body else {
+                    let Ok(body) = res else {
                         return 0;
                     };
-                    let Some(alloc) = caller
-                        .get_export("alloc")
-                        .and_then(|e| e.into_func())
-                        .and_then(|f| f.typed::<i32, i32>(&caller).ok())
-                    else {
-                        return 0;
-                    };
-                    let out_bytes = body.as_bytes();
-                    let Ok(out_ptr) = alloc.call(&mut caller, out_bytes.len() as i32) else {
-                        return 0;
-                    };
-                    if mem.write(&mut caller, out_ptr as usize, out_bytes).is_err() {
-                        return 0;
-                    }
-                    (((out_ptr as u64) << 32) | (out_bytes.len() as u64)) as i64
+                    write_guest_str(&mut caller, &body)
                 },
             )
             .map_err(|e| RustStreamError::ErrorLoading(format!("linker wrap: {e}")))?;
@@ -491,6 +552,68 @@ mod tests {
         assert_eq!(hits[0].name, "FromHTTP");
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn wasm_plugin_can_call_host_http_request() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let captured = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+        let captured_srv = captured.clone();
+        tokio::spawn(async move {
+            if let Ok((mut sock, _)) = listener.accept().await {
+                let mut buf = [0u8; 1024];
+                let n = sock.read(&mut buf).await.unwrap_or(0);
+                *captured_srv.lock().unwrap() = String::from_utf8_lossy(&buf[..n]).to_string();
+                let body = r#"[{"name":"FromPOST","url":"https://h.test/2","apiName":"NetWasm","type":"Movie"}]"#;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = sock.write_all(resp.as_bytes()).await;
+            }
+        });
+
+        let req_json = format!(
+            r#"{{"method":"POST","url":"http://{addr}/api","headers":{{"X-Test":"ok"}},"body":"hello=1"}}"#
+        );
+        let info_json = r#"{"name":"NetWasm","mainUrl":"https://h.test","lang":"en","supportedTypes":["Movie"],"hasMainPage":false}"#;
+        let wat_src = format!(
+            r#"(module
+                (import "env" "host_http_request" (func $http_req (param i32 i32) (result i64)))
+                (memory (export "memory") 1)
+                (data (i32.const 1024) "{info_escaped}")
+                (data (i32.const 2048) "{req_escaped}")
+                (global $bump (mut i32) (i32.const 4096))
+                (func (export "alloc") (param $len i32) (result i32)
+                    (local $ptr i32)
+                    (local.set $ptr (global.get $bump))
+                    (global.set $bump (i32.add (global.get $bump) (local.get $len)))
+                    (local.get $ptr))
+                (func (export "rs_info") (result i64)
+                    (i64.or (i64.shl (i64.const 1024) (i64.const 32)) (i64.const {info_len})))
+                (func (export "rs_search") (param i32 i32) (result i64)
+                    (call $http_req (i32.const 2048) (i32.const {req_len})))
+            )"#,
+            info_escaped = info_json.replace('"', "\\\""),
+            info_len = info_json.len(),
+            req_escaped = req_json.replace('"', "\\\""),
+            req_len = req_json.len(),
+        );
+
+        let wasm = wat::parse_str(&wat_src).unwrap();
+        let plugin = WasmPlugin::from_bytes(&wasm).unwrap();
+        let hits = plugin.search("anything", 1).await.unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].name, "FromPOST");
+        let raw_req = captured.lock().unwrap().clone();
+        assert!(raw_req.starts_with("POST /api "));
+        assert!(raw_req.to_ascii_lowercase().contains("x-test: ok"));
+        assert!(raw_req.ends_with("hello=1"));
+    }
+
     #[test]
     fn resolves_github_repo_url_to_raw_repo_json_candidates() {
         let urls = resolve_repo_url_candidates("https://github.com/phisher98/cloudstream-extensions-phisher");
@@ -546,5 +669,22 @@ mod tests {
         let links = plugin.load_links(&detail.episodes[0].data).await.unwrap();
         assert_eq!(links.len(), 1);
         assert!(links[0].url.ends_with(".mp4"));
+    }
+
+    #[tokio::test]
+    async fn internet_archive_wasm_provider_info_and_links() {
+        let wasm = include_bytes!("../../../extensions/internet-archive/InternetArchive.wasm");
+        let plugin = WasmPlugin::from_bytes(wasm).unwrap();
+        assert_eq!(plugin.info().name, "InternetArchive");
+        assert!(plugin.info().has_main_page);
+
+        let links = plugin
+            .load_links("https://archive.org/download/BigBuckBunny_328/BigBuckBunny_512kb.mp4")
+            .await
+            .unwrap();
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].source, "InternetArchive");
+        assert_eq!(links[0].quality, 480);
+        assert!(!links[0].is_m3u8);
     }
 }
