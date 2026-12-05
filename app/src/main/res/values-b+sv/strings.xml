@@ -770,4 +770,11 @@
     <string name="error_file_unknown_toast">Ett fel uppstod vid nedladdning av filen. Försök igen.</string>
     <string name="error_file_invalid_toast">Nedladdningskälla är ogiltig. Prova en annan källa.</string>
     <string name="error_settings_invalid_toast">Ogiltiga nedladdningsinställningar.</string>
+    <string name="hardware_decoding">Hårdvaruavkodning</string>
+    <string name="hardware_then_software_decoding">Föredra hårdvara framför mjukvara</string>
+    <string name="software_decoding_video">Mjukvaruavkodning av video</string>
+    <string name="software_decoding_audio">Mjukvarubaserad ljudavkodning</string>
+    <string name="software_decoding_audio_desc">Mjukvarubaserad ljudavkodning möjliggör stöd för fler ljudformat och åtgärdar vissa problem där ljud saknas</string>
+    <string name="tunneled_playback">Tunnlad uppspelning</string>
+    <string name="tunneled_playback_desc">Tunnlad uppspelning kan förbättra hackighet i 4K-videor, men kan även orsaka uppspelningsproblem på enheter som inte stöds</string>
 </resources>

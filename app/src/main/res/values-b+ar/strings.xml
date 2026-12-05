@@ -795,4 +795,6 @@
     <string name="edit_profile_image_picker">منتقي الصور</string>
     <string name="edit_profile_image_default">الصور الافتراضية</string>
     <string name="installed_plugins">الإضافات المحملة</string>
+    <string name="hardware_decoding">Hardware decoding</string>
+    <string name="hardware_then_software_decoding">فضّل الأجهزة على البرامج</string>
 </resources>

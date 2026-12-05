@@ -133,4 +133,5 @@
     <string name="speech_recognition_unavailable">वाक् पहिचान उपलब्ध छैन</string>
     <string name="begin_speaking">बोल्न सुरु गर्नुहोस्…</string>
     <string name="play_full_series_button">पुरै सिरिज सुरु गर्नुहोस्</string>
+    <string name="torrent_info">यो भिडियो टोरेन्ट हो, यसको अर्थ तपाईंको भिडियो गतिविधि ट्रयाक गर्न सकिन्छ।\nअघि बढ्नु भन्दा पहिले टोरेन्टको बारेमा तपाईंको बुझाइ सुनिस्चित गर्नुस्।</string>
 </resources>
