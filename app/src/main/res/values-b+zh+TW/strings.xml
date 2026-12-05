@@ -48,7 +48,7 @@
     <string name="play_livestream_button">播放直播</string>
     <string name="play_torrent_button">播放種子</string>
     <string name="pick_source">來源</string>
-    <string name="pick_subtitle">字幕</string>
+    <string name="pick_subtitle">翻譯字幕</string>
     <string name="reload_error">重試連接…</string>
     <string name="go_back">返回</string>
     <string name="play_episode">播放劇集</string>
@@ -59,7 +59,7 @@
     <string name="download_paused">下載暫停</string>
     <string name="download_started">下載開始</string>
     <string name="download_failed">下載失敗</string>
-    <string name="download_canceled">下載取消</string>
+    <string name="download_canceled">下載已取消</string>
     <string name="download_done">下載完畢</string>
     <string name="stream">網路串流</string>
     <string name="error_loading_links_toast">載入連結錯誤</string>
@@ -95,13 +95,13 @@
     <string name="subs_font_size">字體大小</string>
     <string name="search_provider_text_providers">按片源搜尋</string>
     <string name="search_provider_text_types">按類型搜尋</string>
-    <string name="benene_count_text">送開發者 %d 根香蕉</string>
-    <string name="benene_count_text_none">不送香蕉</string>
+    <string name="benene_count_text">賞開發人員 %d 根香蕉當小費</string>
+    <string name="benene_count_text_none">不給小費</string>
     <string name="subs_auto_select_language">自動選擇語言</string>
     <string name="subs_download_languages">下載語言</string>
     <string name="subs_subtitle_languages">字幕語言</string>
     <string name="subs_hold_to_reset_to_default">按住重設為預設值</string>
-    <string name="subs_import_text" formatted="true">將字體匯入到 %s</string>
+    <string name="subs_import_text" formatted="true">將字體放到 %s以匯入</string>
     <string name="continue_watching">繼續觀看</string>
     <string name="action_remove_watching">移除</string>
     <string name="action_open_watching">更多資訊</string>
@@ -117,7 +117,7 @@
     <string name="picture_in_picture_des">在其他應用程式上的子母畫面中繼續播放</string>
     <string name="player_size_settings">播放器調整大小按鈕</string>
     <string name="player_size_settings_des">移除黑色邊框</string>
-    <string name="player_subtitles_settings">字幕</string>
+    <string name="player_subtitles_settings">翻譯字幕</string>
     <string name="player_subtitles_settings_des">播放器字幕設定</string>
     <string name="chromecast_subtitles_settings">Chromecast 字幕</string>
     <string name="chromecast_subtitles_settings_des">Chromecast 字幕設定</string>
@@ -343,22 +343,22 @@
     <string name="player_loaded_subtitles" formatted="true">已載入 %s</string>
     <string name="player_load_subtitles">從檔案載入</string>
     <string name="player_load_subtitles_online">從網路載入</string>
-    <string name="downloaded_file">下載的檔案</string>
+    <string name="downloaded_file">已下載的檔案</string>
     <string name="actor_main">主角</string>
     <string name="actor_supporting">配角</string>
-    <string name="actor_background">群演</string>
+    <string name="actor_background">路人甲</string>
     <string name="home_source">來源</string>
     <string name="home_random">隨機</string>
     <string name="coming_soon">即將到來…</string>
-    <string name="quality_cam">Cam</string>
-    <string name="quality_cam_rip">Cam</string>
-    <string name="quality_cam_hd">Cam</string>
-    <string name="quality_hq">HQ</string>
-    <string name="quality_hd">HD</string>
-    <string name="quality_ts">TS</string>
-    <string name="quality_tc">TC</string>
+    <string name="quality_cam">偷拍版</string>
+    <string name="quality_cam_rip">翻錄偷拍</string>
+    <string name="quality_cam_hd">高畫質偷拍</string>
+    <string name="quality_hq">高畫質</string>
+    <string name="quality_hd">高品質</string>
+    <string name="quality_ts">膠片轉錄</string>
+    <string name="quality_tc">無雜音盜錄</string>
     <string name="quality_blueray">Blu-ray</string>
-    <string name="quality_workprint">WP</string>
+    <string name="quality_workprint">工作樣片</string>
     <string name="quality_dvd">DVD</string>
     <string name="quality_4k">4K</string>
     <string name="quality_sd">SD</string>
@@ -403,7 +403,7 @@
     <string name="batch_download">批次下載</string>
     <string name="plugin_singular">外掛</string>
     <string name="plugin">外掛</string>
-    <string name="delete_repository_plugins">這也將刪除所有在資源庫中的外掛</string>
+    <string name="delete_repository_plugins">這也將刪除在資源庫中的所有外掛</string>
     <string name="delete_repository">刪除資源庫</string>
     <string name="setup_extensions_subtext">下載你所需的片源</string>
     <string name="plugins_downloaded" formatted="true">已下載：%d</string>
@@ -411,17 +411,17 @@
     <string name="plugins_not_downloaded" formatted="true">未下載：%d</string>
     <string name="plugins_updated" formatted="true">已更新 %d 外掛程式</string>
     <string name="blank_repo_message">CloudStream 預設沒有安裝網站。你需要從儲存庫安裝網站。 \n \n加入我們的 Discord 或在網路上搜尋。</string>
-    <string name="view_public_repositories_button">查看</string>
-    <string name="view_public_repositories_button_short">公開清單</string>
+    <string name="view_public_repositories_button">查看社群資源庫</string>
+    <string name="view_public_repositories_button_short">公開的清單</string>
     <string name="uppercase_all_subtitles">字幕全大寫</string>
     <string name="download_all_plugins_from_repo">警告：CloudStream 不對使用第三方擴充功能承擔任何責任，也不提供任何支援！</string>
     <string name="single_plugin_disabled" formatted="true">%s （停用）</string>
-    <string name="tracks">軌道</string>
+    <string name="tracks">音軌</string>
     <string name="audio_tracks">音頻軌道</string>
     <string name="video_tracks">影片軌道</string>
     <string name="apply_on_restart">重新啟動應用程式以查看變更。</string>
     <string name="safe_mode_title">安全模式已啟用</string>
-    <string name="safe_mode_description">由於程式當掉，為了協助您找到導致問題的程式，所有外掛皆已關閉。</string>
+    <string name="safe_mode_description">由於程式當掉，為了協助您找到導致問題的程式，所有外掛都已被關閉。</string>
     <string name="safe_mode_crash_info">查看程式崩潰資訊</string>
     <string name="extension_rating" formatted="true">評分：%s</string>
     <string name="extension_description">簡介</string>
@@ -671,7 +671,7 @@
     <string name="show_episode_text">影劇文本</string>
     <string name="video_info">媒體資訊</string>
     <string name="player_settings_always_ask">總是詢問</string>
-    <string name="plugins_updated_manually">成功更新了 %d 外掛！</string>
+    <string name="plugins_updated_manually">成功更新了 %d 個外掛</string>
     <string name="no_plugins_updated_manually">沒有需要更新的外掛。</string>
     <string name="player_notification_channel_name">播放器通知</string>
     <string name="player_notification_channel_description">控制背景播放的通知</string>
@@ -700,7 +700,7 @@
     <string name="action_mark_watched_up_to_this_episode">將這集及之前集數標示為「已觀看」</string>
     <string name="action_remove_mark_watched_up_to_this_episode">移除至此前所有集數「已觀看」狀態</string>
     <string name="action_reload">已重新載入</string>
-    <string name="reload_provider">重新載入來源</string>
+    <string name="reload_provider">重新載入片源</string>
     <string name="name">名稱</string>
     <string name="source_name">來源名</string>
     <string name="resolution_and_name">解析度與名稱</string>
@@ -747,4 +747,46 @@
     <string name="video_singular">影片</string>
     <string name="skip_type_preview">預覽</string>
     <string name="player_is_live">播放中</string>
+    <string name="error_file_io_toast">寫入檔案時發生錯誤。請嘗試設定新的下載資料夾。</string>
+    <string name="error_file_unknown_toast">下載檔案時發生錯誤。請重試。</string>
+    <string name="error_file_invalid_toast">下載來源為無效。請嘗試其他來源。</string>
+    <string name="error_settings_invalid_toast">無效的下載設定。</string>
+    <string name="subs_edge">邊緣</string>
+    <string name="log_cat">Logcat軟體 🐈</string>
+    <string name="start_paused_settings">開啟影片時為暫停狀態</string>
+    <string name="start_paused_settings_des">減輕在挑選來源時的壓力</string>
+    <string name="tv_layout_clock_settings">顯示即時的時鐘</string>
+    <string name="tv_layout_clock_settings_des">在螢幕頂端顯示一個即時時鐘。適用於首頁和播放器</string>
+    <string name="compressor">聲音壓縮器</string>
+    <string name="compressor_setting">動態範圍壓縮器</string>
+    <string name="compressor_setting_summary">在播放器中顯示壓縮器的控制項（有助於平衡音量大與小的音訊）</string>
+    <string name="compressor_on">打開壓縮器</string>
+    <string name="compressor_off">關閉壓縮器</string>
+    <string name="compressor_on_format">打開壓縮器%1$d dB / +%2$d dB</string>
+    <string name="compressor_preset_light">輕度</string>
+    <string name="compressor_preset_dialog">對話增強</string>
+    <string name="compressor_preset_heavy">重度</string>
+    <string name="compressor_threshold_label">門檻： %d dB</string>
+    <string name="compressor_makeup_label">補償增益：+%d dB</string>
+    <string name="compressor_threshold_hint">音量大於 %d dB 的聲音會被調低</string>
+    <string name="compressor_makeup_hint">將整體音量調高 +%d dB</string>
+    <string name="profile_settings">設定檔的設定</string>
+    <string name="profile_hide_negative_sources">隱藏優先值為負數的來源</string>
+    <string name="profile_hide_error_sources">隱藏有錯誤的來源</string>
+    <plurals name="links_hidden">
+        <item quantity="one">%d hidden link</item>
+        <item quantity="other">%d 已隱藏的連結</item>
+    </plurals>
+    <string name="hardware_decoding">硬體解碼</string>
+    <string name="hardware_then_software_decoding">硬體優先於軟體</string>
+    <string name="software_decoding_video">影片軟體解碼</string>
+    <string name="software_decoding_audio">音訊軟體解碼</string>
+    <string name="software_decoding_audio_desc">音訊軟體解碼功能可支援更多音訊格式，並解決部分無聲音的問題</string>
+    <string name="background">背景</string>
+    <string name="edit_profile_image_url">Url</string>
+    <string name="edit_profile_image_picker">圖片選擇器</string>
+    <string name="edit_profile_image_default">預設圖片</string>
+    <string name="installed_plugins">已安裝的外掛</string>
+    <string name="tunneled_playback">隧道回放</string>
+    <string name="tunneled_playback_desc">隧道回放雖可改善 4K 影片的卡頓現象，但也可能在未受支援的裝置上引發播放問題</string>
 </resources>

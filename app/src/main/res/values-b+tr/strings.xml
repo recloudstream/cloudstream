@@ -772,4 +772,23 @@
     <string name="error_file_invalid_toast">İndirme kaynağı geçersiz. Başka bir kaynak deneyin.</string>
     <string name="error_settings_invalid_toast">Geçersiz indirme ayarı.</string>
     <string name="compressor">Sıkıştırıcı</string>
+    <string name="compressor_setting">Dinamik Aralık Sıkıştırıcı</string>
+    <string name="compressor_on">Açık</string>
+    <string name="compressor_on_format">Açık · %1$d dB / +%2$d dB</string>
+    <string name="compressor_off">Kapalı</string>
+    <string name="compressor_preset_light">Hafif</string>
+    <string name="compressor_preset_dialog">Diyalog Güçlendirme</string>
+    <string name="compressor_preset_heavy">Güçlü</string>
+    <string name="compressor_threshold_label">Eşik: %d dB</string>
+    <string name="compressor_makeup_label">Telafi Kazancı: +%d dB</string>
+    <string name="compressor_threshold_hint">%d dB\'den yüksek sesler kısılır</string>
+    <string name="compressor_makeup_hint">Genel ses seviyesini +%d dB yükseltir</string>
+    <string name="edit_profile_image_url">URL</string>
+    <string name="hardware_decoding">Donanımsal kod çözme</string>
+    <string name="hardware_then_software_decoding">Donanımı Yazılıma Tercih Et</string>
+    <string name="software_decoding_video">Video yazılımsal kod çözme</string>
+    <string name="software_decoding_audio">Ses yazılımsal kod çözme</string>
+    <string name="software_decoding_audio_desc">Ses yazılımsal kod çözme daha fazla ses biçimini destekler ve bazı ses gelmeme sorunlarını giderir</string>
+    <string name="tunneled_playback">Tünelli oynatma</string>
+    <string name="tunneled_playback_desc">Tünelli oynatma 4K videolardaki takılmaları azaltabilir, ancak desteklenmeyen cihazlarda oynatma sorunlarına da yol açabilir</string>
 </resources>
