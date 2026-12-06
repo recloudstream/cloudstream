@@ -48,6 +48,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -93,12 +94,15 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -855,13 +859,13 @@ object HomeScreen : Screen {
                                 )
                                 .fillMaxWidth()
                         ) {
-                            var imageVisible by remember { mutableStateOf(false) }
+                            var imageVisible by remember(hero.isLoading) { mutableStateOf(true) }
 
                             AsyncImage(
                                 model = if (hero.isLoading) {
-                                    Color.Transparent
+                                    null
                                 } else {
-                                    hero.response.logoImageRequest() ?: Color.Transparent
+                                    hero.response.logoImageRequest()
                                 },
                                 alpha = if (imageVisible) {
                                     1.0f
@@ -883,7 +887,7 @@ object HomeScreen : Screen {
                                     .widthIn(min = 100.dp, max = 200.dp),
                                 contentScale = ContentScale.Fit
                             )
-                            if (!imageVisible) {
+                            if (!imageVisible && !hero.isLoading) {
                                 Text(
                                     text = hero.response.name,
                                     /** Hardcode the color as we always want white on black
@@ -1059,7 +1063,6 @@ object HomeScreen : Screen {
                                 plotShown = true
                             }
                             .padding(MaterialTheme.padding.small)
-
                     )
                 }
             }
@@ -1580,7 +1583,8 @@ object HomeScreen : Screen {
             }
         }
 
-        var rowExpanded by remember { mutableStateOf(false) }
+        var rowExpanded by rememberSaveable { mutableStateOf(false) }
+        val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
 
         if (rowExpanded) {
             val rowListState = rememberLazyGridState()
@@ -1598,12 +1602,12 @@ object HomeScreen : Screen {
                 }
             }
 
-            val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
             val scope = rememberCoroutineScope()
             ModalBottomSheet(
                 sheetState = sheetState,
                 containerColor = MaterialTheme.colorScheme.background,
                 contentColor = MaterialTheme.colorScheme.onBackground,
+                scrimColor = MaterialTheme.colorScheme.background.copy(0.5f),
                 onDismissRequest = {
                     rowExpanded = false
                 },
@@ -1630,7 +1634,7 @@ object HomeScreen : Screen {
                 ) {
                     Text(
                         text = rowName,
-                        style = MaterialTheme.typography.titleMedium
+                        style = MaterialTheme.typography.titleMedium,
                     )
                     Icon(
                         painter = painterResource(R.drawable.keyboard_arrow_down),
@@ -1745,49 +1749,55 @@ object HomeScreen : Screen {
                 }
             }
             val focusRequester = remember { FocusRequester() }
-            LazyRow(
-                state = listState,
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-                contentPadding = PaddingValues(horizontal = MaterialTheme.padding.medium),
-                modifier = Modifier
-                    .onFocusChanged { newFocus ->
-                        hasFocus = newFocus.hasFocus
+            val touchSlop = LocalViewConfiguration.current.touchSlop
+            CompositionLocalProvider(LocalViewConfiguration provides (object :
+                ViewConfiguration by LocalViewConfiguration.current {
+                override val touchSlop: Float = touchSlop * 2.0f
+            })) {
+                LazyRow(
+                    state = listState,
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                    contentPadding = PaddingValues(horizontal = MaterialTheme.padding.medium),
+                    modifier = Modifier
+                        .onFocusChanged { newFocus ->
+                            hasFocus = newFocus.hasFocus
+                        }
+                        .focusGroup()
+                        .focusRestorer(fallback = focusRequester),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    itemsIndexed(items, key = key) { index, t ->
+                        val response = transform(t)
+                        val isFirstItem = index == 0
+                        SearchResponseItem(
+                            response = response,
+                            action = searchAction,
+                            showText = true,
+                            isHorizontal = isHorizontal,
+                            modifier = Modifier.width(
+                                if (isHorizontal) {
+                                    HORIZONTAL_POSTER_WIDTH
+                                } else {
+                                    VERTICAL_POSTER_WIDTH
+                                }
+                            ).let { modifier ->
+                                if (isFirstItem) {
+                                    modifier.focusRequester(focusRequester)
+                                } else {
+                                    modifier
+                                }
+                            }, customText = response.watchEpisode?.let { watchEpisode ->
+                                {
+                                    CustomText(
+                                        response = response,
+                                        watchEpisode = watchEpisode
+                                    )
+                                }
+                            })
                     }
-                    .focusGroup()
-                    .focusRestorer(fallback = focusRequester),
-                verticalAlignment = Alignment.CenterVertically) {
-                itemsIndexed(items, key = key) { index, t ->
-                    val response = transform(t)
-                    val isFirstItem = index == 0
-                    SearchResponseItem(
-                        response = response,
-                        action = searchAction,
-                        showText = true,
-                        isHorizontal = isHorizontal,
-                        modifier = Modifier.width(
-                            if (isHorizontal) {
-                                HORIZONTAL_POSTER_WIDTH
-                            } else {
-                                VERTICAL_POSTER_WIDTH
-                            }
-                        ).let { modifier ->
-                            if (isFirstItem) {
-                                modifier.focusRequester(focusRequester)
-                            } else {
-                                modifier
-                            }
-                        }, customText = response.watchEpisode?.let { watchEpisode ->
-                            {
-                                CustomText(
-                                    response = response,
-                                    watchEpisode = watchEpisode
-                                )
-                            }
-                        })
-                }
-                if (isLoading) {
-                    items(10) {
-                        LoadingPoster(isHorizontal)
+                    if (isLoading) {
+                        items(10) {
+                            LoadingPoster(isHorizontal)
+                        }
                     }
                 }
             }
