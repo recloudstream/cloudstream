@@ -27,6 +27,7 @@ import com.lagradost.cloudstream4.state.MultiActiveQuery
 import com.lagradost.cloudstream4.state.SearchableData
 import com.lagradost.cloudstream4.state.SearchableDataState
 import com.lagradost.cloudstream4.state.SingleActiveQuery
+import com.lagradost.cloudstream4.state.SortByMatching
 import com.lagradost.cloudstream4.state.SortByName
 import com.lagradost.cloudstream4.state.StateContainer
 import com.lagradost.cloudstream4.state.UniqueItem
@@ -146,6 +147,26 @@ object SortByPin : Comparator<ImmutableAPI> {
 
         return if (p0.isPinned == p1.isPinned) {
             sortByName.compare(p0, p1)
+        } else if (p0.isPinned) {
+            -1
+        } else {
+            1
+        }
+    }
+}
+
+class SortQueryPin(val query: String) : Comparator<ImmutableAPI> {
+    private val sortByMatching: SortByMatching<ImmutableAPI> = SortByMatching(query) { it.name }
+    override fun compare(
+        p0: ImmutableAPI?,
+        p1: ImmutableAPI?
+    ): Int {
+        if (p0 == p1) return 0
+        if (p0 == null) return -1
+        if (p1 == null) return 1
+
+        return if (p0.isPinned == p1.isPinned) {
+            sortByMatching.compare(p0, p1)
         } else if (p0.isPinned) {
             -1
         } else {
@@ -522,7 +543,13 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
                         )
                         copy(
                             selectAPIDialog = selectAPIDialog.copy(
-                                data = selectAPIDialog.data.filteringBy(newFilter = newFilter),
+                                data = selectAPIDialog.data.searchBy(
+                                    if (action.query.isBlank()) {
+                                        SortByPin
+                                    } else {
+                                        SortQueryPin(action.query)
+                                    }, newFilter = newFilter
+                                ),
                                 filter = newFilter
                             )
                         )
