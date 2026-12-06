@@ -102,7 +102,8 @@ fun SearchResponseItem(
     innerModifier: Modifier = Modifier,
     showText: Boolean = true,
     clickable: Boolean = true,
-    customText: (@Composable () -> Unit)? = null
+    customText: (@Composable () -> Unit)? = null,
+    customImage: (@Composable () -> Unit)? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val imageRequest = response.imageRequest()
@@ -150,18 +151,23 @@ fun SearchResponseItem(
                 ),
             contentAlignment = Alignment.BottomStart
         ) {
-            AsyncImage(
-                contentScale = ContentScale.Crop,
-                model = imageRequest,
-                contentDescription = response.name,
-                error =
-                    if (isHorizontal) {
-                        painterResource(Res.drawable.poster_horizontal)
-                    } else {
-                        painterResource(Res.drawable.poster)
-                    },
-                modifier = Modifier.fillMaxSize()
-            )
+            if(customImage != null) {
+                customImage()
+            } else {
+                AsyncImage(
+                    contentScale = ContentScale.Crop,
+                    model = imageRequest,
+                    contentDescription = response.name,
+                    error =
+                        if (isHorizontal) {
+                            painterResource(Res.drawable.poster_horizontal)
+                        } else {
+                            painterResource(Res.drawable.poster)
+                        },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
             /*if (response.watchPosition != null) {
                 Column {
                     LinearProgressIndicator(

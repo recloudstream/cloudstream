@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3.ui.home
 
 import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -167,6 +168,7 @@ import com.lagradost.cloudstream4.compose.VERTICAL_ASPECT_RATIO
 import com.lagradost.cloudstream4.compose.WhiteButton
 import com.lagradost.cloudstream4.compose.WhiteFilterChip
 import com.lagradost.cloudstream4.compose.fadedOutline
+import com.lagradost.cloudstream4.compose.focusOutline
 import com.lagradost.cloudstream4.compose.gradientEffect
 import com.lagradost.cloudstream4.compose.grayColor
 import com.lagradost.cloudstream4.compose.html
@@ -178,6 +180,8 @@ import com.lagradost.cloudstream4.compose.whiteOutline
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.arrow_downward
 import com.lagradost.cloudstream4.generated.resources.no_results_found
+import com.lagradost.cloudstream4.generated.resources.poster
+import com.lagradost.cloudstream4.generated.resources.poster_horizontal
 import com.lagradost.cloudstream4.generated.resources.star_filled
 import com.lagradost.cloudstream4.rememberAccountData
 import com.lagradost.cloudstream4.rememberAppSettings
@@ -718,7 +722,7 @@ object HomeScreen : Screen {
                     .loading()
                     .fadedOutline()
             )
-            LoadingLine(0.7f)
+            //LoadingLine(0.7f)
         }
     }
 
@@ -782,7 +786,8 @@ object HomeScreen : Screen {
                         .fillMaxWidth()
                         .rounded()
                         .background(grayColor)
-                        .fadedOutline(),
+                        .fadedOutline()
+                        .focusOutline(),
                 ) { page ->
                     val uuid = row.sorted[page]
                     val hero = row[uuid]!!
@@ -861,34 +866,32 @@ object HomeScreen : Screen {
                                 .fillMaxWidth()
                         ) {
                             var imageVisible by rememberSaveable { mutableStateOf(true) }
-
-                            AsyncImage(
-                                model = if (hero.isLoading) {
-                                    ColorImage(0)
-                                } else {
-                                    hero.response.logoImageRequest()
-                                },
-                                alpha = if (imageVisible) {
-                                    1.0f
-                                } else {
-                                    0.0f
-                                },
-                                contentDescription = null,
-                                onError = {
-                                    imageVisible = false
-                                },
-                                onLoading = {
-                                    imageVisible = true
-                                },
-                                onSuccess = {
-                                    imageVisible = true
-                                },
-                                modifier = Modifier
-                                    .height(100.dp)
-                                    .widthIn(min = 100.dp, max = 200.dp),
-                                contentScale = ContentScale.Fit
-                            )
-                            if (!imageVisible && !hero.isLoading) {
+                            val request = hero.response.logoImageRequest()
+                            if (!hero.isLoading && request != null) {
+                                AsyncImage(
+                                    model = request,
+                                    alpha = if (imageVisible) {
+                                        1.0f
+                                    } else {
+                                        0.0f
+                                    },
+                                    contentDescription = null,
+                                    onError = {
+                                        imageVisible = false
+                                    },
+                                    onLoading = {
+                                        imageVisible = true
+                                    },
+                                    onSuccess = {
+                                        imageVisible = true
+                                    },
+                                    modifier = Modifier
+                                        .height(100.dp)
+                                        .widthIn(min = 100.dp, max = 200.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
+                            if ((!imageVisible || request == null) && !hero.isLoading) {
                                 Text(
                                     text = hero.response.name,
                                     /** Hardcode the color as we always want white on black
@@ -982,7 +985,9 @@ object HomeScreen : Screen {
                                     Text(text = score)
                                     Spacer(Modifier.width(MaterialTheme.padding.extraSmall * 0.5f))
                                     Icon(
-                                        painter = org.jetbrains.compose.resources.painterResource(Res.drawable.star_filled),
+                                        painter = org.jetbrains.compose.resources.painterResource(
+                                            Res.drawable.star_filled
+                                        ),
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onBackground,
                                         modifier = Modifier.height(14.dp)
@@ -1095,6 +1100,7 @@ object HomeScreen : Screen {
             }
         }
 
+        val imageVisible = rememberSaveable { mutableMapOf<Uuid, Boolean>() }
         Column(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
             modifier = Modifier.padding(MaterialTheme.padding.medium)
@@ -1105,14 +1111,14 @@ object HomeScreen : Screen {
                 contentAlignment = Alignment.BottomCenter,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(grayColor)
                     .rounded()
                     .onFocusChanged { newFocus ->
                         hasFocus = newFocus.hasFocus
                     }
                     .whiteOutline(
                         hasFocus = hasFocus, shape = RoundedShape()
-                    )
-                    .fadedOutline()) {
+                    )) {
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.semantics { role = Role.Carousel },
@@ -1122,53 +1128,94 @@ object HomeScreen : Screen {
                     val hero = row[uuid]!!
                     val interactionSource = remember { MutableInteractionSource() }
 
-                    AsyncImage(
-                        model = if (hero.isLoading) {
-                            Color.Transparent
-                        } else {
-                            hero.response.backgroundImageRequest()
-                        },
-                        /**
-                         * Error is not desirable as it acts as transparent
-                         * error = painterResource(R.drawable.poster),
-                         *  */
-                        contentDescription = hero.response.name,
-                        contentScale = ContentScale.Crop,
-                        clipToBounds = true,
-                        alignment = BiasAlignment(0f, -0.5f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateContentSize()
-                            .height(
-                                if (hasFocus) {
-                                    300.dp
-                                } else {
-                                    200.dp
-                                }
-                            )
-                            .onFocusChanged { newFocus ->
-                                if (newFocus.isFocused) {
-                                    onAction(HomeAction.SelectHero(uuid))
-                                }
-                            }
-                            .let { modifier ->
-                                if (hero.isLoading) {
-                                    modifier.loading()
-                                } else {
-                                    modifier
-                                }
-                            }
-                            .clickable(
-                                indication = null,
-                                enabled = true,
-                                onClickLabel = stringResource(R.string.home_more_info),
-                                role = Role.Image,
-                                interactionSource = interactionSource
-                            ) {
-                                loadResult(
-                                    hero.response.url, hero.response.apiName, hero.response.name
+                    Box(contentAlignment = Alignment.BottomStart) {
+                        AsyncImage(
+                            model = if (hero.isLoading) {
+                                Color.Transparent
+                            } else {
+                                hero.response.backgroundImageRequest()
+                            },
+                            /**
+                             * Error is not desirable as it acts as transparent
+                             * error = painterResource(R.drawable.poster),
+                             *  */
+                            contentDescription = hero.response.name,
+                            contentScale = ContentScale.Crop,
+                            clipToBounds = true,
+                            alignment = BiasAlignment(0f, -0.5f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateContentSize()
+                                .height(
+                                    if (hasFocus) {
+                                        300.dp
+                                    } else {
+                                        200.dp
+                                    }
                                 )
-                            })
+                                .onFocusChanged { newFocus ->
+                                    if (newFocus.isFocused) {
+                                        onAction(HomeAction.SelectHero(uuid))
+                                    }
+                                }
+                                .let { modifier ->
+                                    if (hero.isLoading) {
+                                        modifier.loading()
+                                    } else {
+                                        modifier
+                                    }
+                                }
+                                .clickable(
+                                    indication = null,
+                                    enabled = true,
+                                    onClickLabel = stringResource(R.string.home_more_info),
+                                    role = Role.Image,
+                                    interactionSource = interactionSource
+                                ) {
+                                    loadResult(
+                                        hero.response.url, hero.response.apiName, hero.response.name
+                                    )
+                                })
+
+                        Box(
+                            contentAlignment = Alignment.BottomStart,
+                            modifier = Modifier
+                                .padding(
+                                    start = MaterialTheme.padding.medium,
+                                    end = MaterialTheme.padding.medium,
+                                    bottom = MaterialTheme.padding.large
+                                )
+                                .fillMaxWidth()
+                        ) {
+                            // var imageVisible by rememberSaveable { mutableStateOf(true) }
+                            AsyncImage(
+                                model = if (hero.isLoading) {
+                                    ColorImage(0)
+                                } else {
+                                    hero.response.logoImageRequest()
+                                },
+                                alpha = if (imageVisible[hero.response.uuid] == true) {
+                                    1.0f
+                                } else {
+                                    0.0f
+                                },
+                                contentDescription = null,
+                                onError = {
+                                    imageVisible[hero.response.uuid] = false
+                                },
+                                onLoading = {
+                                    imageVisible[hero.response.uuid] = true
+                                },
+                                onSuccess = {
+                                    imageVisible[hero.response.uuid] = true
+                                },
+                                modifier = Modifier
+                                    .height(100.dp)
+                                    .widthIn(min = 100.dp, max = 200.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+                    }
                 }
                 DotsIndicator(pagerState.currentPage, pagerState.settledPage, pagerState.pageCount)
             }
@@ -1178,11 +1225,15 @@ object HomeScreen : Screen {
             val uuid = row.sorted[pagerState.currentPage]
             val hero = row[uuid]!!
 
-            Text(text = hero.response.name, style = MaterialTheme.typography.titleLarge)
+            if (imageVisible[hero.response.uuid] != true && !hero.isLoading) {
+                Text(text = hero.response.name, style = MaterialTheme.typography.titleLarge)
+            }
+
             val isPreview = LocalInspectionMode.current
             if (!hasFocus && !isPreview) {
                 return@Column
             }
+
             if (hero.isLoading) {
                 Spacer(modifier = Modifier.height(MaterialTheme.padding.extraSmall))
                 LoadingLine(0.4f)
@@ -1196,19 +1247,15 @@ object HomeScreen : Screen {
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
                     maxLines = 1
                 ) {
-                    var addDot = false
-                    val centerDotColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    hero.response.contentRating?.let { tag ->
+                        Tag(tag)
+                    }
                     val tvType = hero.response.type
                     if (tvType != null) {
                         Text(text = stringResource(tvType.toStringRes()))
-                        addDot = true
                     }
                     if (hero.response.year != null) {
-                        if (addDot) {
-                            Text(text = "·", color = centerDotColor)
-                        }
                         Text(text = hero.response.year.toString())
-                        addDot = true
                     }
                     if (tvType != null) {
                         val episodes = hero.response.episodes.maxOfOrNull { it.value }
@@ -1216,17 +1263,13 @@ object HomeScreen : Screen {
                         when (tvType) {
                             TvType.AnimeMovie, TvType.Live, TvType.Movie, TvType.Torrent, TvType.Video -> {
                                 if (hero.response.duration != null) {
-                                    Text(text = "·", color = centerDotColor)
                                     Text(text = hero.response.duration.toString())
-                                    addDot = true
                                 }
                             }
 
                             TvType.Anime, TvType.AsianDrama, TvType.Cartoon, TvType.TvSeries -> {
                                 if (episodes != null && episodes > 0) {
-                                    Text(text = "·", color = centerDotColor)
                                     Text(text = "$episodes ${stringResource(R.string.episodes)}")
-                                    addDot = true
                                 }
                             }
 
@@ -1234,9 +1277,6 @@ object HomeScreen : Screen {
                         }
                     }
                     hero.response.score?.toStringNull(minScore = 0.1, maxScore = 10)?.let { score ->
-                        if (addDot) {
-                            Text(text = "·", color = centerDotColor)
-                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(text = score)
                             Spacer(Modifier.width(MaterialTheme.padding.extraSmall * 0.5f))
@@ -1247,25 +1287,10 @@ object HomeScreen : Screen {
                                 modifier = Modifier.height(14.dp)
                             )
                         }
-                        addDot = true
                     }
 
-                    if (addDot) {
-                        Spacer(Modifier.width(MaterialTheme.padding.extraSmall))
-                    }
                     hero.response.tags.take(10).forEach { tag ->
-                        Text(
-                            text = tag, modifier = Modifier
-                                .border(
-                                    width = 1.5.dp,
-                                    color = Color.White.copy(alpha = 0.1f),
-                                    shape = RoundedShape()
-                                )
-                                .padding(
-                                    vertical = MaterialTheme.padding.extraSmall,
-                                    horizontal = MaterialTheme.padding.small
-                                )
-                        )
+                        Tag(tag)
                     }
                 }
 
@@ -1275,11 +1300,25 @@ object HomeScreen : Screen {
                         text = plot,
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                 }
             }
         }
+    }
+
+    @Composable
+    fun Tag(tag: String) {
+        Text(
+            text = tag, modifier = Modifier
+                .rounded()
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(
+                    vertical = MaterialTheme.padding.extraSmall,
+                    horizontal = MaterialTheme.padding.small
+                )
+        )
     }
 
     @Composable
@@ -1696,7 +1735,7 @@ object HomeScreen : Screen {
                                     } else {
                                         VERTICAL_POSTER_WIDTH
                                     }
-                                ), customText = response.watchEpisode?.let { watchEpisode ->
+                                ).focusOutline(), customText = response.watchEpisode?.let { watchEpisode ->
                                     {
                                         CustomText(
                                             response = response,
@@ -1736,6 +1775,7 @@ object HomeScreen : Screen {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusOutline()
                         .clickable {
                             rowExpanded = true
                         }
@@ -1800,7 +1840,7 @@ object HomeScreen : Screen {
                                 } else {
                                     VERTICAL_POSTER_WIDTH
                                 }
-                            ).let { modifier ->
+                            ).focusOutline().let { modifier ->
                                 if (isFirstItem) {
                                     modifier.focusRequester(focusRequester)
                                 } else {
@@ -1953,6 +1993,26 @@ object HomeScreen : Screen {
                             Spacer(modifier = Modifier.width(MaterialTheme.padding.medium))
                             Column {
                                 SearchResponseItem(
+                                    customImage = {
+                                        Crossfade(targetState = overlayResponse) { target ->
+                                            AsyncImage(
+                                                contentScale = ContentScale.Crop,
+                                                model = target.imageRequest(),
+                                                contentDescription = target.name,
+                                                error =
+                                                    if (isHorizontal) {
+                                                        org.jetbrains.compose.resources.painterResource(
+                                                            Res.drawable.poster_horizontal
+                                                        )
+                                                    } else {
+                                                        org.jetbrains.compose.resources.painterResource(
+                                                            Res.drawable.poster
+                                                        )
+                                                    },
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
+                                    },
                                     response = overlayResponse,
                                     action = searchAction,
                                     innerModifier = Modifier.whiteOutline(hasFocus = true),

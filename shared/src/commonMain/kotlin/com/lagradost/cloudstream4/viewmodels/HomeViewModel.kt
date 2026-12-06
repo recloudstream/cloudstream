@@ -72,7 +72,8 @@ import kotlin.uuid.Uuid
 
 @Immutable
 data class ImmutableHero(
-    val isLoading: Boolean = false,
+    /** Default to loading = true as we want to avoid showing it before it has fully loaded */
+    val isLoading: Boolean = true,
     val hasLoaded: Boolean = false,
     val error: Throwable? = null,
     val response: ImmutableSearchResponse,
