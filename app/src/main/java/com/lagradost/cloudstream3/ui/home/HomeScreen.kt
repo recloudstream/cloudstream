@@ -178,6 +178,7 @@ import com.lagradost.cloudstream4.compose.whiteOutline
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.arrow_downward
 import com.lagradost.cloudstream4.generated.resources.no_results_found
+import com.lagradost.cloudstream4.generated.resources.star_filled
 import com.lagradost.cloudstream4.rememberAccountData
 import com.lagradost.cloudstream4.rememberAppSettings
 import com.lagradost.cloudstream4.rememberDatabase
@@ -977,7 +978,16 @@ object HomeScreen : Screen {
                         }
                         hero.response.score?.toStringNull(minScore = 0.1, maxScore = 10)
                             ?.let { score ->
-                                Text(text = "★ $score")
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(text = score)
+                                    Spacer(Modifier.width(MaterialTheme.padding.extraSmall * 0.5f))
+                                    Icon(
+                                        painter = org.jetbrains.compose.resources.painterResource(Res.drawable.star_filled),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onBackground,
+                                        modifier = Modifier.height(14.dp)
+                                    )
+                                }
                             }
                         hero.response.tags.take(10).forEach { tag ->
                             Text(
@@ -1227,7 +1237,16 @@ object HomeScreen : Screen {
                         if (addDot) {
                             Text(text = "·", color = centerDotColor)
                         }
-                        Text(text = "★ $score")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(text = score)
+                            Spacer(Modifier.width(MaterialTheme.padding.extraSmall * 0.5f))
+                            Icon(
+                                painter = org.jetbrains.compose.resources.painterResource(Res.drawable.star_filled),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.height(14.dp)
+                            )
+                        }
                         addDot = true
                     }
 
@@ -1635,6 +1654,7 @@ object HomeScreen : Screen {
                     Text(
                         text = rowName,
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                     )
                     Icon(
                         painter = painterResource(R.drawable.keyboard_arrow_down),
@@ -1725,6 +1745,7 @@ object HomeScreen : Screen {
                         text = rowName,
                         color = MaterialTheme.colorScheme.onBackground,
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
                     )
                     Icon(
                         painter = painterResource(R.drawable.chevron_right),

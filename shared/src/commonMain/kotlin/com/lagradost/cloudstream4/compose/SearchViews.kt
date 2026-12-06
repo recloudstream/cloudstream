@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -50,9 +52,12 @@ import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.arrow_downward
+import com.lagradost.cloudstream4.generated.resources.error
 import com.lagradost.cloudstream4.generated.resources.no_results_found
 import com.lagradost.cloudstream4.generated.resources.poster
 import com.lagradost.cloudstream4.generated.resources.poster_horizontal
+import com.lagradost.cloudstream4.generated.resources.star
+import com.lagradost.cloudstream4.generated.resources.star_filled
 import com.lagradost.cloudstream4.theme.CloudStreamPreviewTheme
 import com.mihon.material.padding
 import kotlinx.collections.immutable.ImmutableList
@@ -173,14 +178,9 @@ fun SearchResponseItem(
 
             response.score?.toStringNull(minScore = 0.1, maxScore = 10, decimals = 1)?.let { text ->
                 Box(contentAlignment = Alignment.TopEnd, modifier = Modifier.fillMaxSize()) {
-                    Text(
-                        text = "$text ★",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
+                    Row(
                         modifier = Modifier.padding(
-                            MaterialTheme.padding.extraSmall
+                            MaterialTheme.padding.extraSmall * 0.5f
                         ).border(
                             width = 0.5.dp,
                             color = Color.White.copy(alpha = 0.1f),
@@ -189,10 +189,27 @@ fun SearchResponseItem(
                             color = MaterialTheme.colorScheme.background,
                             shape = RoundedShape()
                         ).padding(
-                            vertical = MaterialTheme.padding.extraSmall,
-                            horizontal = MaterialTheme.padding.small
-                        ).widthIn(min = 30.dp)
-                    )
+                            vertical = MaterialTheme.padding.extraSmall * 0.7f,
+                            horizontal = MaterialTheme.padding.small * 0.7f
+                        ).widthIn(min = 30.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.width(MaterialTheme.padding.extraSmall * 0.5f))
+                        Icon(
+                            painter = painterResource(Res.drawable.star_filled),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.height(14.dp)
+                        )
+                    }
                 }
             }
         }
