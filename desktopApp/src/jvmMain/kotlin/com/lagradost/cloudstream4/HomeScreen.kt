@@ -87,6 +87,7 @@ object HomeScreen : Screen {
         } else {
             //Text("Loaded: ${state.rows.size}")
         }
+        /*
         val searchAction = remember<(SearchResponseAction) -> Unit>(action) {
             { item ->
                 action(HomeAction.ResultAction(item))
@@ -98,7 +99,7 @@ object HomeScreen : Screen {
             SearchResponseDialog(dialog = shownRow, action = searchAction, dismiss = {
                 action(HomeAction.DismissDialog)
             })
-        }
+        }*/
 
         LazyColumn {
             items(items = state.rows.sorted, key = { name -> name }) { name ->
@@ -129,7 +130,6 @@ object HomeScreen : Screen {
                     .fillMaxWidth()
                     .height(50.dp)
                     .clickable(onClick = {
-                        action(HomeAction.ShowRowDialog(rowName = row.name))
                     })
             ) {
                 Text(

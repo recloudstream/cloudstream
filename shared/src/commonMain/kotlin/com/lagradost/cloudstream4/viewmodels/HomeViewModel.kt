@@ -46,7 +46,6 @@ import com.lagradost.cloudstream4.viewmodels.HomeAction.ResultAction
 import com.lagradost.cloudstream4.viewmodels.HomeAction.SearchApi
 import com.lagradost.cloudstream4.viewmodels.HomeAction.SelectApi
 import com.lagradost.cloudstream4.viewmodels.HomeAction.SelectHero
-import com.lagradost.cloudstream4.viewmodels.HomeAction.ShowRowDialog
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
@@ -131,7 +130,6 @@ data class HomeState(
      */
     val rowsRemoved: PersistentSet<String> = persistentSetOf(),
     val rowsOrdered: PersistentList<Pair<String, String>> = persistentListOf(),
-    val rowDialog: String? = null,
     val selectAPIDialog: SelectAPIDialog? = null,
 )
 
@@ -229,7 +227,6 @@ sealed class HomeAction {
     data class AddPin(val name: String) : HomeAction()
     data class Expand(val rowName: String) : HomeAction()
     data class SelectHero(val uuid: Uuid) : HomeAction()
-    data class ShowRowDialog(val rowName: String) : HomeAction()
     object DismissDialog : HomeAction()
     object Reload : HomeAction()
     object LoadResumeWatching : HomeAction()
@@ -446,12 +443,6 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
                 }
             }
 
-            is ShowRowDialog -> {
-                updateState {
-                    copy(rowDialog = action.rowName)
-                }
-            }
-
             is ResultAction -> {
                 viewModelScope.launch {
                     postEffect {
@@ -471,7 +462,7 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
             }
 
             DismissDialog -> {
-                updateState { copy(rowDialog = null, selectAPIDialog = null, error = null) }
+                updateState { copy(selectAPIDialog = null, error = null) }
             }
 
             Reload -> {

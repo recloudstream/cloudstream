@@ -280,7 +280,6 @@ fun SearchResponseDialog(
     }
 }
 
-@OptIn(ExperimentalGridApi::class)
 @Composable
 fun SearchResponseGrid(
     items: ImmutableList<ImmutableSearchResponse>,

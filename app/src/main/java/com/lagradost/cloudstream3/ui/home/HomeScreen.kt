@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
@@ -33,6 +34,11 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -44,15 +50,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -77,6 +87,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -126,7 +137,6 @@ import com.lagradost.cloudstream3.utils.DataStoreHelper.getLastWatched
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getViewPos
 import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
-import com.lagradost.cloudstream4.compose.ActionDialog
 import com.lagradost.cloudstream4.compose.BlackButton
 import com.lagradost.cloudstream4.compose.Colors
 import com.lagradost.cloudstream4.compose.DotsIndicator
@@ -146,6 +156,7 @@ import com.lagradost.cloudstream4.compose.PHONE
 import com.lagradost.cloudstream4.compose.RoundedShape
 import com.lagradost.cloudstream4.compose.Screen
 import com.lagradost.cloudstream4.compose.SearchResponseAction
+import com.lagradost.cloudstream4.compose.SearchResponseGrid
 import com.lagradost.cloudstream4.compose.SearchResponseItem
 import com.lagradost.cloudstream4.compose.SearchResponseOperation
 import com.lagradost.cloudstream4.compose.VERTICAL_ASPECT_RATIO
@@ -161,6 +172,7 @@ import com.lagradost.cloudstream4.compose.rounded
 import com.lagradost.cloudstream4.compose.shimmerColor
 import com.lagradost.cloudstream4.compose.whiteOutline
 import com.lagradost.cloudstream4.generated.resources.Res
+import com.lagradost.cloudstream4.generated.resources.arrow_downward
 import com.lagradost.cloudstream4.generated.resources.no_results_found
 import com.lagradost.cloudstream4.rememberAccountData
 import com.lagradost.cloudstream4.rememberAppSettings
@@ -728,7 +740,7 @@ object HomeScreen : Screen {
         }
     }
 
-    fun aspectRatioPhoneHero(isHorizontal : Boolean) = if (isHorizontal) {
+    fun aspectRatioPhoneHero(isHorizontal: Boolean) = if (isHorizontal) {
         HORIZONTAL_ASPECT_RATIO * 1.5f
     } else {
         VERTICAL_ASPECT_RATIO * 1.1f
@@ -778,6 +790,7 @@ object HomeScreen : Screen {
                                 hero.isLoading -> {
                                     null
                                 }
+
                                 else -> {
                                     /** We use backgroundImageRequest to avoid having a double poster */
                                     hero.response.backgroundImageRequest()
@@ -1482,12 +1495,9 @@ object HomeScreen : Screen {
             isLoading = false,
             showTitle = showTitle,
             listState = listState,
-            items = { itemContent ->
-                itemsIndexed(items = row.sorted, key = { _, id -> row[id]!!.uuid }) { index, id ->
-                    val response = row[id]!!
-                    itemContent(index, response)
-                }
-            },
+            items = row.sorted,
+            key = { _, id -> row[id]!!.uuid },
+            transform = { id -> row[id]!! },
             onAction = onAction
         )
     }
@@ -1507,12 +1517,9 @@ object HomeScreen : Screen {
             isLoading = false,
             showTitle = showTitle,
             listState = listState,
-            items = { itemContent ->
-                itemsIndexed(items = row.sorted, key = { _, id -> row[id]!!.uuid }) { index, id ->
-                    val response = row[id]!!
-                    itemContent(index, response)
-                }
-            },
+            items = row.sorted,
+            key = { _, id -> row[id]!!.uuid },
+            transform = { id -> row[id]!! },
             onAction = onAction
         )
     }
@@ -1528,12 +1535,9 @@ object HomeScreen : Screen {
             isHorizontal = row.isHorizontalImages,
             isLoading = row.isLoading,
             showTitle = true,
-            items = { itemContent ->
-                itemsIndexed(
-                    items = row.items, key = { _, item -> item.uuid },
-                    itemContent = itemContent,
-                )
-            },
+            items = row.items,
+            key = { _, item -> item.uuid },
+            transform = { response -> response },
             onAction = onAction
         )
     }
@@ -1549,30 +1553,155 @@ object HomeScreen : Screen {
             isHorizontal = row.isHorizontalImages,
             isLoading = row.isLoading,
             showTitle = true,
-            items = { itemContent ->
-                itemsIndexed(
-                    items = row.items, key = { _, item -> item.uuid },
-                    itemContent = itemContent,
-                )
-            },
-            onAction = onAction
+            items = row.items,
+            key = { _, item -> item.uuid },
+            transform = { response -> response },
+            onAction = onAction,
         )
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    fun PhoneRow(
+    fun <T> PhoneRow(
         rowName: String,
         isExpandable: Boolean,
         isHorizontal: Boolean,
         isLoading: Boolean,
         showTitle: Boolean,
         listState: LazyListState = rememberLazyListState(),
-        items: LazyListScope.(@Composable LazyItemScope.(index: Int, response: ImmutableSearchResponse) -> Unit) -> Unit,
+        items: PersistentList<T>,
+        key: (Int, T) -> Uuid,
+        transform: (T) -> ImmutableSearchResponse,
         onAction: (HomeAction) -> Unit
     ) {
         val searchAction = remember<(SearchResponseAction) -> Unit>(onAction) {
             { item ->
                 onAction(HomeAction.ResultAction(item))
+            }
+        }
+
+        var rowExpanded by remember { mutableStateOf(false) }
+
+        if (rowExpanded) {
+            val rowListState = rememberLazyGridState()
+            val shouldLoadMore = remember {
+                derivedStateOf {
+                    val lastVisibleIndex =
+                        rowListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                    val totalItems = rowListState.layoutInfo.totalItemsCount
+                    totalItems > 0 && lastVisibleIndex >= totalItems - 5
+                }
+            }
+            LaunchedEffect(shouldLoadMore.value) {
+                if (shouldLoadMore.value && !isLoading && isExpandable) {
+                    onAction(HomeAction.Expand(rowName))
+                }
+            }
+
+            val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+            val scope = rememberCoroutineScope()
+            ModalBottomSheet(
+                sheetState = sheetState,
+                containerColor = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                onDismissRequest = {
+                    rowExpanded = false
+                },
+                modifier = Modifier.fillMaxSize(),
+                dragHandle = { },
+                shape = RectangleShape
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .clickable(
+                            onClick = {
+                                scope.launch {
+                                    sheetState.hide()
+                                }.invokeOnCompletion {
+                                    rowExpanded = false
+                                }
+                            }
+                        )
+                        .padding(horizontal = MaterialTheme.padding.medium)
+                ) {
+                    Text(
+                        text = rowName,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Icon(
+                        painter = painterResource(R.drawable.keyboard_arrow_down),
+                        contentDescription = null,
+                    )
+                }
+
+                if (items.isEmpty()) {
+                    Text(
+                        style = MaterialTheme.typography.bodyLarge,
+                        text = org.jetbrains.compose.resources.stringResource(Res.string.no_results_found),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    val isLandscape =
+                        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(if (isLandscape) 6 else 3),
+                        state = rowListState,
+                        modifier = Modifier,
+                        contentPadding = PaddingValues(
+                            horizontal = MaterialTheme.padding.medium,
+                            vertical = MaterialTheme.padding.extraSmall
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                    ) {
+                        itemsIndexed(items, key = key) { _, t ->
+                            val response = transform(t)
+                            SearchResponseItem(
+                                response = response,
+                                action = searchAction,
+                                showText = true,
+                                isHorizontal = isHorizontal,
+                                modifier = Modifier.width(
+                                    if (isHorizontal) {
+                                        HORIZONTAL_POSTER_WIDTH
+                                    } else {
+                                        VERTICAL_POSTER_WIDTH
+                                    }
+                                ), customText = response.watchEpisode?.let { watchEpisode ->
+                                    {
+                                        CustomText(
+                                            response = response,
+                                            watchEpisode = watchEpisode
+                                        )
+                                    }
+                                })
+                        }
+                        if (isLoading) {
+                            items(10) {
+                                Column {
+                                    Box(
+                                        modifier = Modifier
+                                            .aspectRatio(
+                                                if (isHorizontal) {
+                                                    HORIZONTAL_ASPECT_RATIO
+                                                } else {
+                                                    VERTICAL_ASPECT_RATIO
+                                                }
+                                            )
+                                            .loading()
+                                            .fadedOutline()
+                                    )
+                                    Spacer(modifier = Modifier.height(50.dp))
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -1584,7 +1713,7 @@ object HomeScreen : Screen {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            onAction(HomeAction.ShowRowDialog(rowName))
+                            rowExpanded = true
                         }
                         .padding(MaterialTheme.padding.medium)
                 ) {
@@ -1627,7 +1756,8 @@ object HomeScreen : Screen {
                     .focusGroup()
                     .focusRestorer(fallback = focusRequester),
                 verticalAlignment = Alignment.CenterVertically) {
-                items { index, response ->
+                itemsIndexed(items, key = key) { index, t ->
+                    val response = transform(t)
                     val isFirstItem = index == 0
                     SearchResponseItem(
                         response = response,
@@ -1666,14 +1796,16 @@ object HomeScreen : Screen {
 
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
-    fun TvRow(
+    fun <T> TvRow(
         rowName: String,
         isExpandable: Boolean,
         isHorizontal: Boolean,
         isLoading: Boolean,
         showTitle: Boolean,
         listState: LazyListState = rememberLazyListState(),
-        items: LazyListScope.(@Composable LazyItemScope.(index: Int, response: ImmutableSearchResponse) -> Unit) -> Unit,
+        items: PersistentList<T>,
+        key: (Int, T) -> Uuid,
+        transform: (T) -> ImmutableSearchResponse,
         onAction: (HomeAction) -> Unit
     ) {
         val searchAction = remember<(SearchResponseAction) -> Unit>(onAction) {
@@ -1736,7 +1868,8 @@ object HomeScreen : Screen {
                             .focusGroup()
                             .focusRestorer(fallback = focusRequester),
                         verticalAlignment = Alignment.CenterVertically) {
-                        items { index, response ->
+                        itemsIndexed(items, key = key) { index, t ->
+                            val response = transform(t)
                             val isFocused =
                                 (hasFocus || isPreview) && lastFocusResponse?.uuid == response.uuid
                             val isFirstItem = index == 0
