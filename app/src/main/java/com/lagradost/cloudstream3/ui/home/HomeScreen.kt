@@ -859,11 +859,11 @@ object HomeScreen : Screen {
                                 )
                                 .fillMaxWidth()
                         ) {
-                            var imageVisible by remember(hero.isLoading) { mutableStateOf(true) }
+                            var imageVisible by rememberSaveable { mutableStateOf(true) }
 
                             AsyncImage(
                                 model = if (hero.isLoading) {
-                                    null
+                                    ColorImage(0)
                                 } else {
                                     hero.response.logoImageRequest()
                                 },
