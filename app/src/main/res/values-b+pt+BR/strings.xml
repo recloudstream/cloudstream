@@ -784,4 +784,15 @@
     <string name="edit_profile_image_picker">Seletor de imagens</string>
     <string name="edit_profile_image_default">Imagens padrão</string>
     <string name="installed_plugins">Plugins instalados</string>
+    <string name="error_file_io_toast">Ocorreu um erro ao gravar no arquivo. Tente definir um novo diretório de download.</string>
+    <string name="error_file_unknown_toast">Ocorreu um erro ao baixar o arquivo. Tente novamente.</string>
+    <string name="error_file_invalid_toast">A fonte de download é inválida. Tente outra fonte.</string>
+    <string name="error_settings_invalid_toast">Configurações de download inválidas.</string>
+    <string name="hardware_decoding">Decodificação de hardware</string>
+    <string name="hardware_then_software_decoding">Prefira hardware a software</string>
+    <string name="software_decoding_video">Decodificação de software de vídeo</string>
+    <string name="software_decoding_audio">Decodificação de software de áudio</string>
+    <string name="software_decoding_audio_desc">A decodificação de áudio por software permite mais formatos de áudio, corrige alguns problemas de ausência de áudio.</string>
+    <string name="tunneled_playback">Reprodução em túnel</string>
+    <string name="tunneled_playback_desc">A reprodução em túnel pode melhorar a estabilidade em vídeos 4K, mas também pode causar problemas de reprodução em dispositivos não compatíveis</string>
 </resources>
