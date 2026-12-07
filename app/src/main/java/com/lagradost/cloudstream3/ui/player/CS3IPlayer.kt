@@ -520,6 +520,12 @@ class CS3IPlayer : IPlayer {
             )
             return false
         }
+        // A subtitle embedded in the video is a track of the stream that plays: select it as it is,
+        // a reload would only start the stream over
+        if (subtitle.origin == SubtitleOrigin.EMBEDDED_IN_VIDEO && selectTextTrack(trackSelector, subtitle)) {
+            Log.i(TAG, "setPreferredSubtitles EMBEDDED_IN_VIDEO")
+            return false
+        }
         // Handle subtitle based on status
         when (subtitleHelper.subtitleStatus(subtitle)) {
             SubtitleStatus.REQUIRES_RELOAD -> {
@@ -534,19 +540,24 @@ class CS3IPlayer : IPlayer {
 
             SubtitleStatus.IS_ACTIVE -> {
                 Log.i(TAG, "setPreferredSubtitles IS_ACTIVE")
-                exoPlayer?.currentTracks?.groups
-                    ?.filter { it.type == TRACK_TYPE_TEXT }
-                    ?.getTrack(subtitle.getId())
-                    ?.let { (trackGroup, trackIndex) ->
-                        trackSelector.setParameters(
-                            trackSelector.buildUponParameters()
-                                .setTrackTypeDisabled(TRACK_TYPE_TEXT, false)
-                                .setOverrideForType(TrackSelectionOverride(trackGroup, trackIndex))
-                        )
-                    }
+                selectTextTrack(trackSelector, subtitle)
                 return false
             }
         }
+    }
+
+    /** Selects the text track of [subtitle] if the player has it, and returns whether it did */
+    private fun selectTextTrack(trackSelector: DefaultTrackSelector, subtitle: SubtitleData): Boolean {
+        val (trackGroup, trackIndex) = exoPlayer?.currentTracks?.groups
+            ?.filter { it.type == TRACK_TYPE_TEXT }
+            ?.getTrack(subtitle.getId())
+            ?: return false
+        trackSelector.setParameters(
+            trackSelector.buildUponParameters()
+                .setTrackTypeDisabled(TRACK_TYPE_TEXT, false)
+                .setOverrideForType(TrackSelectionOverride(trackGroup, trackIndex))
+        )
+        return true
     }
 
     private var currentSubtitleOffset: Long = 0
