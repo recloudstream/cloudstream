@@ -202,7 +202,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
     // This needs to be run after view created
 
     private fun reloadRepos(success: Boolean = false) = main {
-        searchViewModel.reloadRepos()
+        val sourcesChanged = searchViewModel.reloadRepos()
         context?.filterProviderByPreferredMedia()?.let { validAPIs ->
             bindChips(
                 binding?.tvtypesChipsScroll?.tvtypesChips,
@@ -216,6 +216,13 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                     search(binding?.mainSearch?.query?.toString())
                 }
             }
+        }
+        if (sourcesChanged) {
+            // Without a saved choice this is every loaded source, and now there are others
+            selectedApis = DataStoreHelper.searchPreferenceProviders.toMutableSet()
+            // The search that is shown did not ask the new sources. One that ran before the
+            // plugins had loaded asked none.
+            binding?.mainSearch?.query?.toString()?.takeIf { it.isNotBlank() }?.let { search(it) }
         }
     }
 
