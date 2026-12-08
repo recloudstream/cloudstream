@@ -461,9 +461,6 @@ private class Mp4PreviewGenerator(override var params: ImageParams) : IPreviewGe
         }
     }
 
-    // also check out https://github.com/wseemann/FFmpegMediaMetadataRetriever
-    private val retriever: MediaMetadataRetriever = MediaMetadataRetriever()
-
     private fun clear(keepCache: Boolean) {
         if (keepCache) return
         synchronized(images) {
@@ -483,8 +480,16 @@ private class Mp4PreviewGenerator(override var params: ImageParams) : IPreviewGe
         currentJob = ioSafe {
             Log.i(TAG, "Loading with url = $url headers = $headers")
             clear(true)
-            retriever.setDataSource(url, headers)
-            start(this)
+            // Created here and not on the main thread, as the constructor is a binder call to
+            // the media server, which can block while another retriever waits on a slow host
+            // also check out https://github.com/wseemann/FFmpegMediaMetadataRetriever
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(url, headers)
+                start(this, retriever)
+            } finally {
+                retriever.release()
+            }
         }
     }
 
@@ -493,8 +498,13 @@ private class Mp4PreviewGenerator(override var params: ImageParams) : IPreviewGe
         currentJob = ioSafe {
             Log.i(TAG, "Loading with uri = $uri")
             clear(keepCache)
-            retriever.setDataSource(context, uri)
-            start(this)
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, uri)
+                start(this, retriever)
+            } finally {
+                retriever.release()
+            }
         }
     }
 
@@ -507,7 +517,7 @@ private class Mp4PreviewGenerator(override var params: ImageParams) : IPreviewGe
 
     @Throws
     @WorkerThread
-    private fun start(scope: CoroutineScope) {
+    private fun start(scope: CoroutineScope, retriever: MediaMetadataRetriever) {
         Log.i(TAG, "Started loading preview")
 
         val durationMs =
