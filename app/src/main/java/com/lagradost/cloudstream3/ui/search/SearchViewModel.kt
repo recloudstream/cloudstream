@@ -244,7 +244,7 @@ class SearchViewModel : ViewModel() {
                     context?.getString(R.string.search_timeout_key),
                     8
                 ) ?: 8
-                val timeoutMs = timeoutSec * 1000L
+                val timeoutMs = timeoutSec.coerceIn(1, 60) * 1000L
                 val searchLimiter = Semaphore(permits = concurrency.coerceIn(1, 50))
 
                 repos.filter { a ->

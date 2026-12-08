@@ -215,4 +215,7 @@ class GeneralPreferences(preferences: PreferenceStore) {
     /** This should honesty be refactored to a single setting */
     val downloadPath = preferences.getString("download_path_key", "")
     val downloadPathVisual = preferences.getString("download_path_key_visual", "")
+
+    val searchConcurrency = preferences.getInt("search_concurrency_key", 10)
+    val searchTimeout = preferences.getInt("search_timeout_key", 8)
 }
