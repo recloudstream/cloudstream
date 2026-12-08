@@ -206,6 +206,26 @@ object SettingsGeneralScreen : SearchableSettings {
             ),
 
             Preference.PreferenceGroup(
+                title = stringResource(R.string.category_search_performance),
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.SliderPreference(
+                        icon = painterResource(R.drawable.arrow_and_edge_24px),
+                        preference = settings.general.searchConcurrency,
+                        valueRange = 3..25,
+                        title = stringResource(R.string.search_concurrency_title),
+                        subtitle = stringResource(R.string.search_concurrency_summary),
+                    ),
+                    Preference.PreferenceItem.SliderPreference(
+                        icon = painterResource(R.drawable.history_toggle_off_24px),
+                        preference = settings.general.searchTimeout,
+                        valueRange = 3..20,
+                        title = stringResource(R.string.search_timeout_title),
+                        subtitle = stringResource(R.string.search_timeout_summary),
+                    ),
+                )
+            ),
+
+            Preference.PreferenceGroup(
                 title = stringResource(R.string.pref_category_bypass),
                 preferenceItems = persistentListOf(
                     Preference.PreferenceItem.TextPreference(
