@@ -2,6 +2,9 @@ package com.lagradost.cloudstream3.utils
 
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
@@ -30,7 +33,20 @@ object BackPressedCallbackHelper {
         id: String,
         callback: CallbackHelper.() -> Unit
     ) {
-        val callbackMap = backPressedCallbacks.getOrPut(this) { mutableMapOf() }
+        // OnBackPressedDispatcher ignores callbacks added to a destroyed activity as well
+        if (lifecycle.currentState == Lifecycle.State.DESTROYED) return
+
+        val callbackMap = backPressedCallbacks.getOrPut(this) {
+            // The callbacks usually hold the activity, the key of this WeakHashMap, so its entry is
+            // never cleared by itself: remove it when the activity is destroyed
+            lifecycle.addObserver(object : DefaultLifecycleObserver {
+                override fun onDestroy(owner: LifecycleOwner) {
+                    backPressedCallbacks.remove(this@attachBackPressedCallback)
+                        ?.values?.forEach { it.remove() }
+                }
+            })
+            mutableMapOf()
+        }
         if (callbackMap.containsKey(id)) return
 
         // We use WeakReference to protect against potential leaks.
@@ -58,10 +74,6 @@ object BackPressedCallbackHelper {
         callbackMap[id]?.let { callback ->
             callback.remove()
             callbackMap.remove(id)
-        }
-
-        if (callbackMap.isEmpty()) {
-            backPressedCallbacks.remove(this)
         }
     }
 }
