@@ -1587,17 +1587,18 @@ class ResultViewModel2 : ViewModel() {
                 val editor = context?.let { it1 -> editor(it1, false) }
 
                 if (editor != null) {
-                    val (clickSeason, clickEpisode) = click.data.let {
-                        (it.season ?: 0) to it.episode
-                    }
+                    // The season as currentEpisodes knows it, the other one is what is shown
+                    val clickSeason = click.data.seasonIndex ?: 0
                     val watchState =
                         if (getVideoWatchState(click.data.id) == VideoWatchState.Watched) VideoWatchState.None else VideoWatchState.Watched
                     val seasons = getEpisodesIdsBySeason(clickSeason)
 
                     seasons.keys.forEach { currentSeason ->
                         var episodeIds = seasons[currentSeason] ?: emptyArray()
+                        // Up to the clicked episode by its place in the season, as the episode
+                        // numbers do not have to start at 1 or follow each other
                         if (currentSeason == clickSeason) episodeIds =
-                            episodeIds.sliceArray(0 until clickEpisode)
+                            episodeIds.sliceArray(0..episodeIds.indexOf(click.data.id.toString()))
                         markEpisodes(editor, episodeIds, watchState)
                     }
                     editor.apply()
