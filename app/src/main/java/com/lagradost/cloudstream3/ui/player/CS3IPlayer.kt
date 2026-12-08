@@ -1599,12 +1599,13 @@ class CS3IPlayer : IPlayer {
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    // If the Network fails then ignore the exception if the duration is set.
+                    // If the Network fails then ignore the exception if the stream has started playing.
                     // This is to switch mirrors automatically if the stream has not been fetched, but
-                    // allow playing the buffer without internet as then the duration is fetched.
+                    // allow playing the buffer without internet. The duration alone does not tell:
+                    // a HLS playlist gives it before any of the video has loaded.
                     when {
                         error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
-                                && exoPlayer?.duration != TIME_UNSET -> {
+                                && exoPlayer?.duration != TIME_UNSET && hasUsedFirstRender -> {
                             exoPlayer?.prepare()
                         }
 
