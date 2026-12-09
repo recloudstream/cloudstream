@@ -1473,11 +1473,11 @@ class GeneratorPlayer : FullScreenPlayer() {
                     // selectTracksDialog = null
                 }
 
-                var audioIndexStart = currentAudioTracks.indexOfFirst { track ->
+                val audioIndexPlaying = currentAudioTracks.indexOfFirst { track ->
                     track.id == tracks.currentAudioTrack?.id &&
                             track.formatIndex == tracks.currentAudioTrack?.formatIndex
                 }.coerceAtLeast(0)
-                var audioTrackPicked = false
+                var audioIndexStart = audioIndexPlaying
 
                 val audioArrayAdapter =
                     ArrayAdapter<String>(ctx, R.layout.sort_bottom_single_choice)
@@ -1530,7 +1530,6 @@ class GeneratorPlayer : FullScreenPlayer() {
 
                 audioList.setOnItemClickListener { _, _, which, _ ->
                     audioIndexStart = which
-                    audioTrackPicked = true
                     audioList.setItemChecked(which, true)
                 }
 
@@ -1541,8 +1540,8 @@ class GeneratorPlayer : FullScreenPlayer() {
 
                 binding.applyBtt.setOnClickListener {
                     // Apply is also for the video track alone: the audio track, and with it the
-                    // preferred audio language, is set only when one was picked in the list
-                    if (audioTrackPicked) {
+                    // preferred audio language, is set only when another one was picked in the list
+                    if (audioIndexStart != audioIndexPlaying) {
                         val currentTrack = currentAudioTracks.getOrNull(audioIndexStart)
                         player.setPreferredAudioTrack(
                             currentTrack?.language,
