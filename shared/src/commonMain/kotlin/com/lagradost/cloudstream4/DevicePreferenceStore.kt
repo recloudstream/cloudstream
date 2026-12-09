@@ -193,7 +193,7 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val softwareDecoding = preferences.getInt("software_decoding_key2", -1)
     val videoSoftwareDecoding = preferences.getEnum("software_decoding_video_key", SoftwareDecoding.Automatic)
     val audioSoftwareDecoding = preferences.getEnum("software_decoding_audio_key", SoftwareDecoding.Automatic)
-    val extraBrightnessEnabled = preferences.getBoolean("extra_brightness_key", false)
+    val extraBrightnessEnabled = preferences.getBoolean("extra_brightness_enabled", false)
     val swipeHorizontalEnabled = preferences.getBoolean("swipe_enabled_key", true)
     val swipeVerticalEnabled = preferences.getBoolean("swipe_vertical_enabled_key", true)
     val doubleTapToSeekEnabled = preferences.getBoolean("double_tap_enabled_key", false)
@@ -212,7 +212,7 @@ class GeneralPreferences(preferences: PreferenceStore) {
     val bananas = preferences.getInt("benene_count", 0)
     val parallelDownloads = preferences.getInt("download_parallel_key", 3)
     val concurrentConnections = preferences.getInt("download_concurrent_key", 3)
-    val batterOptimization = preferences.getBoolean("battery_optimisation_key", false)
+    val batterOptimization = preferences.getBoolean("battery_optimisation", false)
 
     /** Please note that it used R.array.dns_pref before, this was a bug and caused this setting to be language sensitive **/
     val dns = preferences.getInt("dns_key", 0)
