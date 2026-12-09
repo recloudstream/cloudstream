@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.AbsListView
 import android.widget.ArrayAdapter
 import android.widget.ImageView
@@ -94,6 +95,14 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
     BindingCreator.Bind(FragmentHomeBinding::bind)
 ) {
     companion object {
+        // Last focused card on the TV home page, so that Back from a result page returns to it.
+        // The home view is rebuilt on navigation, and if a row was still loading its next page
+        // the focused card gets recreated and focus falls back to the provider button at the top.
+        private var savedFocusApi: String? = null
+        private var savedFocusRow = RecyclerView.NO_POSITION
+        private var savedFocusItem = RecyclerView.NO_POSITION
+        private var savedFocusListId = View.NO_ID
+
         // Used for configuration changed events to fix any popups that are not attached to a fragment
         val configEvent = EmptyEvent()
         var currentSpan = 1
@@ -613,7 +622,102 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
         return super.onCreateView(inflater, container, savedInstanceState)
     }
 
+    /** Remembers the focused card (TV) so it can be focused again after navigating back */
+    private val focusTracker = ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
+        rememberFocus(newFocus)
+    }
+
+    private data class FocusedCard(val row: Int, val item: Int, val listId: Int, val timeMs: Long)
+
+    private val recentFocus = ArrayDeque<FocusedCard>()
+
+    override fun onPause() {
+        // Opening a page tears the home view down, and focus jumps to other cards right before
+        // onPause. Focus changes from the last moments are those jumps, not the user.
+        val settled = System.currentTimeMillis() - 250L
+        val card = recentFocus.lastOrNull { it.timeMs <= settled } ?: recentFocus.lastOrNull()
+        if (card != null) {
+            savedFocusApi = DataStoreHelper.currentHomePage
+            savedFocusRow = card.row
+            savedFocusItem = card.item
+            savedFocusListId = card.listId
+        }
+        super.onPause()
+    }
+
+    // The window's observer: the fragment root is detached before onDestroyView, so its own
+    // viewTreeObserver would no longer be the one the listener was added to
+    private var focusObserver: ViewTreeObserver? = null
+
+    private fun rememberFocus(view: View?) {
+        val master = binding?.homeMasterRecycler ?: return
+        if (view == null) return
+        val rowView = master.findContainingItemView(view) ?: return
+        val row = master.getChildAdapterPosition(rowView)
+        if (row == RecyclerView.NO_POSITION) return
+        var item = RecyclerView.NO_POSITION
+        var listId = View.NO_ID
+        var cur: View = view
+        var parent = cur.parent
+        while (parent is View && parent !== master) {
+            if (parent is RecyclerView) {
+                item = parent.getChildAdapterPosition(cur)
+                listId = parent.id
+                break
+            }
+            cur = parent
+            parent = cur.parent
+        }
+        // Only cards count: while a page opens, focus briefly jumps to the header (site picker)
+        if (item == RecyclerView.NO_POSITION) return
+        recentFocus.addLast(FocusedCard(row, item, listId, System.currentTimeMillis()))
+        while (recentFocus.size > 5) recentFocus.removeFirst()
+    }
+
+    private fun findChildRecycler(view: View): RecyclerView? {
+        if (view is RecyclerView) return view
+        if (view !is ViewGroup) return null
+        for (i in 0 until view.childCount) {
+            findChildRecycler(view.getChildAt(i))?.let { return it }
+        }
+        return null
+    }
+
+    private fun restoreSavedFocus(row: Int, item: Int, listId: Int, attempt: Int = 0) {
+        val master = binding?.homeMasterRecycler ?: return
+        if (attempt > 40 || row < 0) return
+        val retry = { master.postDelayed({ restoreSavedFocus(row, item, listId, attempt + 1) }, 100L) }
+        val rowHolder = master.findViewHolderForAdapterPosition(row)
+        if (rowHolder == null) {
+            if ((master.adapter?.itemCount ?: 0) > row) master.scrollToPosition(row)
+            retry()
+            return
+        }
+        val child =
+            if (listId != View.NO_ID) rowHolder.itemView.findViewById<RecyclerView>(listId)
+            else findChildRecycler(rowHolder.itemView)
+        if (child == null || item < 0) {
+            rowHolder.itemView.requestFocus()
+            return
+        }
+        val itemHolder = child.findViewHolderForAdapterPosition(item)
+        if (itemHolder == null) {
+            if ((child.adapter?.itemCount ?: 0) > item) child.scrollToPosition(item)
+            retry()
+            return
+        }
+        val focused = activity?.currentFocus
+        if (focused != null && itemHolder.itemView.findFocus() === focused) return
+        itemHolder.itemView.requestFocus()
+    }
+
     override fun onDestroyView() {
+        // If the window was not attached yet when the listener was added, that observer has since
+        // been merged into the window's one, so remove it from both
+        focusObserver?.takeIf { it.isAlive }?.removeOnGlobalFocusChangeListener(focusTracker)
+        activity?.window?.decorView?.viewTreeObserver?.takeIf { it.isAlive }
+            ?.removeOnGlobalFocusChangeListener(focusTracker)
+        focusObserver = null
         (activity as? ComponentActivity)?.detachBackPressedCallback("HomeFragment_BackPress")
         bottomSheetDialog?.ownHide()
         super.onDestroyView()
@@ -957,6 +1061,21 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
 
         homeViewModel.reloadStored()
         homeViewModel.loadAndCancel(DataStoreHelper.currentHomePage, false)
+
+        if (isLayout(TV or EMULATOR)) {
+            activity?.window?.decorView?.viewTreeObserver?.let { observer ->
+                observer.addOnGlobalFocusChangeListener(focusTracker)
+                focusObserver = observer
+            }
+            val sameApi = savedFocusApi == DataStoreHelper.currentHomePage
+            val row = if (sameApi) savedFocusRow else RecyclerView.NO_POSITION
+            val item = savedFocusItem
+            val listId = savedFocusListId
+            savedFocusRow = RecyclerView.NO_POSITION
+            if (row != RecyclerView.NO_POSITION) {
+                binding?.homeMasterRecycler?.postDelayed({ restoreSavedFocus(row, item, listId) }, 150L)
+            }
+        }
         //loadHomePage(false)
 
         // nice profile pic on homepage
