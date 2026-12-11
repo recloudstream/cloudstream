@@ -769,4 +769,21 @@
     <string name="edit_profile_image_default">Imágenes por defecto</string>
     <string name="installed_plugins">Complementos instalados</string>
     <string name="compressor_makeup_label">Ajuste obtenido: +%d dB</string>
+    <string name="error_file_io_toast">Se produjo un error al escribir en el archivo. Intenta establecer un nuevo directorio de descarga.</string>
+    <string name="error_file_unknown_toast">Se produjo un error al descargar el archivo. Inténtalo de nuevo.</string>
+    <string name="error_file_invalid_toast">La fuente de descarga no es válida. Prueba con otro origen.</string>
+    <string name="error_settings_invalid_toast">Ajustes de descarga no válida.</string>
+    <string name="auto_skip_popup_settings">Auto‐omitir</string>
+    <string name="auto_skip_popup_settings_des">Omite automáticamente las introducciones y los finales tras una cuenta atrás. Cancela la acción tocando la pantalla o pulsando cualquier tecla.</string>
+    <string name="auto_skip_countdown_settings">Cuenta atrás para el salto automático (segundos)</string>
+    <string name="auto_skip_countdown_settings_des">Cuanto tiempo esperar antes de omitir automáticamente. Establece el valor en 0 para omitir al instante</string>
+    <string name="auto_skip_types_settings">Tipos de auto‐omisión</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
+    <string name="hardware_decoding">Decodificación de hardware</string>
+    <string name="hardware_then_software_decoding">Preferir hardware sobre software</string>
+    <string name="software_decoding_video">Decodificación de software de vídeo</string>
+    <string name="software_decoding_audio">Decodificación de software de audio</string>
+    <string name="tunneled_playback">Reproducción en túnel</string>
+    <string name="software_decoding_audio_desc">La decodificación de audio por software permite el uso de más formatos de audio y soluciona algunas incidencias de incidencias de sonido</string>
+    <string name="tunneled_playback_desc">La reproducción en túnel puede mejorar la tartamudez en vídeos 4k, pero también puede causar incidencias de reproducción en dispositivos no compatibles</string>
 </resources>

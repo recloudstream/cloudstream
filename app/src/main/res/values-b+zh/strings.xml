@@ -788,4 +788,10 @@
     <string name="software_decoding_audio_desc">音频软件解码可处理更多音频格式，修复一些无声音问题</string>
     <string name="tunneled_playback">隧道式播放</string>
     <string name="tunneled_playback_desc">隧道式播放可改善 4k 视频播放卡顿问题，但可能在不支持设备上导致播放问题</string>
+    <string name="auto_skip_popup_settings">自动跳过</string>
+    <string name="auto_skip_popup_settings_des">倒计时后自动跳过开场和结尾。轻触屏幕或按任意键取消。</string>
+    <string name="auto_skip_countdown_settings">自动跳过倒计时（秒数）</string>
+    <string name="auto_skip_countdown_settings_des">自动跳过前等待多长时间。设为 0 立刻跳过</string>
+    <string name="auto_skip_types_settings">自动跳过类型</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
 </resources>

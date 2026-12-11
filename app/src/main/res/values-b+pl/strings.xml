@@ -426,7 +426,7 @@
     <string name="confirm_exit_dialog">Czy na pewno chcesz wyjść?</string>
     <string name="update_notification_downloading">Pobieranie aktualizacji aplikacji…</string>
     <string name="sync_total_episodes_some" formatted="true">/%d</string>
-    <string name="cast_format" formatted="true">Obsada: %s</string>
+    <string name="cast_format" formatted="true">\t\t\nObsada: %s</string>
     <string name="automatic_plugin_download_summary">Automatycznie instaluj wszystkie jeszcze niezainstalowane wtyczki z dodanych repozytoriów.</string>
     <string name="search_poster_img_des">Poster</string>
     <string name="skip_type_recap">Podsumowanie</string>
@@ -786,4 +786,10 @@
     <string name="software_decoding_audio_desc">Programowe dekodowanie audio umożliwia obsługę większej liczby formatów audio i rozwiązuje niektóre problemy z brakiem dźwięku</string>
     <string name="tunneled_playback">Odtwarzanie tunelowane</string>
     <string name="tunneled_playback_desc">Odtwarzanie tunelowane może ograniczyć zacinanie się filmów w rozdzielczości 4K, ale na urządzeniach, które go nie obsługują, może powodować problemy z odtwarzaniem</string>
+    <string name="auto_skip_popup_settings">Automatyczne pomijanie</string>
+    <string name="auto_skip_popup_settings_des">Automatyczne pomijanie czołówek i napisów końcowych po odliczeniu czasu. Anulowanie możliwe poprzez dotknięcie ekranu lub naciśnięcie dowolnego klawisza.</string>
+    <string name="auto_skip_countdown_settings">Odliczanie do automatycznego pominięcia (sekundy)</string>
+    <string name="auto_skip_countdown_settings_des">Czas oczekiwania przed automatycznym pominięciem. Ustawienie wartości 0 powoduje natychmiastowe pominięcie</string>
+    <string name="auto_skip_types_settings">Typy automatycznego pomijania</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
 </resources>
