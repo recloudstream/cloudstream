@@ -777,4 +777,10 @@
     <string name="software_decoding_audio_desc">Mjukvarubaserad ljudavkodning möjliggör stöd för fler ljudformat och åtgärdar vissa problem där ljud saknas</string>
     <string name="tunneled_playback">Tunnlad uppspelning</string>
     <string name="tunneled_playback_desc">Tunnlad uppspelning kan förbättra hackighet i 4K-videor, men kan även orsaka uppspelningsproblem på enheter som inte stöds</string>
+    <string name="auto_skip_popup_settings">Automatisk överhoppning</string>
+    <string name="auto_skip_popup_settings_des">Hoppa automatiskt över öppningar och avslut efter en nedräkning. Avbryt genom att trycka på skärmen eller valfri tangent.</string>
+    <string name="auto_skip_countdown_settings">Automatisk nedräkning för överhoppning (sekunder)</string>
+    <string name="auto_skip_countdown_settings_des">Hur länge man ska vänta innan man hoppar över automatiskt. Ställ in på 0 för att hoppa över omedelbart</string>
+    <string name="auto_skip_types_settings">Typer av automatiskt överhoppning</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
 </resources>

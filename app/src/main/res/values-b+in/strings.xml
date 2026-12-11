@@ -760,4 +760,31 @@
     <string name="start_paused_settings">Memulai video yang sedang dijeda</string>
     <string name="start_paused_settings_des">Kurangi stres saat memilih sumber informasi</string>
     <string name="background">Latar Belakang</string>
+    <string name="error_file_io_toast">Terjadi kesalahan saat menyimpan file. Coba atur direktori unduhan baru.</string>
+    <string name="error_file_unknown_toast">Terjadi kesalahan saat mengunduh file. Coba lagi.</string>
+    <string name="error_file_invalid_toast">Sumber unduhan tidak valid. Coba sumber lain.</string>
+    <string name="error_settings_invalid_toast">Setelan unduhan tidak valid.</string>
+    <string name="auto_skip_popup_settings_des">Lewati intro dan outro otomatis setelah hitung mundur. Batalkan dengan mengetuk layar atau menekan tombol apa saja.</string>
+    <string name="compressor">Kompresor</string>
+    <string name="compressor_setting">Kompresor Rentang Dinamis</string>
+    <string name="compressor_setting_summary">Tampilkan kontrol kompresor di pemutar (membantu menyeimbangkan audio keras/pelan)</string>
+    <string name="compressor_on">Aktif</string>
+    <string name="compressor_on_format">Aktif · %1$d dB / +%2$d dB</string>
+    <string name="compressor_off">Nonaktif</string>
+    <string name="compressor_preset_light">Ringan</string>
+    <string name="compressor_preset_dialog">Peningkat Dialog</string>
+    <string name="compressor_preset_heavy">Berat</string>
+    <string name="compressor_threshold_label">Ambang batas: %d dB</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
+    <string name="hardware_decoding">Dekode hardware</string>
+    <string name="hardware_then_software_decoding">Utamakan Hardware dibanding Software</string>
+    <string name="software_decoding_video">Dekode software video</string>
+    <string name="software_decoding_audio">Dekode software audio</string>
+    <string name="software_decoding_audio_desc">Dekode software audio mendukung lebih banyak format audio dan mengatasi sebagian masalah tanpa suara</string>
+    <string name="edit_profile_image_url">Url</string>
+    <string name="edit_profile_image_picker">Pemilih gambar</string>
+    <string name="edit_profile_image_default">Gambar bawaan</string>
+    <string name="installed_plugins">Plugin terinstal</string>
+    <string name="tunneled_playback">Pemutaran tunneled</string>
+    <string name="tunneled_playback_desc">Pemutaran tunneled membantu mengatasi video 4K patah-patah, tetapi berisiko mengganggu pemutaran di perangkat yang tidak didukung</string>
 </resources>

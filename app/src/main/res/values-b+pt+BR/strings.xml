@@ -758,7 +758,7 @@
     <string name="profile_hide_negative_sources">Oculta fontes com menos prioridade</string>
     <string name="profile_hide_error_sources">Ocultar fontes com erros</string>
     <plurals name="links_hidden">
-        <item quantity="one">%d links ocultos</item>
+        <item quantity="one">%d link oculto</item>
         <item quantity="many">%d links ocultos</item>
         <item quantity="other">%d links ocultos</item>
     </plurals>
@@ -792,7 +792,13 @@
     <string name="hardware_then_software_decoding">Prefira hardware a software</string>
     <string name="software_decoding_video">Decodificação de software de vídeo</string>
     <string name="software_decoding_audio">Decodificação de software de áudio</string>
-    <string name="software_decoding_audio_desc">A decodificação de áudio por software permite mais formatos de áudio, corrige alguns problemas de ausência de áudio.</string>
+    <string name="software_decoding_audio_desc">A decodificação de áudio por software permite mais formatos de áudio, corrige alguns problemas de ausência de áudio</string>
     <string name="tunneled_playback">Reprodução em túnel</string>
     <string name="tunneled_playback_desc">A reprodução em túnel pode melhorar a estabilidade em vídeos 4K, mas também pode causar problemas de reprodução em dispositivos não compatíveis</string>
+    <string name="auto_skip_popup_settings">Pular automaticamente</string>
+    <string name="auto_skip_popup_settings_des">Pule automaticamente aberturas e encerramentos após uma contagem regressiva. Cancele tocando na tela ou pressionando qualquer tecla.</string>
+    <string name="auto_skip_countdown_settings">Contagem regressiva para pular automaticamente (segundos)</string>
+    <string name="auto_skip_countdown_settings_des">Quanto tempo aguardar antes de pular automaticamente. Defina como 0 para pular instantaneamente</string>
+    <string name="auto_skip_types_settings">Tipos de pulo automático</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
 </resources>
