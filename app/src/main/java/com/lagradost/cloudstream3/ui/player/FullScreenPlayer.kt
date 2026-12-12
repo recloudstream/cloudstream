@@ -70,7 +70,6 @@ import kotlin.math.roundToInt
 
 private const val SUBTITLE_DELAY_BUNDLE_KEY = "subtitle_delay"
 
-// All the UI Logic for the player
 @OptIn(UnstableApi::class)
 open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     BindingCreator.Bind(FragmentPlayerBinding::bind)
@@ -79,7 +78,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     protected open var lockRotation = true
     protected var playerBinding: PlayerCustomLayoutBinding? = null
 
-    // state of player UI
     protected var isShowing = false
     protected var isLocked = false
     protected var timestampShowState = false
@@ -87,11 +85,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     protected var hasEpisodes = false
         private set
 
-    /**
-     * Default profile 1
-     * Decides how links should be sorted based on a priority system.
-     * This will be set in runtime based on settings.
-     **/
     protected var currentQualityProfile = 1
 
     protected var androidTVInterfaceOffSeekTime = 10000L
@@ -119,13 +112,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
 
     override fun fixLayout(view: View) = Unit
 
-    /**
-     * Wet code but this can not be made into a function as it is a setter.
-     *
-     * The reason for this setter is to fix a bug with the titlecard popup, as we want it to autohide
-     * when pressing back.
-     *
-     * Note that we move the call to autoHide after field assignment with prevField to avoid inf recursion. */
     protected var selectSourceDialog: Dialog? = null
         set(value) {
             val prevField = field
@@ -166,15 +152,23 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 autoHide()
             }
         }
+    protected var selectResizeDialog: Dialog? = null
+        set(value) {
+            val prevField = field
+            field = value
+            if (value == null && prevField != null) {
+                autoHide()
+            }
+        }
     protected var playBackCompressorEnabled = false
 
-    /** Checks if any top level dialog is open and showing */
     fun isDialogOpen() =
         selectSourceDialog?.isShowing == true
                 || selectTrackDialog?.isShowing == true
                 || selectSpeedDialog?.isShowing == true
                 || selectSubtitlesDialog?.isShowing == true
                 || selectCompressorDialog?.isShowing == true
+                || selectResizeDialog?.isShowing == true
                 || isShowingEpisodeOverlay
 
     private fun scheduleMetadataVisibility() {
@@ -198,13 +192,9 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
 
         if (isPaused) {
             metadataScrim.postDelayed({
-                /** Make sure the user has not interacted with anything */
                 if (token != metadataVisibilityToken) return@postDelayed
-                /** If already visible, then do not rerun the animation */
                 if (metadataScrim.isVisible) return@postDelayed
-                /** Failsafe, as this should only be shown when paused */
                 if (currentPlayerStatus != CSPlayerLoading.IsPaused) return@postDelayed
-                /** We do not want to show the logo in the background when the user is within another screen */
                 if (isDialogOpen()) return@postDelayed
 
                 metadataScrim.alpha = 0f
@@ -223,7 +213,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                     .setDuration(300L)
                     .setInterpolator(AccelerateDecelerateInterpolator())
                     .withEndAction {
-                        metadataScrim.alpha = 0f      // force final state
+                        metadataScrim.alpha = 0f
                         metadataScrim.isVisible = false
                     }
                     .start()
@@ -266,16 +256,13 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     }
 
     private fun animateLayoutChangesForSubtitles() =
-        // Post here as bottomPlayerBar is gone the first frame => bottomPlayerBar.height = 0
         playerBinding?.bottomPlayerBar?.post {
             val sView = subView ?: return@post
             val sStyle = CustomDecoder.style
             val binding = playerBinding ?: return@post
 
             val move = if (isShowing) minOf(
-                // We do not want to drag down subtitles if the subtitle elevation is large
                 -sStyle.elevation.toPx,
-                // The lib uses Invisible instead of Gone for no reason
                 binding.previewFrameLayout.height - binding.bottomPlayerBar.height
             ) else -sStyle.elevation.toPx
 
@@ -297,11 +284,9 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     }
 
     protected fun animateLayoutChanges() {
-
         playerBinding?.apply {
-
-            if (isLayout(PHONE)) { // isEnabled also disables the onKeyDown
-                exoProgress.isEnabled = isShowing // Prevent accidental clicks/drags
+            if (isLayout(PHONE)) {
+                exoProgress.isEnabled = isShowing
             }
 
             if (isShowing) {
@@ -362,7 +347,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         val isBuiltinSubtitles = tracks.currentTextTracks.all { track ->
             track.sampleMimeType == MimeTypes.APPLICATION_MEDIA3_CUES
         }
-        // Subtitle offset is not possible on built-in media3 tracks
         playerBinding?.playerSubtitleOffsetBtt?.isGone =
             isBuiltinSubtitles || tracks.currentTextTracks.isEmpty()
     }
@@ -430,7 +414,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                     lockOrientation(this)
                 } else {
                     if (ignoreDynamicOrientation || rotatedManually) {
-                        // Restore when lock is disabled.
                         restoreOrientationWithSensor(this)
                     } else {
                         this.requestedOrientation =
@@ -462,14 +445,12 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         playerHostView?.verifyVolume()
         activity?.attachBackPressedCallback("FullScreenPlayer") {
             if (isShowingEpisodeOverlay) {
-                // isShowingEpisodeOverlay pauses, so this makes it easier to unpause
                 if (isLayout(TV or EMULATOR)) {
                     playerPausePlay?.requestFocus()
                 }
                 toggleEpisodesOverlay(show = false)
                 return@attachBackPressedCallback
             } else if (isShowing && isLayout(TV or EMULATOR)) {
-                // netflix capture back and hide ~monke
                 onClickChange()
             } else {
                 activity?.popCurrentPage("FullScreenPlayer")
@@ -496,7 +477,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 getString(R.string.player_speed_text_format).format(speed)
                     .replace(".0x", "x")
         } catch (e: Exception) {
-            // the format string was wrong
             logError(e)
         }
 
@@ -504,12 +484,33 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     }
 
     private fun skipOp() {
-        player.seekTime(85000) // skip 85s
+        player.seekTime(85000)
+    }
+
+    private fun showResizeDialog() {
+        val act = activity ?: return
+        val entries = PlayerResize.entries
+        val names = entries.map { getString(it.nameRes) }.toTypedArray()
+        val currentIndex = (playerHostView?.resizeMode ?: 0).coerceIn(0, entries.lastIndex)
+
+        val dialog = AlertDialog.Builder(act, R.style.AlertDialogCustom)
+            .setTitle(R.string.player_aspect_ratio_resize)
+            .setSingleChoiceItems(names, currentIndex) { d, which ->
+                resize(entries[which], true)
+                d.dismiss()
+            }
+            .setOnDismissListener {
+                activity?.hideSystemUI()
+                selectResizeDialog = null
+            }
+            .create()
+
+        selectResizeDialog = dialog
+        dialog.show()
     }
 
     private fun showSubtitleOffsetDialog() {
         val ctx = context ?: return
-        // Pause player because the subtitles cannot be continuously updated to follow playback.
         player.handleEvent(
             CSPlayerEvent.Pause,
             PlayerEventSource.UI
@@ -517,7 +518,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
 
         val binding = SubtitleOffsetBinding.inflate(LayoutInflater.from(ctx), null, false)
 
-        // Use dialog as opposed to alertdialog to get fullscreen
         val dialog = Dialog(ctx, R.style.DialogFullscreenPlayer).apply {
             setContentView(binding.root)
         }
@@ -536,7 +536,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 text?.toString()?.toLongOrNull()?.let { time ->
                     currentOffset = time
 
-                    // Scroll to the first active subtitle
                     val playerPosition = player.getPosition() ?: 0
                     val totalPosition = playerPosition + currentOffset
                     subtitleAdapter?.updateTime(totalPosition)
@@ -581,7 +580,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 }
 
             subtitleOffsetRecyclerview.adapter = subtitleAdapter
-            // Prevent flashing changes when changing items
             (subtitleOffsetRecyclerview.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations =
                 false
 
@@ -637,7 +635,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     fun updateSpeedDialogBinding(binding: SpeedDialogBinding) {
         val speed = player.getPlaybackSpeed()
         binding.speedText.text = "%.2fx".format(speed).replace(".0x", "x")
-        // Android crashes if you don't round to an exact step size
         binding.speedBar.value =
             (speed.coerceIn(0.1f, 2.0f) / binding.speedBar.stepSize).roundToInt()
                 .toFloat() * binding.speedBar.stepSize
@@ -691,13 +688,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             selectSpeedDialog = null
         }
 
-        // if (isLayout(PHONE)) {
-        //    val builder =
-        //        BottomSheetDialog(act, R.style.AlertDialogCustom)
-        //    builder.setContentView(binding.root)
-        //    builder.setOnDismissListener(dismiss)
-        //    builder.show()
-        //} else {
         val builder =
             AlertDialog.Builder(act, R.style.AlertDialogCustom)
                 .setView(binding.root)
@@ -705,29 +695,21 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         val dialog = builder.create()
         this.selectSpeedDialog = dialog
         dialog.show()
-        //}
     }
 
-    // getColorStateList(index) on a TypedArray built from a raw intArrayOf(...) can't be
-    // statically verified by lint as a styleable resource index (it isn't tied to an
-    // <declare-styleable>), so it always flags a false-positive ResourceType error here —
-    // this is the standard, expected suppression for this obtainStyledAttributes pattern.
     @SuppressLint("ResourceType")
     private fun showCompressorDialog() {
         val act = activity ?: return
         val compressor = (player as? CS3IPlayer)?.compressor ?: return
 
-        // Always restore — CS3IPlayer is recreated between videos
         restoreCompressorSettings()
 
-        // Snapshot for Cancel revert
         data class Snap(val enabled: Boolean, val threshold: Float, val makeupGain: Float)
         val snap = Snap(compressor.enabled, compressor.threshold, compressor.makeupGain)
 
         val binding = com.lagradost.cloudstream3.databinding.CompressorDialogBinding
             .inflate(android.view.LayoutInflater.from(act))
 
-        // ── Visual update helpers ──────────────────────────────────────────
         fun updateCurrentLabel() {
             binding.compressorCurrentLabel.text = if (compressor.enabled) {
                 act.getString(
@@ -750,8 +732,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 act.getString(R.string.compressor_makeup_label, compressor.makeupGain.toInt())
         }
 
-        // Short, plain-language explanation of what each slider does, updated live —
-        // same idea as the "Use this if the subtitles are shown X ms too late" hint.
         fun updateThresholdHint() {
             binding.compressorThresholdHint.text =
                 act.getString(R.string.compressor_threshold_hint, compressor.threshold.toInt())
@@ -762,15 +742,12 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 act.getString(R.string.compressor_makeup_hint, compressor.makeupGain.toInt())
         }
 
-        // WhiteButton = selected/active, BlackButton = unselected — same as speed presets
         fun syncEnableButtons() {
             val ctx = context ?: return
             listOf(
                 binding.compressorEnableBtt to compressor.enabled,
                 binding.compressorDisableBtt to !compressor.enabled,
             ).forEach { (btn, active) ->
-                // Apply the full WhiteButton or BlackButton style — backgroundTint only.
-                // Also update setTextColor so we don't get white text on white background.
                 val styleAttr = if (active) R.style.WhiteButton else R.style.BlackButton
                 val ta = ctx.obtainStyledAttributes(
                     styleAttr,
@@ -786,8 +763,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             updateCurrentLabel()
         }
 
-        // ── Presets — declared before the sliders so their listeners can call
-        //    syncPresetButtons(matchingPresetButton()) to keep the highlight accurate ──
         val allPresets = listOf(
             binding.compressorPresetLight,
             binding.compressorPresetDialog,
@@ -811,9 +786,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             }
         }
 
-        // Figures out which preset (if any) matches the current values, so the
-        // correct button stays highlighted when the dialog is reopened, instead
-        // of always resetting to "none selected".
         fun matchingPresetButton(): com.google.android.material.button.MaterialButton? = when {
             compressor.threshold == -18f && compressor.makeupGain == 4f -> binding.compressorPresetLight
             compressor.threshold == -24f && compressor.makeupGain == 12f -> binding.compressorPresetDialog
@@ -838,7 +810,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             syncPresetButtons(activeBtn)
         }
 
-        // ── Restore UI to current compressor state ─────────────────────────
         binding.compressorThresholdBar.value = compressor.threshold.coerceIn(-30f, 0f)
         binding.compressorRatioBar.value = compressor.makeupGain.coerceIn(0f, 24f)
         updateThresholdLabel()
@@ -848,7 +819,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         syncEnableButtons()
         syncPresetButtons(matchingPresetButton())
 
-        // ── On / Off ───────────────────────────────────────────────────────
         binding.compressorEnableBtt.setOnClickListener {
             compressor.enabled = true
             syncEnableButtons()
@@ -858,7 +828,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             syncEnableButtons()
         }
 
-        // ── Threshold slider + FABs ────────────────────────────────────────
         binding.compressorThresholdBar.addOnChangeListener { _, value, fromUser ->
             if (fromUser) {
                 compressor.threshold = value
@@ -887,7 +856,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             syncPresetButtons(matchingPresetButton())
         }
 
-        // ── Makeup gain slider + FABs (reusing ratio_minus/plus ids) ──────
         binding.compressorRatioBar.addOnChangeListener { _, value, fromUser ->
             if (fromUser) {
                 compressor.makeupGain = value
@@ -916,7 +884,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             syncPresetButtons(matchingPresetButton())
         }
 
-        // ── Preset buttons ─────────────────────────────────────────────────
         binding.compressorPresetLight.setOnClickListener {
             applyPreset(-18f, 4f, binding.compressorPresetLight)
         }
@@ -927,7 +894,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             applyPreset(-30f, 16f, binding.compressorPresetHeavy)
         }
 
-        // ── Dialog lifecycle ───────────────────────────────────────────────
         val dialog = AlertDialog.Builder(act, R.style.AlertDialogCustom)
             .setView(binding.root)
             .setOnDismissListener {
@@ -957,12 +923,12 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     }
 
     private fun saveCompressorSettings(c: DynamicRangeCompressor) {
-        setKey(COMPRESSOR_ENABLED_KEY,   c.enabled)
+        setKey(COMPRESSOR_ENABLED_KEY, c.enabled)
         setKey(COMPRESSOR_THRESHOLD_KEY, c.threshold)
-        setKey(COMPRESSOR_RATIO_KEY,     c.ratio)
-        setKey(COMPRESSOR_ATTACK_KEY,    c.attackMs)
-        setKey(COMPRESSOR_RELEASE_KEY,   c.releaseMs)
-        setKey(COMPRESSOR_MAKEUP_KEY,    c.makeupGain)
+        setKey(COMPRESSOR_RATIO_KEY, c.ratio)
+        setKey(COMPRESSOR_ATTACK_KEY, c.attackMs)
+        setKey(COMPRESSOR_RELEASE_KEY, c.releaseMs)
+        setKey(COMPRESSOR_MAKEUP_KEY, c.makeupGain)
     }
 
     protected fun restoreCompressorSettings() {
@@ -985,7 +951,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
 
         isLocked = !isLocked
         playerHostView?.isLocked = isLocked
-        updateOrientation(true) // set true to ignore auto rotate to stay in current orientation
+        updateOrientation(true)
 
         if (isLocked && isShowing) {
             playerBinding?.playerHolder?.postDelayed({
@@ -1008,18 +974,13 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
 
             if (hasEpisodes)
                 playerEpisodesButton.startAnimation(fadeAnimation)
-            // player_media_route_button?.startAnimation(fadeAnimation)
-            // video_bar.startAnimation(fadeAnimation)
 
-            // TITLE
             playerVideoTitleRez.startAnimation(fadeAnimation)
             playerVideoInfo.startAnimation(fadeAnimation)
             playerEpisodeFiller.startAnimation(fadeAnimation)
             playerVideoTitleHolder.startAnimation(fadeAnimation)
             playerTopHolder.startAnimation(fadeAnimation)
-            // BOTTOM
             playerLockHolder.startAnimation(fadeAnimation)
-            // player_go_back_holder?.startAnimation(fadeAnimation)
             shadowOverlay.isVisible = true
             shadowOverlay.startAnimation(fadeAnimation)
         }
@@ -1089,8 +1050,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         }
     }
 
-    /** PlayerView.Callbacks touch overrides */
-
     override fun isUIShowing(): Boolean = isShowing
 
     override fun onSingleTap() {
@@ -1126,8 +1085,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         scheduleMetadataVisibility()
     }
 
-    // When the hold-speedup gesture fires, hide controls so the video is unobstructed.
-    // The speedup button show/hide and speed change are handled by PlayerView.
     override fun onHoldSpeedUp(show: Boolean) {
         if (show && isShowing) onClickChange()
     }
@@ -1135,12 +1092,10 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
 
-        // If we rotate the device we need to recalculate the zoom
         val gh = playerHostView?.gestureHelper ?: return
         val matrix = gh.zoomMatrix
         val animation = gh.matrixAnimation
         if ((animation == null || !animation.isRunning) && matrix != null) {
-            // Ignore if we have no zoom or mid-animation
             playerView?.post {
                 gh.applyZoomMatrix(matrix, true)
                 playerHostView?.requestUpdateBrightnessOverlayOnNextLayout()
@@ -1154,7 +1109,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     }
 
     private fun handleKeyDownEvent(keyCode: Int): Boolean? {
-        // adb shell input keyevent [INT]
         when (keyCode) {
             KeyEvent.KEYCODE_FORWARD, KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
                 player.handleEvent(CSPlayerEvent.SeekForward)
@@ -1195,7 +1149,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_NUMPAD_9, KeyEvent.KEYCODE_9 -> {
                 showMirrorsDialogue()
             }
-            // OpenSubtitles shortcut
+
             KeyEvent.KEYCODE_O, KeyEvent.KEYCODE_NUMPAD_8, KeyEvent.KEYCODE_8 -> {
                 val context = context
                 if (subsProvidersIsActive && context != null) {
@@ -1219,21 +1173,15 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 player.handleEvent(CSPlayerEvent.SkipCurrentChapter)
             }
 
-            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_NUMPAD_ENTER -> { // space is not captured due to navigation
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_P, KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                 player.handleEvent(CSPlayerEvent.PlayPauseToggle)
             }
 
-            // KEYCODE_DPAD_CENTER and KEYCODE_ENTER both act as a "select/confirm" button.
-            // Some remotes (e.g. LG Magic Remote) send KEYCODE_ENTER instead of KEYCODE_DPAD_CENTER.
-            // When the player UI or a dialog is visible, we let the event pass through (return null)
-            // so the focused button/item can handle the click normally, rather than always toggling
-            // play/pause. Only when the UI is hidden do we treat it as a play/pause toggle.
             KeyEvent.KEYCODE_DPAD_CENTER,
             KeyEvent.KEYCODE_ENTER -> {
                 if (isShowing || isDialogOpen()) {
                     return null
                 }
-                // If UI is not shown make click instantly skip to next chapter even if locked
                 if (timestampShowState) {
                     player.handleEvent(CSPlayerEvent.SkipCurrentChapter)
                 } else if (!isLocked) {
@@ -1274,7 +1222,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
 
             KeyEvent.KEYCODE_VOLUME_DOWN,
             KeyEvent.KEYCODE_VOLUME_UP -> {
-                // Handled entirely by PlayerView.handleVolumeKey (checks PHONE/EMULATOR).
                 if (playerHostView?.handleVolumeKey(keyCode) != true) {
                     return null
                 }
@@ -1288,7 +1235,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 toggleEpisodesOverlay(true)
             }
 
-            else -> return null // Avoid capturing all input
+            else -> return null
         }
         return true
     }
@@ -1308,8 +1255,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         }
 
         when (keyCode) {
-            // don't allow dpad move when hidden
-
             KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_UP,
             KeyEvent.KEYCODE_DPAD_DOWN_LEFT,
@@ -1322,15 +1267,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                     autoHide()
                 }
             }
-
-            // netflix capture back and hide ~monke
-            // This is removed due to inconsistent behavior on A36 vs A22, see https://github.com/recloudstream/cloudstream/issues/1804
-            /*KeyEvent.KEYCODE_BACK -> {
-                if (isShowing && isLayout(TV or EMULATOR)) {
-                    onClickChange()
-                    return true
-                }
-            }*/
         }
 
         return false
@@ -1345,7 +1281,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         }
         isShowing = false
         toggleEpisodesOverlay(false)
-        // if nothing has loaded these buttons should not be visible
         playerBinding?.apply {
             playerSkipEpisode.isVisible = false
             playerGoForwardRoot.isVisible = false
@@ -1361,34 +1296,26 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        // As this is video specific it is better to not do any setKey/getKey
         outState.putLong(SUBTITLE_DELAY_BUNDLE_KEY, subtitleDelay)
         super.onSaveInstanceState(outState)
     }
 
     override fun onBindingCreated(binding: FragmentPlayerBinding, savedInstanceState: Bundle?) {
-        // Set up playerBinding before super initializes the player
-        // (brightness overlay is now injected by PlayerView.initialize())
         playerBinding =
             PlayerCustomLayoutBinding.bind(binding.root.findViewById(R.id.player_holder))
 
         super.onBindingCreated(binding, savedInstanceState)
 
-        // This player is always full-screen; tell PlayerView so volume-key handling is active.
         playerHostView?.isFullScreen = true
-
-        // Wire up the snap-hint outline view and schedule brightness overlay bounds update
         playerHostView?.videoOutline = playerBinding?.videoOutline
         playerHostView?.requestUpdateBrightnessOverlayOnNextLayout()
 
         val view = binding.root
-        // init variables
         setPlayBackSpeed(DataStoreHelper.playBackSpeed)
         savedInstanceState?.getLong(SUBTITLE_DELAY_BUNDLE_KEY)?.let {
             subtitleDelay = it
         }
 
-        // handle tv controls directly based on player state
         setupKeyEventListener()
 
         try {
@@ -1484,8 +1411,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             }
 
             skipChapterButton.setOnClickListener {
-                // Switch focus for a better UX, as otherwise it is reset to a random button like "back button"
-                if(skipChapterButton.hasFocus()) {
+                if (skipChapterButton.hasFocus()) {
                     playerPausePlay.requestFocus()
                 }
                 player.handleEvent(CSPlayerEvent.SkipCurrentChapter)
@@ -1496,10 +1422,14 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 toggleRotate()
             }
 
-            // init clicks
             playerResizeBtt.setOnClickListener {
                 autoHide()
                 nextResize()
+            }
+
+            playerResizeBtt.setOnLongClickListener {
+                showResizeDialog()
+                true
             }
 
             playerSpeedBtt.setOnClickListener {
@@ -1563,7 +1493,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
 
             @SuppressLint("ClickableViewAccessibility")
             exoProgress.setOnTouchListener { _, event ->
-                // this makes the bar not disappear when sliding
                 when (event.action) {
                     MotionEvent.ACTION_DOWN,
                     MotionEvent.ACTION_MOVE -> {
@@ -1580,7 +1509,6 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 toggleEpisodesOverlay(show = true)
             }
         }
-        // init UI
         try {
             uiReset()
         } catch (e: Exception) {
@@ -1612,10 +1540,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     }
 
     override fun playerDimensionsLoaded(width: Int, height: Int) {
-        // PlayerView already set isVerticalOrientation; skip rotation on TV (pillarbox instead).
         if (isLayout(TV or EMULATOR)) return
-        // Skip zero-size events emitted when the player transitions to STATE_IDLE,
-        // acting on them would reset auto-detected orientation to landscape.
         if (width <= 0 || height <= 0) return
         updateOrientation()
     }
@@ -1637,7 +1562,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     private fun animateEpisodesOverlay(show: Boolean) {
         playerBinding?.playerEpisodeOverlay?.let { overlay ->
             overlay.animate().cancel()
-            (overlay.parent as? ViewGroup)?.layoutTransition = null // Disable layout transitions
+            (overlay.parent as? ViewGroup)?.layoutTransition = null
 
             val offset = 50 * overlay.resources.displayMetrics.density
 
