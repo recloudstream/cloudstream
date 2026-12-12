@@ -72,11 +72,6 @@ import com.lagradost.cloudstream3.utils.UserPreferenceDelegate
 import com.lagradost.cloudstream3.utils.videoskip.VideoSkipStamp
 import java.net.SocketTimeoutException
 
-/**
- * Shared player view - manages ExoPlayer setup, view binding, lifecycle, and event
- * dispatching.  Gesture/volume/brightness/key-event input is handled by [gestureHelper]
- * ([PlayerGestureHelper]), which is exposed via delegate properties for easier access.
- */
 @OptIn(UnstableApi::class)
 class PlayerView @JvmOverloads constructor(
     context: Context,
@@ -87,10 +82,8 @@ class PlayerView @JvmOverloads constructor(
         private const val TAG = "PlayerView"
     }
 
-    /** All gesture, volume, brightness and key-event logic lives here. */
     val gestureHelper = PlayerGestureHelper(this)
 
-    /** Delegate properties (forwarded to gestureHelper for external callers to have easier access) */
     var isFullScreen: Boolean
         get() = gestureHelper.isFullScreen
         set(value) { gestureHelper.isFullScreen = value }
@@ -103,7 +96,6 @@ class PlayerView @JvmOverloads constructor(
         get() = gestureHelper.videoOutline
         set(value) { gestureHelper.videoOutline = value }
 
-    /** Delegate methods */
     fun handleVolumeKey(keyCode: Int) = gestureHelper.handleVolumeKey(keyCode)
     fun verifyVolume() = gestureHelper.verifyVolume()
     fun setupKeyEventListener() = gestureHelper.setupKeyEventListener()
@@ -111,9 +103,6 @@ class PlayerView @JvmOverloads constructor(
     fun requestUpdateBrightnessOverlayOnNextLayout() = gestureHelper.requestUpdateBrightnessOverlayOnNextLayout()
     fun releaseOverlayLayoutListener() = gestureHelper.releaseOverlayLayoutListener()
 
-    /** Callbacks */
-
-    /** Host-fragment-level callbacks invoked by [mainCallback]. */
     interface Callbacks {
         fun nextEpisode() {}
         fun prevEpisode() {}
@@ -130,60 +119,35 @@ class PlayerView @JvmOverloads constructor(
         fun nextMirror() {}
         fun onDownload(event: DownloadEvent) {}
         fun playerError(exception: Throwable) {}
-        /** Called after [PlayerView] finishes its own player-attached setup (MediaSession, ExoPlayer view). */
         fun playerUpdated(player: Any?) {}
-        /** Called on a short single-tap on empty player area (no swipe, no double-tap). */
         fun onSingleTap() {}
-        /** Called when the hold-for-speedup gesture starts (show=true) or ends (show=false). */
         fun onHoldSpeedUp(show: Boolean) {}
-        /** Called during brightness swipe with the current extra-brightness alpha (0–1). */
         fun onBrightnessExtra(alpha: Float) {}
-
-        /** Touch event callbacks */
-
-        /** Returns whether the player UI (controls overlay) is currently visible. */
         fun isUIShowing(): Boolean = false
-        /** Called on a valid ACTION_DOWN; use for e.g. dismissing an episode overlay. */
         fun onTouchDown() {}
-        /** Called with seek-preview text during a horizontal-swipe, or null to clear it. */
         fun onSeekPreviewText(text: String?) {}
-        /** Called when a swipe gesture begins; hide the player UI if desired. */
         fun onHidePlayerUI() {}
-        /**
-         * Called at the end of each touch sequence.
-         *  @param hadSwipe   true if a swipe (brightness/volume/time) was in progress.
-         *  @param wasUiShowing true if the UI was visible when the swipe began.
-         */
         fun onGestureEnd(hadSwipe: Boolean, wasUiShowing: Boolean) {}
-        /**
-         * Called when the auto-hide timer fires: UI is showing, no touch is active.
-         * Implement to hide the player controls.
-         */
         fun onAutoHideUI() {}
     }
 
     var callbacks: Callbacks? = null
 
-    /** Player state */
-
     var player: IPlayer = CS3IPlayer()
     var resizeMode: Int = 0
+    private var originalVideoRatio: Float = 16f / 9f
     var hasPipModeSupport: Boolean = true
     var currentPlayerStatus: CSPlayerLoading = CSPlayerLoading.IsBuffering
     var mMediaSession: MediaSession? = null
     private var pipReceiver: BroadcastReceiver? = null
 
-    /** Auto-hide */
     private var autoHideToken = 0
     private val autoHideHandler = Handler(Looper.getMainLooper())
-
-    /** View references (populated by bindViews) */
 
     var subView: SubtitleView? = null
     var playerPausePlayHolderHolder: FrameLayout? = null
     var playerPausePlay: ImageView? = null
     var playerBuffering: ProgressBar? = null
-    /** The Media3/ExoPlayer [androidx.media3.ui.PlayerView] widget. */
     var exoPlayerView: androidx.media3.ui.PlayerView? = null
     var piphide: FrameLayout? = null
     var subtitleHolder: FrameLayout? = null
@@ -203,7 +167,6 @@ class PlayerView @JvmOverloads constructor(
     var playerProgressbarRightIcon: ImageView? = null
     var playerProgressbarRightLevel1: ProgressBar? = null
     var playerProgressbarRightLevel2: ProgressBar? = null
-    /** Accessed by [PlayerGestureHelper.showOrHideSpeedUp]. */
     internal var playerSpeedupButton: View? = null
     var playerHolder: FrameLayout? = null
     private var exoDuration: TextView? = null
@@ -212,26 +175,13 @@ class PlayerView @JvmOverloads constructor(
     private var timeLive: View? = null
     private var exoProgress: LivePreviewTimeBar? = null
 
-    /** Seek delta used by the basic rew/ffwd click listeners. Read from settings in [initialize]. */
     var seekTime: Long = 10_000L
-
-    /** True when the current video is taller than it is wide. Set by [mainCallback] on [ResizedEvent]. */
     var isVerticalOrientation: Boolean = false
-
-    /** When true, [dynamicOrientation] returns portrait for portrait videos. Read from settings in [initialize]. */
     var autoPlayerRotateEnabled: Boolean = false
-
     var durationMode: Boolean by UserPreferenceDelegate("duration_mode", false)
 
-    // Kept so SubtitlesFragment can unsubscribe the exact same reference.
     private val subStyleListener: (SaveCaptionStyle) -> Unit = ::onSubStyleChanged
 
-    /** View discovery */
-
-    /**
-     * Discovers player-related views from [root].  IDs absent in compact layouts (e.g. trailer) simply
-     * remain null, all usage is null-safe.
-     */
     fun bindViews(root: View) {
         exoDuration = root.findViewById(androidx.media3.ui.R.id.exo_duration)
         exoFfwdText = root.findViewById(R.id.exo_ffwd_text)
@@ -263,10 +213,6 @@ class PlayerView @JvmOverloads constructor(
         timeLive = root.findViewById(R.id.time_live)
     }
 
-    /**
-     * Called once after [bindViews].  Sets up the preview seek-bar, subtitle style listener,
-     * player callbacks and basic controls; then delegates gesture/input setup to [gestureHelper].
-     */
     fun initialize() {
         resizeMode = DataStoreHelper.resizeMode
         resize(resizeMode, false)
@@ -283,16 +229,13 @@ class PlayerView @JvmOverloads constructor(
         )
 
         if (player is CS3IPlayer) {
-            // Preview bar
             val progressBar: PreviewTimeBar? = exoPlayerView?.findViewById(R.id.exo_progress)
             exoProgress = progressBar as? LivePreviewTimeBar
             val previewImageView: ImageView? = exoPlayerView?.findViewById(R.id.previewImageView)
             val previewFrameLayout: FrameLayout? =
                 exoPlayerView?.findViewById(R.id.previewFrameLayout)
 
-            /** Hide the previewFrameLayout on TV to make the skip op button not float,
-             * as previewFrameLayout is normally invisible */
-            if(isLayout(TV)) {
+            if (isLayout(TV)) {
                 previewFrameLayout?.isVisible = false
             }
 
@@ -305,7 +248,6 @@ class PlayerView @JvmOverloads constructor(
                         progressBar.isPreviewEnabled = hasPreview
                         resume = cs3.getIsPlaying()
                         if (resume) cs3.handleEvent(CSPlayerEvent.Pause, PlayerEventSource.Player)
-                        // No clashing UI
                         if (hasPreview) subView?.isVisible = false
                     }
 
@@ -314,9 +256,7 @@ class PlayerView @JvmOverloads constructor(
                     override fun onScrubStop(previewBar: PreviewBar?) {
                         val cs3 = player as? CS3IPlayer ?: return
                         if (resume) cs3.handleEvent(CSPlayerEvent.Play, PlayerEventSource.Player)
-                        // Delay to prevent the small flicker of subtitle before seeking.
                         subView?.postDelayed({
-                            // If we are not scrubbing then show subtitles again.
                             if (previewBar == null || !previewBar.isPreviewEnabled || !previewBar.isShowingPreview) {
                                 subView?.isVisible = true
                             }
@@ -339,10 +279,6 @@ class PlayerView @JvmOverloads constructor(
                     ImageParams.new16by9(screenWidth)
             }
 
-            /**
-             * This might seam a bit fucky and that is because it is, the seek event is captured twice, once by the player
-             * and once by the UI even if it should only be registered once by the UI.
-             */
             exoPlayerView?.findViewById<DefaultTimeBar>(R.id.exo_progress)
                 ?.addListener(object : TimeBar.OnScrubListener {
                     override fun onScrubStart(timeBar: TimeBar, position: Long) = Unit
@@ -362,7 +298,6 @@ class PlayerView @JvmOverloads constructor(
                     }
                 })
 
-            // Read seek time and rotation settings.
             try {
                 val sm = PreferenceManager.getDefaultSharedPreferences(context)
                 seekTime = sm.getInt(context.getString(R.string.double_tap_seek_time_key), 10)
@@ -385,7 +320,7 @@ class PlayerView @JvmOverloads constructor(
                     player.handleEvent(CSPlayerEvent.PlayPauseToggle, PlayerEventSource.UI)
                 }
             }
-            playerRew?.setOnClickListener  {
+            playerRew?.setOnClickListener {
                 scheduleAutoHide()
                 gestureHelper.rewind()
             }
@@ -410,24 +345,18 @@ class PlayerView @JvmOverloads constructor(
                 logError(e)
             }
 
-            // Duration toggle click listeners
             exoDuration?.setOnClickListener { setRemainingTimeCounter(true) }
             timeLeft?.setOnClickListener { setRemainingTimeCounter(false) }
-            // Keep remaining-time text in sync with playback position
             exoPosition?.doOnTextChanged { _, _, _, _ -> updateRemainingTime() }
 
-            // Delegate gesture/input setup (settings, brightness overlay, touch gestures, key listener)
             gestureHelper.initialize()
             setupKeyEventListener()
 
-            // Apply duration-mode display (remaining time vs elapsed); TV always shows remaining
             setRemainingTimeCounter(durationMode || isLayout(TV))
         }
     }
 
-    /** Lifecycle delegation */
-
-    var fullscreenNotch: Boolean = true // TODO SETTING
+    var fullscreenNotch: Boolean = true
 
     fun enterFullscreen(updateOrientation: () -> Unit = {}) {
         val activity = context as? Activity
@@ -446,7 +375,6 @@ class PlayerView @JvmOverloads constructor(
         val activity = context as? Activity
         gestureHelper.resetZoomToDefault()
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER
-        // Simply resets brightness and notch settings that might have been overridden.
         val lp = activity?.window?.attributes
         lp?.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -464,14 +392,10 @@ class PlayerView @JvmOverloads constructor(
         player.onResume(ctx)
     }
 
-    /** Releases all player resources. */
     fun release() {
         player.release()
         player.releaseCallbacks()
         player = CS3IPlayer()
-
-        // keyEventListener is deregistered in onPause so that the incoming player's
-        // onResume can register its own listener without racing against release().
 
         PlayerPipHelper.updatePIPModeActions(
             context as? Activity,
@@ -499,7 +423,6 @@ class PlayerView @JvmOverloads constructor(
         try {
             isInPIPMode = isInPictureInPictureMode
             if (isInPictureInPictureMode) {
-                // Hide the full-screen UI (controls, etc.) while in picture-in-picture mode.
                 piphide?.isVisible = false
                 pipReceiver = object : BroadcastReceiver() {
                     override fun onReceive(context: Context, intent: Intent) {
@@ -521,11 +444,9 @@ class PlayerView @JvmOverloads constructor(
                 val status = if (isPlaying) CSPlayerLoading.IsPlaying else CSPlayerLoading.IsPaused
                 updateIsPlaying(status, status)
             } else {
-                // Restore the full-screen UI.
                 piphide?.isVisible = true
                 callbacks?.exitedPipMode()
                 pipReceiver?.let {
-                    // Prevents java.lang.IllegalArgumentException: Receiver not registered
                     safe { activity?.unregisterReceiver(it) }
                 }
                 activity?.hideSystemUI()
@@ -536,15 +457,12 @@ class PlayerView @JvmOverloads constructor(
         }
     }
 
-    /** Player UI helpers */
-
     private fun keepScreenOn(on: Boolean) {
         val window = (context as? Activity)?.window ?: return
         if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
-    // Defined outside updateIsPlaying to prevent redundant object creation.
     private val pausePlayAnimatable2CompatCallback = object : Animatable2Compat.AnimationCallback() {
         override fun onAnimationEnd(drawable: Drawable?) {
             playerPausePlay?.setImageResource(
@@ -597,14 +515,11 @@ class PlayerView @JvmOverloads constructor(
                 }
                 if (drawable is AnimatedVectorDrawable) { drawable.start(); startedAnimation = true }
                 if (drawable is AnimatedVectorDrawableCompat) { drawable.start(); startedAnimation = true }
-                // Somehow the phone is wacked
                 if (!startedAnimation) {
                     playerPausePlay?.setImageResource(
                         if (isPlayingRightNow) R.drawable.netflix_pause else R.drawable.netflix_play
                     )
                 } else {
-                    // Some devices cannot animate SVGs well. They get a pixel-wide gap in the play icon.
-                    // Therefore, we need to manually set a static SVG on animation end
                     if (drawable is Animatable2Compat) {
                         drawable.registerAnimationCallback(pausePlayAnimatable2CompatCallback)
                     } else if (drawable is Animatable2) {
@@ -636,11 +551,9 @@ class PlayerView @JvmOverloads constructor(
         if (player is ExoPlayer) {
             mMediaSession?.release()
             mMediaSession = MediaSession.Builder(context, player)
-                // Ensure unique ID for concurrent players.
                 .setId(System.currentTimeMillis().toString())
                 .build()
 
-            // Necessary for multiple combined videos.
             @Suppress("DEPRECATION")
             exoPlayerView?.setShowMultiWindowTimeBar(true)
             exoPlayerView?.player = player
@@ -651,11 +564,8 @@ class PlayerView @JvmOverloads constructor(
 
     private fun onSubStyleChanged(style: SaveCaptionStyle) {
         player.updateSubtitleStyle(style)
-        // Forcefully update the subtitle encoding in case the edge size is changed.
         player.seekTime(-1)
     }
-
-    /** Error handling */
 
     @MainThread
     fun playerError(exception: Throwable) {
@@ -726,37 +636,41 @@ class PlayerView @JvmOverloads constructor(
         }
     }
 
-    /** Resize */
-
     fun nextResize() {
         resizeMode = (resizeMode + 1) % PlayerResize.entries.size
         resize(resizeMode, true)
     }
 
     fun resize(resize: Int, showToast: Boolean) {
-        // Clear all zoom state before applying the new resize mode
         gestureHelper.clearZoomState()
-        resize(PlayerResize.entries[resize], showToast)
+        val safeIndex = resize.coerceIn(0, PlayerResize.entries.lastIndex)
+        resize(PlayerResize.entries[safeIndex], showToast)
     }
 
     fun resize(resize: PlayerResize, showToast: Boolean) {
+        resizeMode = resize.ordinal
         DataStoreHelper.resizeMode = resize.ordinal
-        val type = when (resize) {
-            PlayerResize.Fill -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-            PlayerResize.Fit -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-            PlayerResize.Zoom -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        val contentFrame = exoPlayerView?.findViewById<AspectRatioFrameLayout>(
+            androidx.media3.ui.R.id.exo_content_frame
+        )
+
+        if (resize.ratio != null) {
+            exoPlayerView?.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            contentFrame?.setAspectRatio(resize.ratio)
+        } else {
+            contentFrame?.setAspectRatio(originalVideoRatio)
+            val type = when (resize) {
+                PlayerResize.Fill -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                PlayerResize.Fit -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                PlayerResize.Zoom -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+            }
+            exoPlayerView?.resizeMode = type
         }
-        exoPlayerView?.resizeMode = type
+
         if (showToast) showToast(resize.nameRes, Toast.LENGTH_SHORT)
     }
 
-    /** Orientation */
-
-    /**
-     * Returns the desired [ActivityInfo] orientation constant based on [isVerticalOrientation]
-     * and [autoPlayerRotateEnabled].  TV/emulator always returns sensor-landscape.
-     * Host fragments call this from [Callbacks.playerDimensionsLoaded] to apply rotation.
-     */
     fun dynamicOrientation(): Int {
         if (isLayout(TV or EMULATOR)) return ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         return if (autoPlayerRotateEnabled && isVerticalOrientation)
@@ -764,26 +678,22 @@ class PlayerView @JvmOverloads constructor(
         else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
 
-    /** Event dispatch */
-
-    /**
-     * This receives the events from the player, if you want to append functionality
-     * you do it here, do note that this only receives events for UI changes,
-     * and returning early WON'T stop it from changing in e.g. the player time
-     * or pause status.
-     */
     @MainThread
     fun mainCallback(event: PlayerEvent) {
-        // We don't want to spam DownloadEvent.
         if (event !is DownloadEvent) Log.i(TAG, "Handle event: $event")
         when (event) {
             is DownloadEvent -> callbacks?.onDownload(event)
             is ResizedEvent -> {
-                // Skip 0x0 dimensions that the player emits when going to STATE_IDLE
-                // to avoid incorrectly resetting the auto-detected orientation.
                 if (event.width > 0 && event.height > 0) {
-                    // TV never rotates; otherwise track whether the video is portrait.
+                    originalVideoRatio = event.width.toFloat() / event.height.toFloat()
                     isVerticalOrientation = !isLayout(TV or EMULATOR) && event.height > event.width
+
+                    val currentResize = PlayerResize.entries.getOrNull(resizeMode)
+                    if (currentResize?.ratio != null) {
+                        exoPlayerView?.findViewById<AspectRatioFrameLayout>(
+                            androidx.media3.ui.R.id.exo_content_frame
+                        )?.setAspectRatio(currentResize.ratio)
+                    }
                 }
                 callbacks?.playerDimensionsLoaded(event.width, event.height)
             }
@@ -809,7 +719,6 @@ class PlayerView @JvmOverloads constructor(
                 duration = event.durationMs
             )
             is VideoEndedEvent -> {
-                // Only play next episode if autoplay is on (default).
                 val ctx = context
                 if (PreferenceManager.getDefaultSharedPreferences(ctx)
                         ?.getBoolean(ctx.getString(R.string.autoplay_next_key), true) == true
@@ -821,8 +730,6 @@ class PlayerView @JvmOverloads constructor(
             is PlayEvent -> Unit
         }
     }
-
-    /** Duration display */
 
     fun setRemainingTimeCounter(showRemaining: Boolean) {
         durationMode = showRemaining
@@ -852,14 +759,6 @@ class PlayerView @JvmOverloads constructor(
         }
     }
 
-    /** Auto-hide */
-
-    /**
-     * Schedules a delayed auto-hide of the player UI after [delayMs] ms.
-     * Any previously pending hide is canceled first.
-     * The hide fires only when no touch is active and [Callbacks.isUIShowing] is true;
-     * the actual hide action is delegated to [Callbacks.onAutoHideUI].
-     */
     fun scheduleAutoHide(delayMs: Long = 3000L) {
         val token = ++autoHideToken
         autoHideHandler.removeCallbacksAndMessages(null)
@@ -871,7 +770,6 @@ class PlayerView @JvmOverloads constructor(
         }, delayMs)
     }
 
-    /** Cancels any pending auto-hide scheduled by [scheduleAutoHide]. */
     fun cancelAutoHide() {
         autoHideToken++
         autoHideHandler.removeCallbacksAndMessages(null)
