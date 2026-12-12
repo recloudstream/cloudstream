@@ -825,4 +825,7 @@
     <string name="installed_plugins">Installed plugins</string>
     <string name="tunneled_playback">Tunneled playback</string>
     <string name="tunneled_playback_desc">Tunneled playback may improve stuttering on 4k videos, but may also cause playback issues on unsupported devices</string>
+  <string name="resize_239_1">2.39:1</string>
+    <string name="resize_235_1">2.35:1</string>
+    <string name="resize_221_1">2.21:1</string>
 </resources>
