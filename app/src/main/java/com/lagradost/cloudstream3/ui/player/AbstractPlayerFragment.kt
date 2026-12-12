@@ -12,10 +12,13 @@ import androidx.viewbinding.ViewBinding
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.ui.BaseFragment
 
-enum class PlayerResize(@StringRes val nameRes: Int) {
+enum class PlayerResize(@StringRes val nameRes: Int, val ratio: Float? = null) {
     Fit(R.string.resize_fit),
     Fill(R.string.resize_fill),
     Zoom(R.string.resize_zoom),
+    Ratio239_1(R.string.resize_239_1, 2.39f),
+    Ratio235_1(R.string.resize_235_1, 2.35f),
+    Ratio221_1(R.string.resize_221_1, 2.21f),
 }
 
 // when the player should switch skip op to next episode
