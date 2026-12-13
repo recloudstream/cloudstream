@@ -6,7 +6,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
 plugins {
-    id("maven-publish") // Gradle core plugin
+    id("maven-publish")
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.lint)
     alias(libs.plugins.android.multiplatform.library)
@@ -23,7 +23,6 @@ kotlin {
     applyDefaultHierarchyTemplate()
 
     android {
-        // If this is the same com.lagradost.cloudstream3.R stops working
         namespace = "com.lagradost.api"
 
         compileSdk = libs.versions.compileSdk.get().toInt()
@@ -53,19 +52,19 @@ kotlin {
         }
 
         commonMain.dependencies {
-            implementation(libs.annotation) // Annotations
-            implementation(libs.jackson.module.kotlin) // JSON Parser
-            implementation(libs.jsoup) // HTML Parser
+            implementation(libs.annotation)
+            implementation(libs.jackson.module.kotlin)
+            implementation(libs.jsoup)
             implementation(libs.kotlinx.atomicfu)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.io.core)
-            implementation(libs.kotlinx.serialization.json) // JSON Parser
-            implementation(libs.ksoup) // HTML Parser
+            implementation(libs.kotlinx.serialization.json)
+            implementation(libs.ksoup)
             implementation(libs.ktor.http)
-            implementation(libs.nicehttp) // HTTP Library
-            implementation(libs.rhino) // Run JavaScript
-            implementation(libs.bundles.cryptography) // Cryptography
+            implementation(libs.nicehttp)
+            implementation(libs.rhino)
+            implementation(libs.bundles.cryptography)
         }
 
         commonTest.dependencies {
@@ -81,16 +80,16 @@ kotlin {
             }
         }
 
-                androidMain { dependsOn(jvmCommonMain) }
+        androidMain { dependsOn(jvmCommonMain) }
         jvmMain {
             dependsOn(jvmCommonMain)
             dependencies {
                 implementation("org.json:json:20240303")
             }
         }
+    }
 
     @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
-    // https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html
     abiValidation {
         filters {
             exclude {
@@ -112,7 +111,6 @@ buildkonfig {
     exposeObjectWithName = "BuildConfig"
 
     defaultConfigs {
-        // Reads local.properties
         val localProperties = gradleLocalProperties(rootDir, project.providers)
         buildConfigField(
             FieldSpec.Type.STRING,
@@ -122,7 +120,8 @@ buildkonfig {
 
         buildConfigField(
             FieldSpec.Type.STRING,
-            "TRAKT_CLIENT_ID", (System.getenv("TRAKT_CLIENT_ID") ?: localProperties["trakt.id"]).toString()
+            "TRAKT_CLIENT_ID",
+            (System.getenv("TRAKT_CLIENT_ID") ?: localProperties["trakt.id"]).toString()
         )
     }
 }
