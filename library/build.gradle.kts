@@ -81,9 +81,13 @@ kotlin {
             }
         }
 
-        androidMain { dependsOn(jvmCommonMain) }
-        jvmMain { dependsOn(jvmCommonMain) }
-    }
+                androidMain { dependsOn(jvmCommonMain) }
+        jvmMain {
+            dependsOn(jvmCommonMain)
+            dependencies {
+                implementation("org.json:json:20240303")
+            }
+        }
 
     @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
     // https://kotlinlang.org/docs/gradle-binary-compatibility-validation.html
