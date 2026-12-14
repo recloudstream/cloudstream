@@ -14,6 +14,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -22,9 +27,31 @@ import com.lagradost.cloudstream4.state.LogLevel
 
 
 @Composable
-fun LogBoxWhite(text: String) {
+private fun highlightedText(text: String, query: String): AnnotatedString {
+    if (query.isBlank()) return AnnotatedString(text)
+    val bg = MaterialTheme.colorScheme.primary
+    val fg = MaterialTheme.colorScheme.onPrimary
+    return buildAnnotatedString {
+        var startIndex = 0
+        while (startIndex < text.length) {
+            val matchIndex = text.indexOf(query, startIndex = startIndex, ignoreCase = true)
+            if (matchIndex == -1) {
+                append(text.substring(startIndex))
+                break
+            }
+            append(text.substring(startIndex, matchIndex))
+            withStyle(SpanStyle(background = bg, color = fg, fontWeight = FontWeight.Bold)) {
+                append(text.substring(matchIndex, matchIndex + query.length))
+            }
+            startIndex = matchIndex + query.length
+        }
+    }
+}
+
+@Composable
+fun LogBoxWhite(text: String, highlight: String = "") {
     Text(
-        text,
+        text = highlightedText(text, highlight),
         modifier = Modifier
             .padding(2.dp)
             .rounded()
@@ -34,10 +61,11 @@ fun LogBoxWhite(text: String) {
     )
 }
 
+
 @Composable
-fun LogBoxBlack(text: String) {
+fun LogBoxBlack(text: String, highlight: String = "") {
     Text(
-        text,
+        text = highlightedText(text, highlight),
         modifier = Modifier
             .padding(2.dp)
             .rounded()
@@ -47,12 +75,14 @@ fun LogBoxBlack(text: String) {
     )
 }
 
+
 @Composable
 fun LogText(
     level: LogLevel?,
     message: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    highlight: String = ""
 ) {
     val color = level?.color ?: Color.Transparent
     Row(
@@ -72,10 +102,11 @@ fun LogText(
         )
         Spacer(modifier = Modifier.width(5.dp))
         Text(
-            message,
+            text = highlightedText(message, highlight),
             color = MaterialTheme.colorScheme.onBackground,
             fontSize = 14.sp,
             lineHeight = 15.sp,
         )
     }
 }
+
