@@ -1,23 +1,12 @@
 package com.lagradost.cloudstream3.ui.settings.logcat
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -37,10 +26,12 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.mvvm.logError
+import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen
 import com.lagradost.cloudstream3.utils.UIHelper.clipboardHelper
 import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager
 import com.lagradost.cloudstream3.utils.txt
@@ -49,8 +40,10 @@ import com.lagradost.cloudstream4.compose.LogBoxBlack
 import com.lagradost.cloudstream4.compose.LogBoxWhite
 import com.lagradost.cloudstream4.compose.LogText
 import com.lagradost.cloudstream4.compose.WhiteButton
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toPersistentList
+import com.lagradost.cloudstream4.state.SearchableData
+import com.lagradost.cloudstream4.state.sortByInt
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,9 +56,18 @@ import java.util.Locale
 
 @Composable
 fun LogcatDialog(dismiss: () -> Unit) {
-    val list = remember { mutableStateOf(persistentListOf<LogcatItem>()) }
+    var searchableData by remember {
+        mutableStateOf(
+            SearchableData.from<Any, IndexedValue<LogcatItem>>(
+                data = persistentMapOf(),
+                sortedBy = sortByInt { it.index }
+            )
+        )
+    }
     var isLoading by remember { mutableStateOf(true) }
-    var searchQuery by remember { mutableStateOf("") }
+    val textFieldState = rememberTextFieldState()
+    val searchQuery = textFieldState.text.toString()
+
     LaunchedEffect(dismiss) {
         try {
             isLoading = true
@@ -80,24 +82,31 @@ fun LogcatDialog(dismiss: () -> Unit) {
                 }
             }
 
-            list.value = items.toPersistentList()
+            val dataMap = buildMap<Any, IndexedValue<LogcatItem>> {
+                items.forEachIndexed { index, item ->
+                    put(item.uuid, IndexedValue(index, item))
+                }
+            }.toPersistentMap()
+
+            searchableData = searchableData.setTo(newData = dataMap)
         } catch (e: Exception) {
             logError(e) // kinda ironic
         } finally {
             isLoading = false
         }
     }
-    val filteredList = remember(list.value, searchQuery) {
-        if (searchQuery.isBlank()) {
-            list.value
-        } else {
-            list.value.filter { item ->
+
+    LaunchedEffect(searchQuery) {
+        searchableData = searchableData.filteringBy(
+            if (searchQuery.isBlank()) null else { indexed ->
+                val item = indexed.value
                 item.message.contains(searchQuery, ignoreCase = true) ||
                         item.tag.contains(searchQuery, ignoreCase = true) ||
                         item.level?.identifier?.contains(searchQuery, ignoreCase = true) == true
-            }.toPersistentList()
-        }
+            }
+        )
     }
+
     val (dismissFocus, confirmFocus) = remember { FocusRequester.createRefs() }
 
     val context = LocalContext.current
@@ -105,83 +114,39 @@ fun LogcatDialog(dismiss: () -> Unit) {
     AlertDialog(
         containerColor = MaterialTheme.colorScheme.background,
         onDismissRequest = dismiss,
-                title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(text = stringResource(R.string.log_cat))
-
-                BasicTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    singleLine = true,
-                    textStyle = TextStyle(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(38.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(horizontal = 14.dp),
-                    decorationBox = { innerTextField ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Box(modifier = Modifier.weight(1f)) {
-                                if (searchQuery.isEmpty()) {
-                                    Text(
-                                        text = "Search...",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                        fontSize = 14.sp
-                                    )
-                                }
-                                innerTextField()
-                            }
-                            if (searchQuery.isNotEmpty()) {
-                                Text(
-                                    text = "✕",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 14.sp,
-                                    modifier = Modifier
-                                        .clickable { searchQuery = "" }
-                                        .padding(start = 6.dp)
-                                )
-                            }
-                        }
-                    }
-                )
-            }
+        title = {
+            Text(text = stringResource(R.string.log_cat))
         },
-
         text = {
-            if (isLoading) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
-            }
-            LazyColumn(
-                modifier = Modifier.focusProperties {
-                    start = dismissFocus
-                    end = confirmFocus
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SettingsFragmentScreen.SettingsSearch(textFieldState = textFieldState)
+
+                if (isLoading) {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
                 }
-            ) {
-                                items(items = filteredList, key = { item -> item.uuid }) { item ->
-                    LogcatItem(
-                        item = item,
-                        searchQuery = searchQuery,
-                        modifier = Modifier.focusProperties {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .focusProperties {
                             start = dismissFocus
                             end = confirmFocus
                         }
-                    )
+                ) {
+                    items(items = searchableData.sorted, key = { key -> key }) { key ->
+                        val item = searchableData[key]?.value ?: return@items
+                        LogcatItem(
+                            item = item,
+                            modifier = Modifier.focusProperties {
+                                start = dismissFocus
+                                end = confirmFocus
+                            },
+                            searchQuery = searchQuery
+                        )
+                    }
                 }
             }
         },
@@ -190,6 +155,7 @@ fun LogcatDialog(dismiss: () -> Unit) {
                 text = stringResource(R.string.sort_save),
                 modifier = Modifier.focusRequester(confirmFocus)
             ) {
+                val filteredItems = searchableData.sorted.mapNotNull { searchableData[it]?.value }
                 scope.launch {
                     withContext(Dispatchers.IO) {
                         val date = SimpleDateFormat("yyyy_MM_dd_HH_mm", Locale.getDefault()).format(
@@ -206,7 +172,7 @@ fun LogcatDialog(dismiss: () -> Unit) {
                             ).openNew()
                             fileStream.bufferedWriter()
                                 .use { writer ->
-                                    filteredList.forEach {
+                                    filteredItems.forEach {
                                         writer.write(it.toString())
                                         writer.write("\n\n")
                                     }
@@ -221,9 +187,10 @@ fun LogcatDialog(dismiss: () -> Unit) {
             }
 
             WhiteButton(text = stringResource(R.string.sort_copy)) {
+                val filteredItems = searchableData.sorted.mapNotNull { searchableData[it]?.value }
                 clipboardHelper(
                     txt("Logcat"),
-                    filteredList.joinToString(separator = "\n\n") { it.toString() }
+                    filteredItems.joinToString(separator = "\n\n") { it.toString() }
                 )
             }
             WhiteButton(text = stringResource(R.string.sort_clear)) {
@@ -249,8 +216,8 @@ fun LogcatDialog(dismiss: () -> Unit) {
 @Composable
 fun LogcatItem(
     item: LogcatItem,
-    searchQuery: String = "",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    searchQuery: String = ""
 ) {
     Row(modifier = Modifier.fillMaxWidth()) {
         item.level?.identifier?.let { value ->
