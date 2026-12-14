@@ -388,6 +388,8 @@ class UpdatedDefaultExtractorsFactory : ExtractorsFactory {
     }
 
     @Synchronized
+    private var localSource = false
+
     override fun createExtractors(): Array<Extractor> {
         return createExtractors(Uri.EMPTY, HashMap())
     }
@@ -396,6 +398,7 @@ class UpdatedDefaultExtractorsFactory : ExtractorsFactory {
     override fun createExtractors(
         uri: Uri, responseHeaders: Map<String, List<String>>
     ): Array<Extractor> {
+        localSource = uri.scheme == "content" || uri.scheme == "file"
         val extractors: MutableList<Extractor> =
             ArrayList<Extractor>( /* initialCapacity= */DEFAULT_EXTRACTOR_ORDER.size)
 
@@ -469,7 +472,7 @@ class UpdatedDefaultExtractorsFactory : ExtractorsFactory {
                 UpdatedMatroskaExtractor(
                     subtitleParserFactory,
                     matroskaFlags
-                            or (if (textTrackTranscodingEnabled)
+                            or (if (textTrackTranscodingEnabled && !localSource)
                         0
                     else
                         UpdatedMatroskaExtractor.FLAG_EMIT_RAW_SUBTITLE_DATA)

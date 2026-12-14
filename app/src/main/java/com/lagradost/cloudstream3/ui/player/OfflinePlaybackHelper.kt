@@ -86,6 +86,7 @@ object OfflinePlaybackHelper {
             playLink(activity, uri.toString())
             return
         }
+        EmbeddedSubtitleCues.prefetch(activity.applicationContext, uri)
         val name = SafeFile.fromUri(activity, uri)?.name()
         activity.navigate(
             R.id.global_to_navigation_player, GeneratorPlayer.newInstance(
