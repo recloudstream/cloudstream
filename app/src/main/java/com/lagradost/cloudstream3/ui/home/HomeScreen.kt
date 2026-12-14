@@ -1550,10 +1550,22 @@ object HomeScreen : Screen {
         onAction: (HomeAction) -> Unit
     ) {
         val filteredItems = data.state.visibleOrder
+        require(filteredItems.isNotEmpty())
 
         val pagerState = rememberPagerState(
-            initialPage = data.state.visibleOrder.indexOf(activeInternalId).coerceAtLeast(0)
+            initialPage = filteredItems.indexOf(activeInternalId).coerceAtLeast(0)
         ) { filteredItems.size }
+
+        /**
+         * In the case of moving the last item from a selected row,
+         * it refocused on the last instead of crashing
+         * */
+        LaunchedEffect(filteredItems.size) {
+            if(pagerState.currentPage >= filteredItems.size) {
+                pagerState.scrollToPage(filteredItems.size-1)
+            }
+        }
+
         HorizontalTab(
             pagerState = pagerState,
             size = filteredItems.size,

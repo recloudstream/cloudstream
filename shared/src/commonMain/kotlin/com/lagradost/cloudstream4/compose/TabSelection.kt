@@ -30,12 +30,13 @@ import com.mihon.material.padding
 fun HorizontalTab(
     pagerState: PagerState,
     size: Int,
-    name : @Composable (Int) -> String,
+    name: @Composable (Int) -> String,
     containerColor: Color,
     edgePadding: Dp = 0.dp,
-    fillWidth : Boolean = true,
+    fillWidth: Boolean = true,
 ) {
-    val currentPage = pagerState.currentPage
+    require(size > 0)
+    val currentPage = pagerState.currentPage.coerceIn(0, size - 1)
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val tabWidth =

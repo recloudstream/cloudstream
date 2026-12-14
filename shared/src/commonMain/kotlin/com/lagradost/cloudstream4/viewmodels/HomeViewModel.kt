@@ -39,7 +39,7 @@ import com.lagradost.cloudstream4.viewmodels.HomeAction.ResultAction
 import com.lagradost.cloudstream4.viewmodels.HomeAction.SearchApi
 import com.lagradost.cloudstream4.viewmodels.HomeAction.SelectApi
 import com.lagradost.cloudstream4.viewmodels.HomeAction.SelectHero
-import com.lagradost.cloudstream4.viewmodels.HomeEffect.*
+import com.lagradost.cloudstream4.viewmodels.HomeEffect.ResultEffect
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
@@ -51,11 +51,13 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.collections.contains
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 
@@ -320,6 +322,7 @@ data class ImmutableAPI(
     override val uuid: Uuid = Uuid.random()
 ) : UniqueItem
 
+@OptIn(FlowPreview::class)
 class HomeViewModel(val repository: PlatformRepository, val db: Database) :
     ViewModel(),
     StateContainer<HomeState> by DefaultStateContainer(HomeState()),
@@ -526,7 +529,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            repository.bookmarks.flow.distinctUntilChanged().collect { newItems ->
+            repository.bookmarks.flow.debounce(200.milliseconds).distinctUntilChanged().collect { newItems ->
                 updateState {
                     copy(
                         bookmarks = bookmarks.mutate { edit ->
@@ -555,7 +558,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            repository.continueWatching.flow.distinctUntilChanged().collect { items ->
+            repository.continueWatching.flow.debounce(200.milliseconds).distinctUntilChanged().collect { items ->
                 updateState {
                     copy(
                         continueWatching = continueWatching.mutate { edit ->
@@ -578,7 +581,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            db.account.home.removedRows.changes().distinctUntilChanged().collect { newRowsRemoved ->
+            db.account.home.removedRows.changes().debounce(200.milliseconds).distinctUntilChanged().collect { newRowsRemoved ->
                 val currentState = state.value
                 val apiName = currentState.activeApi
                 /**
