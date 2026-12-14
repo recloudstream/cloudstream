@@ -177,7 +177,7 @@ interface DerivedState<Self : DerivedState<Self, Value>, Value> {
  */
 @Immutable
 data class SearchableDataState<Key, Value, State : DerivedState<State, Value>>(
-    private val internalData: SearchableData<Key, Value>,
+    val internalData: SearchableData<Key, Value>,
     val state: State
 ) {
     val data get() = internalData.data
@@ -247,6 +247,9 @@ data class SearchableDataState<Key, Value, State : DerivedState<State, Value>>(
         newSortedBy: Comparator<Value> = internalData.sortedBy,
         newFilteredBy: ((Value) -> Boolean)? = internalData.filteredBy
     ): SearchableDataState<Key, Value, State> {
+        if(newSortedBy == sortedBy && newFilteredBy == filteredBy && newData == data) {
+            return this
+        }
         var newState = this.state.clearing()
         for (entry in newData.values) {
             newState = newState.adding(entry)

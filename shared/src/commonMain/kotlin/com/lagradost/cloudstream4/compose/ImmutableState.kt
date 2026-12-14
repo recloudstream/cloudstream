@@ -72,6 +72,7 @@ data class ImmutableWatchEpisode(
     val episodeId: Int?,
     val episode: Int?,
     val season: Int?,
+    val isFromDownload: Boolean,
 )
 
 @Immutable
@@ -91,7 +92,15 @@ data class ImmutableSearchResponse(
     val dubStatus: PersistentSet<DubStatus> = persistentSetOf(),
     val episodes: PersistentMap<DubStatus, Int> = persistentMapOf(),
     val language: String? = null,
+    /** When was this item last updated? */
     val updateTime: Long? = null,
+    /**
+     * When was this added to this type of collection?
+     *
+     * This is separate from updateTime as updateTime may be changed a lot while
+     * addedTime stays the same.
+     * */
+    val addedTime: Long? = null,
     val plot: String? = null,
     val duration: Duration? = null,
     val comingSoon: Boolean? = null,
@@ -102,6 +111,8 @@ data class ImmutableSearchResponse(
     val recommendations: PersistentList<ImmutableSearchResponse> = persistentListOf(),
     val watchPosition: ImmutableWatchPosition? = null,
     val watchEpisode: ImmutableWatchEpisode? = null,
+    val syncData: PersistentMap<String, String> = persistentMapOf(),
+    val bookmark: Int? = null,
 ) : UniqueItem {
     @Composable
     fun imageRequest(): ImageRequest? {
@@ -173,8 +184,10 @@ data class ImmutableSearchResponse(
                 episode = 0,
                 season = null,
                 parentId = 0,
-                episodeId = null
-            )
+                episodeId = null,
+                isFromDownload = false,
+            ),
+            bookmark = 1,
         )
         val previewTvSeries = ImmutableSearchResponse(
             id = 1,
@@ -197,8 +210,10 @@ data class ImmutableSearchResponse(
                 episode = 1,
                 season = 2,
                 parentId = 1,
-                episodeId = 2
-            )
+                episodeId = 2,
+                isFromDownload = false
+            ),
+            bookmark = 1,
         )
 
         fun from(response: SearchResponse, id: Int? = null): ImmutableSearchResponse {

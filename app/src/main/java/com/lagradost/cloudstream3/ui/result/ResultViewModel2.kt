@@ -71,6 +71,7 @@ import com.lagradost.cloudstream3.syncproviders.SyncAPI
 import com.lagradost.cloudstream3.syncproviders.providers.Kitsu
 import com.lagradost.cloudstream3.ui.APIRepository
 import com.lagradost.cloudstream3.ui.WatchType
+import com.lagradost.cloudstream3.ui.home.AndroidRepository
 import com.lagradost.cloudstream3.ui.player.GeneratorPlayer
 import com.lagradost.cloudstream3.ui.player.LOADTYPE_ALL
 import com.lagradost.cloudstream3.ui.player.LOADTYPE_CHROMECAST
@@ -112,12 +113,11 @@ import com.lagradost.cloudstream3.utils.DataStoreHelper.getVideoWatchState
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getViewPos
 import com.lagradost.cloudstream3.utils.DataStoreHelper.removeFavoritesData
 import com.lagradost.cloudstream3.utils.DataStoreHelper.removeSubscribedData
-import com.lagradost.cloudstream3.utils.DataStoreHelper.setBookmarkedData
+import com.lagradost.cloudstream3.utils.DataStoreHelper.selectedKeyIndex
 import com.lagradost.cloudstream3.utils.DataStoreHelper.setDub
 import com.lagradost.cloudstream3.utils.DataStoreHelper.setFavoritesData
 import com.lagradost.cloudstream3.utils.DataStoreHelper.setResultEpisode
 import com.lagradost.cloudstream3.utils.DataStoreHelper.setResultSeason
-import com.lagradost.cloudstream3.utils.DataStoreHelper.setResultWatchState
 import com.lagradost.cloudstream3.utils.DataStoreHelper.setSubscribedData
 import com.lagradost.cloudstream3.utils.DataStoreHelper.setVideoWatchState
 import com.lagradost.cloudstream3.utils.DataStoreHelper.updateSubscribedData
@@ -137,6 +137,7 @@ import com.lagradost.cloudstream3.utils.downloader.DownloadUtils.downloadSubtitl
 import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import com.lagradost.cloudstream3.utils.txt
+import com.lagradost.cloudstream4.compose.ImmutableSearchResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -771,30 +772,17 @@ class ResultViewModel2 : ViewModel() {
                 }
             }
 
-            setResultWatchState(currentId, status.internalId)
-
-            // We don't need to store if WatchType.NONE.
-            // The key is removed in setResultWatchState, we don't want to
-            // re-add it again here if it was just removed.
-            if (status != WatchType.NONE) {
+            if (status == WatchType.NONE) {
+                AndroidRepository.bookmarks.set(selectedKeyIndex, currentId, null)
+            } else {
                 val current = getBookmarkedData(currentId)
-
-                setBookmarkedData(
-                    currentId,
-                    DataStoreHelper.BookmarkedData(
-                        current?.bookmarkedTime ?: unixTimeMS,
-                        currentId,
-                        unixTimeMS,
-                        response.name,
-                        response.url,
-                        response.apiName,
-                        response.type,
-                        response.posterUrl,
-                        response.year,
-                        response.syncData,
-                        plot = response.plot,
-                        tags = response.tags,
-                        score = response.score
+                AndroidRepository.bookmarks.set(
+                    selectedKeyIndex, currentId,
+                    ImmutableSearchResponse.from(response).copy(
+                        id = currentId,
+                        updateTime = unixTimeMS,
+                        addedTime = current?.bookmarkedTime ?: unixTimeMS,
+                        bookmark = status.internalId
                     )
                 )
             }
@@ -1565,7 +1553,7 @@ class ResultViewModel2 : ViewModel() {
                     activity?.navigate(
                         R.id.global_to_navigation_player,
                         GeneratorPlayer.newInstance(
-                            generator, index,list
+                            generator, index, list
                         )
                     )
                 }
@@ -1691,7 +1679,7 @@ class ResultViewModel2 : ViewModel() {
                 val realRecommendations = ArrayList<SearchResponse>()
                 val apiNames = apis.filter {
                     it.name.contains("gogoanime", true) ||
-                        it.name.contains("9anime", true)
+                            it.name.contains("9anime", true)
                 }.map {
                     it.name
                 }

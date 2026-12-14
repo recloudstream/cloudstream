@@ -105,6 +105,7 @@ class HomePreferences(preferences: PreferenceStore) {
     val continueWatchingEnabled = preferences.getBoolean("home_resume_watching", true)
     val removedRows = preferences.getStringSet("home_remove_rows", setOf())
     val selectedApi = preferences.getJson("home_api_used", "")
+    val homeBookmarkedLastList = preferences.getJson("home_bookmarked_last_list", IntArray(0))
     val selectedTvTypes = preferences.getObjectFromString(
         "home_pref_homepage", persistentSetOf(TvType.Movie, TvType.TvSeries), serializer = { obj ->
             obj.map { it.name }.toTypedArray().toJsonLiteral()

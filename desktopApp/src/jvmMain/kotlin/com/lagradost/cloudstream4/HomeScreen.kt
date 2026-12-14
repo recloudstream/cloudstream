@@ -26,23 +26,23 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
 import com.lagradost.cloudstream3.MainAPI
-import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.metaproviders.TmdbProvider
 import com.lagradost.cloudstream3.plugins.BasePlugin
 import com.lagradost.cloudstream4.compose.ImmutableHomePageList
 import com.lagradost.cloudstream4.compose.ImmutableSearchResponse
 import com.lagradost.cloudstream4.compose.Screen
 import com.lagradost.cloudstream4.compose.SearchResponseAction
-import com.lagradost.cloudstream4.compose.SearchResponseDialog
 import com.lagradost.cloudstream4.compose.SearchResponseItem
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.arrow_forward
 import com.lagradost.cloudstream4.viewmodels.HomeAction
-import com.lagradost.cloudstream4.viewmodels.HomeRepository
 import com.lagradost.cloudstream4.viewmodels.HomeState
 import com.lagradost.cloudstream4.viewmodels.HomeViewModel
 import com.lagradost.cloudstream4.viewmodels.ImmutableAPI
+import com.lagradost.cloudstream4.viewmodels.PlatformAccountRepository
+import com.lagradost.cloudstream4.viewmodels.PlatformRepository
 import com.mihon.material.padding
+import kotlinx.collections.immutable.PersistentMap
 import org.jetbrains.compose.resources.painterResource
 
 object TestPlugin : BasePlugin() {
@@ -53,13 +53,25 @@ object TestPlugin : BasePlugin() {
     }
 }
 
-object NoWaitHomeRepository : HomeRepository {
+object NoWaitHomeRepository : PlatformRepository {
     override suspend fun getApi(name: String): MainAPI? =
         getApiFromNameNull(name)
 
-    override suspend fun getAllResumeWatching(): ArrayList<ImmutableSearchResponse> = arrayListOf()
+    override val continueWatching = object : PlatformAccountRepository<>
+    override val bookmarks = object : PlatformAccountRepository<Pair<Int,ImmutableSearchResponse>> {
+        override fun get(account: Int, id: Int): Pair<Int,ImmutableSearchResponse>? {
+            TODO("Not yet implemented")
+        }
 
-    override suspend fun getAllBookmarks(): Map<Int, ArrayList<ImmutableSearchResponse>> = mapOf()
+        override fun set(account: Int, id: Int, value: Pair<Int,ImmutableSearchResponse>?) {
+            TODO("Not yet implemented")
+        }
+
+        override fun sync(account: Int): PersistentMap<Int, Pair<Int,ImmutableSearchResponse>> {
+            TODO("Not yet implemented")
+        }
+    }
+
     override fun getAllApis(database: Database): List<ImmutableAPI> = emptyList()
 }
 

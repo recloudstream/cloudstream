@@ -6,7 +6,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
@@ -31,13 +30,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
@@ -49,7 +45,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,6 +67,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -113,8 +109,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.ColorImage
 import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
+import com.lagradost.cloudstream3.APIHolder.unixTimeMS
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKey
+import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKeys
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.openBrowser
+import com.lagradost.cloudstream3.CloudStreamApp.Companion.removeKey
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainActivity
@@ -126,6 +125,7 @@ import com.lagradost.cloudstream3.mvvm.throwAbleToResource
 import com.lagradost.cloudstream3.plugins.BasePlugin
 import com.lagradost.cloudstream3.plugins.Plugin
 import com.lagradost.cloudstream3.plugins.PluginManager
+import com.lagradost.cloudstream3.syncproviders.AccountManager
 import com.lagradost.cloudstream3.ui.WatchType
 import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen
@@ -136,10 +136,11 @@ import com.lagradost.cloudstream3.utils.AppContextUtils.getShortSeasonText
 import com.lagradost.cloudstream3.utils.AppContextUtils.loadResult
 import com.lagradost.cloudstream3.utils.DOWNLOAD_HEADER_CACHE
 import com.lagradost.cloudstream3.utils.DOWNLOAD_HEADER_CACHE_BACKUP
-import com.lagradost.cloudstream3.utils.DataStoreHelper
-import com.lagradost.cloudstream3.utils.DataStoreHelper.getAllResumeStateIds
-import com.lagradost.cloudstream3.utils.DataStoreHelper.getLastWatched
+import com.lagradost.cloudstream3.utils.DataStoreHelper.BookmarkedData
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getViewPos
+import com.lagradost.cloudstream3.utils.RESULT_RESUME_WATCHING
+import com.lagradost.cloudstream3.utils.RESULT_WATCH_STATE
+import com.lagradost.cloudstream3.utils.RESULT_WATCH_STATE_DATA
 import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
 import com.lagradost.cloudstream4.compose.BlackButton
@@ -161,7 +162,6 @@ import com.lagradost.cloudstream4.compose.PHONE
 import com.lagradost.cloudstream4.compose.RoundedShape
 import com.lagradost.cloudstream4.compose.Screen
 import com.lagradost.cloudstream4.compose.SearchResponseAction
-import com.lagradost.cloudstream4.compose.SearchResponseGrid
 import com.lagradost.cloudstream4.compose.SearchResponseItem
 import com.lagradost.cloudstream4.compose.SearchResponseOperation
 import com.lagradost.cloudstream4.compose.VERTICAL_ASPECT_RATIO
@@ -178,7 +178,6 @@ import com.lagradost.cloudstream4.compose.rounded
 import com.lagradost.cloudstream4.compose.shimmerColor
 import com.lagradost.cloudstream4.compose.whiteOutline
 import com.lagradost.cloudstream4.generated.resources.Res
-import com.lagradost.cloudstream4.generated.resources.arrow_downward
 import com.lagradost.cloudstream4.generated.resources.no_results_found
 import com.lagradost.cloudstream4.generated.resources.poster
 import com.lagradost.cloudstream4.generated.resources.poster_horizontal
@@ -188,35 +187,277 @@ import com.lagradost.cloudstream4.rememberAppSettings
 import com.lagradost.cloudstream4.rememberDatabase
 import com.lagradost.cloudstream4.state.ObserveEffect
 import com.lagradost.cloudstream4.state.SearchableData
+import com.lagradost.cloudstream4.state.SearchableDataState
+import com.lagradost.cloudstream4.state.edit
 import com.lagradost.cloudstream4.state.sortByInt
 import com.lagradost.cloudstream4.state.sortByUuid
 import com.lagradost.cloudstream4.theme.CloudStreamPreviewTheme
 import com.lagradost.cloudstream4.viewmodels.HomeAction
 import com.lagradost.cloudstream4.viewmodels.HomeEffect
-import com.lagradost.cloudstream4.viewmodels.HomeRepository
 import com.lagradost.cloudstream4.viewmodels.HomeState
 import com.lagradost.cloudstream4.viewmodels.HomeViewModel
-import com.lagradost.cloudstream4.viewmodels.ImmutableBookmarkRow
+import com.lagradost.cloudstream4.viewmodels.ImmutableBookmarkSet
 import com.lagradost.cloudstream4.viewmodels.ImmutableHero
+import com.lagradost.cloudstream4.viewmodels.PlatformAccountRepository
+import com.lagradost.cloudstream4.viewmodels.PlatformRepository
 import com.lagradost.cloudstream4.viewmodels.SelectAPIDialog
 import com.mihon.material.padding
 import com.mihon.presentation.secondaryItemAlpha
 import com.mihon.presentation.settings.collectAsState
 import com.mihon.presentation.settings.widget.SwitchPreferenceWidget
 import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
+import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.putAll
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
-object WaitForPluginHomeRepository : HomeRepository {
+/**
+ * To make it easier to handle the ContinueWatching state,
+ * we use this as a global flow with some ugly backwards compatibility
+ * */
+object ContinueWatching : PlatformAccountRepository {
+    fun notifyChanged(account: Int, id: Int) {
+        val newValue = get(account, id)
+        flow.update { flowValue ->
+            flowValue.edit(account) {
+                if (newValue == null) {
+                    removing(id)
+                } else {
+                    putting(id, newValue)
+                }
+            }
+        }
+    }
+
+    fun get(account: Int, id: Int): ImmutableSearchResponse? {
+        val folder = "$account/$RESULT_RESUME_WATCHING"
+
+        val resume = getKey<DownloadObjects.ResumeWatching>(
+            folder,
+            id.toString(),
+        ) ?: return null
+
+        val headerCache = getKey<DownloadObjects.DownloadHeaderCached>(
+            DOWNLOAD_HEADER_CACHE, resume.parentId.toString()
+        )
+
+        val data = if (headerCache == null) {
+            // We store resume watching data in download header cache
+            // Because downloads automatically pruned outdated download headers we
+            // removed resume watching data. We should restore the data for affected users.
+            val oldData = getKey<DownloadObjects.DownloadHeaderCached>(
+                DOWNLOAD_HEADER_CACHE_BACKUP, resume.parentId.toString()
+            ) ?: return null
+            // Restore data
+            setKey(DOWNLOAD_HEADER_CACHE, resume.parentId.toString(), oldData)
+            oldData
+        } else {
+            headerCache
+        }
+
+        val watchPos = getViewPos(resume.episodeId)
+
+        return ImmutableSearchResponse(
+            name = data.name,
+            apiName = data.apiName,
+            type = data.type,
+            url = data.url,
+            id = id,
+            posterUrl = data.poster,
+            updateTime = data.cacheTime,
+            watchPosition = watchPos?.let { posDur ->
+                ImmutableWatchPosition(
+                    position = posDur.position.milliseconds,
+                    duration = posDur.duration.milliseconds,
+                )
+            },
+            watchEpisode = ImmutableWatchEpisode(
+                episode = resume.episode,
+                season = resume.season,
+                parentId = resume.parentId,
+                episodeId = resume.episodeId,
+                isFromDownload = resume.isFromDownload
+            )
+        )
+    }
+
+    override fun set(account: Int, id: Int, value: ImmutableSearchResponse?) {
+        val folder = "$account/$RESULT_RESUME_WATCHING"
+        if (value == null) {
+            removeKey(folder, id.toString())
+            flow.update { flowValue ->
+                flowValue.edit(account) {
+                    removing(id)
+                }
+            }
+            return
+        }
+        val watchEpisode = value.watchEpisode ?: return
+        setKey(
+            folder,
+            id.toString(),
+            DownloadObjects.ResumeWatching(
+                parentId = watchEpisode.parentId,
+                episode = watchEpisode.episode,
+                episodeId = watchEpisode.episodeId,
+                season = watchEpisode.season,
+                updateTime = unixTimeMS,
+                isFromDownload = watchEpisode.isFromDownload,
+            )
+        )
+        flow.update { flowValue ->
+            flowValue.edit(account) {
+                putting(id, value)
+            }
+        }
+    }
+
+    override suspend fun notifyLoadAccount(account: Int) {
+        val newData = sync(account)
+        flow.update { value ->
+            value.putting(account, newData)
+        }
+    }
+
+    override val flow: MutableStateFlow<PersistentMap<Int, PersistentMap<Int, ImmutableSearchResponse>>> =
+        MutableStateFlow(persistentMapOf())
+
+    fun sync(account: Int): PersistentMap<Int, ImmutableSearchResponse> {
+        val folder = "$account/$RESULT_RESUME_WATCHING/"
+        val keys = getKeys(folder) ?: return persistentMapOf()
+        return keys.mapNotNull { key ->
+            val id = key.removePrefix(folder).toIntOrNull() ?: return@mapNotNull null
+            id to (get(account, id) ?: return@mapNotNull null)
+        }.toMap().toPersistentMap()
+    }
+}
+
+object Bookmarks : PlatformAccountRepository {
+    fun get(account: Int, id: Int): ImmutableSearchResponse? {
+        val watchState = WatchType.fromInternalId(
+            getKey<Int>(
+                "$account/$RESULT_WATCH_STATE",
+                id.toString(),
+                null,
+            )
+        )
+        if (watchState == WatchType.NONE) {
+            return null
+        }
+        val response =
+            getKey<BookmarkedData>("$account/$RESULT_WATCH_STATE_DATA", id.toString())
+                ?: return null
+        return ImmutableSearchResponse(
+            name = response.name,
+            url = response.url,
+            apiName = response.apiName,
+            type = response.type,
+            posterUrl = response.posterUrl,
+            posterHeaders = response.posterHeaders?.toPersistentMap()
+                ?: persistentMapOf(),
+            id = id,
+            quality = response.quality,
+            score = response.score,
+            updateTime = response.latestUpdatedTime,
+            tags = response.tags?.toPersistentList() ?: persistentListOf(),
+            plot = response.plot,
+            syncData = response.syncData?.toPersistentMap() ?: persistentMapOf(),
+            bookmark = watchState.internalId
+        )
+    }
+
+    fun sync(account: Int): PersistentMap<Int, ImmutableSearchResponse> {
+        val folder = "$account/$RESULT_WATCH_STATE/"
+        val keys = getKeys(folder) ?: return persistentMapOf()
+        return keys.mapNotNull { key ->
+            val id = key.removePrefix(folder).toIntOrNull() ?: return@mapNotNull null
+            id to (get(account, id) ?: return@mapNotNull null)
+        }.toMap().toPersistentMap()
+    }
+
+    override val flow: MutableStateFlow<PersistentMap<Int, PersistentMap<Int, ImmutableSearchResponse>>> =
+        MutableStateFlow(persistentMapOf())
+
+    override fun set(
+        account: Int,
+        id: Int,
+        value: ImmutableSearchResponse?
+    ) {
+        val folder = "$account/$RESULT_WATCH_STATE_DATA"
+        val stateFolder = "$account/$RESULT_WATCH_STATE"
+        if (value?.bookmark == null) {
+            removeKey(folder, id.toString())
+            removeKey(stateFolder, id.toString())
+            flow.update { flowValue ->
+                flowValue.edit(account) {
+                    removing(id)
+                }
+            }
+        } else {
+            setKey(
+                stateFolder,
+                id.toString(),
+                value.bookmark!!,
+            )
+            setKey(
+                folder, id.toString(),
+                BookmarkedData(
+                    bookmarkedTime = value.addedTime ?: unixTimeMS,
+                    id = id,
+                    latestUpdatedTime = unixTimeMS,
+                    name = value.name,
+                    url = value.url,
+                    apiName = value.apiName,
+                    type = value.type,
+                    posterUrl = value.posterUrl,
+                    posterHeaders = value.posterHeaders,
+                    year = value.year,
+                    syncData = value.syncData,
+                    plot = value.plot,
+                    tags = value.tags,
+                    score = value.score
+                )
+            )
+
+            flow.update { flowValue ->
+                flowValue.edit(account) {
+                    putting(id, value)
+                }
+            }
+        }
+
+        AccountManager.localListApi.requireLibraryRefresh = true
+    }
+
+    override suspend fun notifyLoadAccount(account: Int) {
+        val newData = sync(account)
+        flow.update { value ->
+            val oldItems = value[account] ?: persistentMapOf()
+
+            /** Keep old Uuid's */
+            val newItems = newData.mutate { edit ->
+                for ((key, response) in edit) {
+                    edit[key] = response.copy(uuid = oldItems[key]?.uuid ?: response.uuid)
+                }
+            }
+            value.putting(account, newItems)
+        }
+    }
+}
+
+object AndroidRepository : PlatformRepository {
     private val waitForLoad = Channel<Unit>(
         capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
@@ -241,88 +482,8 @@ object WaitForPluginHomeRepository : HomeRepository {
         return getApiFromNameNull(name)
     }
 
-    override suspend fun getAllResumeWatching(): List<ImmutableSearchResponse> =
-        withContext(Dispatchers.IO) {
-            val ids = getAllResumeStateIds() ?: return@withContext arrayListOf()
-            return@withContext ids.mapNotNull { id ->
-                val resume = getLastWatched(id) ?: return@mapNotNull null
-
-                val headerCache = getKey<DownloadObjects.DownloadHeaderCached>(
-                    DOWNLOAD_HEADER_CACHE, resume.parentId.toString()
-                )
-
-                val data = if (headerCache == null) {
-                    // We store resume watching data in download header cache
-                    // Because downloads automatically pruned outdated download headers we
-                    // removed resume watching data. We should restore the data for affected users.
-                    val oldData = getKey<DownloadObjects.DownloadHeaderCached>(
-                        DOWNLOAD_HEADER_CACHE_BACKUP, resume.parentId.toString()
-                    ) ?: return@mapNotNull null
-
-                    // Restore data
-                    setKey(DOWNLOAD_HEADER_CACHE, resume.parentId.toString(), oldData)
-                    oldData
-                } else {
-                    headerCache
-                }
-
-                val watchPos = getViewPos(resume.episodeId)
-
-                ImmutableSearchResponse(
-                    name = data.name,
-                    apiName = data.apiName,
-                    type = data.type,
-                    url = data.url,
-                    id = id,
-                    posterUrl = data.poster,
-                    updateTime = data.cacheTime,
-                    watchPosition = watchPos?.let { posDur ->
-                        ImmutableWatchPosition(
-                            position = posDur.position.milliseconds,
-                            duration = posDur.duration.milliseconds,
-                        )
-                    },
-                    watchEpisode = ImmutableWatchEpisode(
-                        episode = resume.episode,
-                        season = resume.season,
-                        parentId = resume.parentId,
-                        episodeId = resume.episodeId,
-                    )
-                )
-            }
-        }
-
-    override suspend fun getAllBookmarks(): Map<Int, List<ImmutableSearchResponse>> =
-        withContext(Dispatchers.IO) {
-            val output = mutableMapOf<Int, ArrayList<ImmutableSearchResponse>>()
-            val keys = DataStoreHelper.getAllWatchStateIds() ?: return@withContext output
-
-            for (id in keys) {
-                val watchState = DataStoreHelper.getResultWatchState(id)
-                if (watchState == WatchType.NONE) {
-                    continue
-                }
-                val response = DataStoreHelper.getBookmarkedData(id) ?: continue
-                val list = output.getOrPut(watchState.internalId) { ArrayList() }
-                list.add(
-                    ImmutableSearchResponse(
-                        name = response.name,
-                        url = response.url,
-                        apiName = response.apiName,
-                        type = response.type,
-                        posterUrl = response.posterUrl,
-                        posterHeaders = response.posterHeaders?.toPersistentMap()
-                            ?: persistentMapOf(),
-                        id = id,
-                        quality = response.quality,
-                        score = response.score,
-                        updateTime = response.latestUpdatedTime
-                    )
-                )
-            }
-
-            return@withContext output
-        }
+    override val continueWatching = ContinueWatching
+    override val bookmarks = Bookmarks
 }
 
 @Composable
@@ -357,18 +518,14 @@ fun Preview() {
                         ), filter = FilterAPI(TvType.entries.toPersistentSet())
                     ),*/
                     //error = Throwable(),
+                    accountIndex = 0,
                     isLoading = false,
-                    bookmarks = SearchableData.from(
-                        persistentMapOf(
-                            1 to ImmutableBookmarkRow(
-                                internalId = 1, row =
-                                    SearchableData.from(
-                                        data = persistentMapOf(1 to ImmutableSearchResponse.previewMovie),
-                                        sortedBy = sortByUuid { it.uuid })
-                            )
-                        ),
-                        sortedBy = sortByInt { it.internalId },
-                        filteredBy = { it.row.data.isNotEmpty() }
+                    bookmarks = persistentMapOf(
+                        0 to SearchableDataState.from(
+                            data = persistentMapOf(1 to ImmutableSearchResponse.previewMovie),
+                            sortedBy = sortByUuid { it.uuid },
+                            state = ImmutableBookmarkSet.zero
+                        )
                     ),
                     hero = SearchableData.from(
                         sortedBy = sortByUuid { it.uuid }, data = persistentMapOf(
@@ -396,12 +553,16 @@ fun Preview() {
                             )
                         )
                     ),
-                    continueWatching = SearchableData.from(
-                        sortedBy = sortByInt { it.id!! }, data = persistentMapOf(
-                            0 to ImmutableSearchResponse.previewMovie,
-                            1 to ImmutableSearchResponse.previewTvSeries
-                        )
-                    ),
+                    continueWatching =
+                        persistentMapOf(
+                            0 to SearchableData.from(
+                                data = persistentMapOf(
+                                    1 to ImmutableSearchResponse.previewMovie,
+                                    2 to ImmutableSearchResponse.previewTvSeries
+                                ),
+                                sortedBy = sortByUuid { it.uuid },
+                            )
+                        ),
                 ), onAction = {})
         }
     }
@@ -449,7 +610,7 @@ object HomeScreen : Screen {
         val db = rememberDatabase()
         val homeViewModel = viewModel {
             HomeViewModel(
-                repository = WaitForPluginHomeRepository, db = db
+                repository = AndroidRepository, db = db
             )
         }
         //HandleReload(homeViewModel::onAction)
@@ -661,19 +822,20 @@ object HomeScreen : Screen {
                 if (!state.isLoading) {
                     item("continue watching") {
                         val continueWatchingEnabled by settings.home.continueWatchingEnabled.collectAsState()
-                        if (state.continueWatching.sorted.isNotEmpty() && continueWatchingEnabled) {
+                        val continueWatching = state.continueWatching[state.accountIndex]
+                        if (continueWatchingEnabled && continueWatching != null && continueWatching.data.isNotEmpty()) {
                             if (isLayout(PHONE or EMULATOR)) {
                                 PhoneResumeRow(
                                     showTitle = true,
                                     title = stringResource(R.string.continue_watching),
-                                    row = state.continueWatching,
+                                    row = continueWatching,
                                     onAction = onAction
                                 )
                             } else {
                                 TvResumeRow(
                                     showTitle = true,
                                     title = stringResource(R.string.continue_watching),
-                                    row = state.continueWatching,
+                                    row = continueWatching,
                                     onAction = onAction
                                 )
                             }
@@ -681,12 +843,20 @@ object HomeScreen : Screen {
                     }
                     item("bookmarks") {
                         val bookmarksEnabled by settings.home.bookmarksEnabled.collectAsState()
-                        if (bookmarksEnabled && state.bookmarks.sorted.isNotEmpty()) {
+                        val bookmarks = state.bookmarks[state.accountIndex]
+
+                        if (bookmarksEnabled && bookmarks != null && bookmarks.state.visibleOrder.isNotEmpty()) {
+                            val activeInternalId = state.bookmarksActive.firstOrNull() ?: 0
                             if (isLayout(PHONE or EMULATOR)) {
-                                PhoneBookmarkRow(data = state.bookmarks, onAction = onAction)
+                                PhoneBookmarkRow(
+                                    activeInternalId = activeInternalId,
+                                    data = bookmarks,
+                                    onAction = onAction
+                                )
                             } else {
                                 TvBookmarkRow(
-                                    data = state.bookmarks,
+                                    activeInternalId = activeInternalId,
+                                    data = bookmarks,
                                     onAction = onAction
                                 )
                             }
@@ -1375,22 +1545,31 @@ object HomeScreen : Screen {
 
     @Composable
     fun PhoneBookmarkRow(
-        data: SearchableData<Int, ImmutableBookmarkRow>,
+        activeInternalId: Int,
+        data: SearchableDataState<Int, ImmutableSearchResponse, ImmutableBookmarkSet>,
         onAction: (HomeAction) -> Unit
     ) {
-        require(data.sorted.isNotEmpty())
-        val pagerState = rememberPagerState { data.sorted.size }
+        val filteredItems = data.state.visibleOrder
+
+        val pagerState = rememberPagerState(
+            initialPage = data.state.visibleOrder.indexOf(activeInternalId).coerceAtLeast(0)
+        ) { filteredItems.size }
         HorizontalTab(
             pagerState = pagerState,
-            size = data.sorted.size,
+            size = filteredItems.size,
             name = {
-                stringResource(bookmarkString(data.sorted[it]))
+                stringResource(bookmarkString(filteredItems[it]))
             },
             containerColor = Color.Transparent,
             edgePadding = MaterialTheme.padding.medium,
             fillWidth = false
         )
-        val focusedInternalId = data.sorted.getOrNull(pagerState.currentPage) ?: data.sorted.last()
+        val focusedInternalId =
+            filteredItems.getOrNull(pagerState.currentPage) ?: filteredItems.last()
+
+        LaunchedEffect(focusedInternalId) {
+            onAction(HomeAction.SetBookmarkSet(persistentSetOf(focusedInternalId)))
+        }
 
         /*LazyRow(
             modifier = Modifier
@@ -1418,26 +1597,26 @@ object HomeScreen : Screen {
             rememberLazyListState(),
             rememberLazyListState(),
             rememberLazyListState(),
+            rememberLazyListState()
         )
 
-        data[focusedInternalId]?.let { bookmarkRow ->
-            PhoneResumeRow(
-                showTitle = false,
-                listState = rows[focusedInternalId],
-                title = stringResource(bookmarkString(focusedInternalId)),
-                row = bookmarkRow.row,
-                onAction = onAction,
-            )
-        }
+        PhoneResumeRow(
+            showTitle = false,
+            listState = rows[activeInternalId],
+            title =
+                stringResource(bookmarkString(activeInternalId)),
+            row = data.internalData,
+            onAction = onAction,
+        )
     }
 
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
     fun TvBookmarkRow(
-        data: SearchableData<Int, ImmutableBookmarkRow>,
+        data: SearchableDataState<Int, ImmutableSearchResponse, ImmutableBookmarkSet>,
+        activeInternalId: Int,
         onAction: (HomeAction) -> Unit
     ) {
-        require(data.sorted.isNotEmpty())
         Column(
             modifier = Modifier.focusGroup(),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium)
@@ -1445,10 +1624,22 @@ object HomeScreen : Screen {
             val pxValue = with(LocalDensity.current) { MaterialTheme.padding.medium.toPx() }
             val newBringIntoViewSpec = remember(pxValue) { LeftAlignedFocusFollower(pxValue) }
 
-            var focusedIndex by rememberSaveable { mutableIntStateOf(0) }
+            var focusedIndex by rememberSaveable {
+                mutableIntStateOf(
+                    data.state.visibleOrder.indexOf(
+                        activeInternalId
+                    ).coerceAtLeast(0)
+                )
+            }
+
             val listState = rememberLazyListState(focusedIndex)
             val scope = rememberCoroutineScope()
-            val focusedInternalId = data.sorted.getOrNull(focusedIndex) ?: data.sorted.last()
+            val filteredItems = data.state.visibleOrder
+
+            val focusedInternalId = filteredItems.getOrNull(focusedIndex) ?: filteredItems.last()
+            LaunchedEffect(focusedInternalId) {
+                onAction(HomeAction.SetBookmarkSet(persistentSetOf(focusedInternalId)))
+            }
 
             CompositionLocalProvider(LocalBringIntoViewSpec provides newBringIntoViewSpec) {
                 val defaultFocusRequester = remember { FocusRequester() }
@@ -1464,7 +1655,7 @@ object HomeScreen : Screen {
                                 hasFocus.value = newFocus.hasFocus
                             }
                     ) {
-                        itemsIndexed(data.sorted, key = { _, i -> i }) { index, internalId ->
+                        itemsIndexed(filteredItems, key = { _, i -> i }) { index, internalId ->
                             Button(
                                 onClick = {
                                     scope.launch {
@@ -1527,14 +1718,29 @@ object HomeScreen : Screen {
                     }
                 }
             }
+
             val rowListState =
-                rememberSaveable(focusedInternalId, saver = LazyListState.Saver) { LazyListState() }
-            data[focusedInternalId]?.let { bookmarkRow ->
+                rememberSaveable(activeInternalId, saver = LazyListState.Saver) { LazyListState() }
+
+            /*val rows = arrayOf(
+                rememberLazyListState(),
+                rememberLazyListState(),
+                rememberLazyListState(),
+                rememberLazyListState(),
+                rememberLazyListState(),
+                rememberLazyListState()
+            )*/
+
+            /**
+             * Key is needed to reset to focus
+             * between two different compositions of different rows.
+             * */
+            key("bookmark id" to activeInternalId) {
                 TvResumeRow(
                     showTitle = false,
                     listState = rowListState,
-                    title = stringResource(bookmarkString(focusedInternalId)),
-                    row = bookmarkRow.row,
+                    title = stringResource(bookmarkString(activeInternalId)),
+                    row = data.internalData,
                     onAction = onAction,
                 )
             }
@@ -1557,7 +1763,7 @@ object HomeScreen : Screen {
             showTitle = showTitle,
             listState = listState,
             items = row.sorted,
-            key = { _, id -> row[id]!!.uuid },
+            key = { _, id -> id },
             transform = { id -> row[id]!! },
             onAction = onAction
         )
@@ -1579,7 +1785,7 @@ object HomeScreen : Screen {
             showTitle = showTitle,
             listState = listState,
             items = row.sorted,
-            key = { _, id -> row[id]!!.uuid },
+            key = { _, id -> id },
             transform = { id -> row[id]!! },
             onAction = onAction
         )
@@ -1623,7 +1829,7 @@ object HomeScreen : Screen {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    fun <T> PhoneRow(
+    fun <T, V : Any> PhoneRow(
         rowName: String,
         isExpandable: Boolean,
         isHorizontal: Boolean,
@@ -1631,7 +1837,7 @@ object HomeScreen : Screen {
         showTitle: Boolean,
         listState: LazyListState = rememberLazyListState(),
         items: PersistentList<T>,
-        key: (Int, T) -> Uuid,
+        key: (Int, T) -> V,
         transform: (T) -> ImmutableSearchResponse,
         onAction: (HomeAction) -> Unit
     ) {
@@ -1729,13 +1935,16 @@ object HomeScreen : Screen {
                                 action = searchAction,
                                 showText = true,
                                 isHorizontal = isHorizontal,
-                                modifier = Modifier.width(
-                                    if (isHorizontal) {
-                                        HORIZONTAL_POSTER_WIDTH
-                                    } else {
-                                        VERTICAL_POSTER_WIDTH
-                                    }
-                                ).focusOutline(), customText = response.watchEpisode?.let { watchEpisode ->
+                                modifier = Modifier
+                                    .width(
+                                        if (isHorizontal) {
+                                            HORIZONTAL_POSTER_WIDTH
+                                        } else {
+                                            VERTICAL_POSTER_WIDTH
+                                        }
+                                    )
+                                    .focusOutline(),
+                                customText = response.watchEpisode?.let { watchEpisode ->
                                     {
                                         CustomText(
                                             response = response,
@@ -1867,7 +2076,7 @@ object HomeScreen : Screen {
 
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
-    fun <T> TvRow(
+    fun <T, V : Any> TvRow(
         rowName: String,
         isExpandable: Boolean,
         isHorizontal: Boolean,
@@ -1875,7 +2084,7 @@ object HomeScreen : Screen {
         showTitle: Boolean,
         listState: LazyListState = rememberLazyListState(),
         items: PersistentList<T>,
-        key: (Int, T) -> Uuid,
+        key: (Int, T) -> V,
         transform: (T) -> ImmutableSearchResponse,
         onAction: (HomeAction) -> Unit
     ) {
@@ -1902,14 +2111,8 @@ object HomeScreen : Screen {
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     val isPreview = LocalInspectionMode.current
-                    var lastFocusResponse by remember {
-                        mutableStateOf(
-                            if (isPreview) {
-                                ImmutableSearchResponse.previewMovie
-                            } else {
-                                null
-                            }
-                        )
+                    var lastFocusIndex by rememberSaveable {
+                        mutableIntStateOf(0)
                     }
                     var hasFocus by remember { mutableStateOf(false) }
                     val shouldLoadMore = remember {
@@ -1928,22 +2131,24 @@ object HomeScreen : Screen {
                         }
                     }
                     val focusRequester = remember { FocusRequester() }
+
                     LazyRow(
                         state = listState,
                         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
                         contentPadding = PaddingValues(horizontal = MaterialTheme.padding.medium),
-                        modifier = Modifier
-                            .onFocusChanged { newFocus ->
-                                hasFocus = newFocus.hasFocus
-                            }
-                            .focusGroup()
-                            .focusRestorer(fallback = focusRequester),
+                        modifier =
+                            Modifier
+                                .onFocusChanged { newFocus ->
+                                    hasFocus = newFocus.hasFocus
+                                }
+                                .focusGroup()
+                                .focusRestorer(focusRequester),
                         verticalAlignment = Alignment.CenterVertically) {
                         itemsIndexed(items, key = key) { index, t ->
                             val response = transform(t)
                             val isFocused =
-                                (hasFocus || isPreview) && lastFocusResponse?.uuid == response.uuid
-                            val isFirstItem = index == 0
+                                (hasFocus || isPreview) && lastFocusIndex == index
+                            val isFirstItem = lastFocusIndex == index
                             SearchResponseItem(
                                 response = response,
                                 action = searchAction,
@@ -1967,7 +2172,7 @@ object HomeScreen : Screen {
                                     }
                                 ).onFocusChanged { newFocus ->
                                     if (newFocus.isFocused) {
-                                        lastFocusResponse = response
+                                        lastFocusIndex = index
                                     }
                                 }.let { modifier ->
                                     if (isFirstItem) {
@@ -1987,7 +2192,7 @@ object HomeScreen : Screen {
                         }
                     }
 
-                    val overlayResponse = lastFocusResponse
+                    val overlayResponse = lastFocusIndex.let(items::getOrNull)?.let(transform)
                     if ((hasFocus || isPreview) && overlayResponse != null) {
                         Row {
                             Spacer(modifier = Modifier.width(MaterialTheme.padding.medium))

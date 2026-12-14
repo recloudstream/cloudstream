@@ -1,18 +1,10 @@
 package com.lagradost.cloudstream4.viewmodels
 
-import androidx.annotation.WorkerThread
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.lagradost.cloudstream3.APIHolder
-import com.lagradost.cloudstream3.APIHolder.unixTimeMS
 import com.lagradost.cloudstream3.ErrorLoadingException
-import com.lagradost.cloudstream3.HomePageResponse
-import com.lagradost.cloudstream3.MainAPI
-import com.lagradost.cloudstream3.MainPageData
-import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.TvType
-import com.lagradost.cloudstream3.cmap
 import com.lagradost.cloudstream4.Database
 import com.lagradost.cloudstream4.compose.ImmutableHomePageList
 import com.lagradost.cloudstream4.compose.ImmutableSearchResponse
@@ -47,6 +39,7 @@ import com.lagradost.cloudstream4.viewmodels.HomeAction.ResultAction
 import com.lagradost.cloudstream4.viewmodels.HomeAction.SearchApi
 import com.lagradost.cloudstream4.viewmodels.HomeAction.SelectApi
 import com.lagradost.cloudstream4.viewmodels.HomeAction.SelectHero
+import com.lagradost.cloudstream4.viewmodels.HomeEffect.*
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
@@ -57,16 +50,12 @@ import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.collections.immutable.toPersistentSet
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
-import java.util.WeakHashMap
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.collections.contains
 import kotlin.uuid.Uuid
 
 
@@ -90,24 +79,76 @@ data class ImmutableBookmarkRow(
 private val orderOfBookmarks = arrayOf(0, 4, 2, 1, 3)
 
 @Immutable
+data class ImmutableBookmarkSet(
+    val bookmarks: IntArray,
+    val visibleOrder: PersistentList<Int>,
+) : DerivedState<ImmutableBookmarkSet, ImmutableSearchResponse> {
+    companion object {
+        val zero = ImmutableBookmarkSet(IntArray(5), visibleOrder = persistentListOf())
+    }
+
+    override fun clearing(): ImmutableBookmarkSet = zero
+
+    override fun adding(value: ImmutableSearchResponse): ImmutableBookmarkSet {
+        val index = value.bookmark ?: return this
+        val newBookmarks = bookmarks.copyOf()
+        newBookmarks[index] += 1
+        return if (newBookmarks[index] == 1) {
+            copy(
+                bookmarks = newBookmarks,
+                visibleOrder = visibleOrder.adding(index)
+                    .sortedBy { orderOfBookmarks.getOrNull(it) ?: 0 }
+                    .toPersistentList()
+            )
+        } else {
+            copy(bookmarks = newBookmarks)
+        }
+    }
+
+    override fun removing(value: ImmutableSearchResponse): ImmutableBookmarkSet {
+        val index = value.bookmark ?: return this
+        val newBookmarks = bookmarks.copyOf()
+        newBookmarks[index] -= 1
+        return if (newBookmarks[index] == 0) {
+            copy(bookmarks = newBookmarks, visibleOrder = visibleOrder.removing(index))
+        } else {
+            copy(bookmarks = newBookmarks)
+        }
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        val other = other as? ImmutableBookmarkSet ?: return false
+        return bookmarks.contentEquals(other.bookmarks)
+    }
+
+    override fun hashCode(): Int {
+        return bookmarks.contentHashCode()
+    }
+}
+
+@Immutable
 data class HomeState(
     val accountIndex: Int = 0,
     val activeApi: String? = null,
     val activeApiUrl: String? = null,
     val isLoading: Boolean = true,
     val error: Throwable? = null,
-    /** Watch internal id -> Map(Item id -> response) */
-    val bookmarks: SearchableData<Int, ImmutableBookmarkRow> = SearchableData.from(
-        data = persistentMapOf(),
-        sortedBy = sortByInt { orderOfBookmarks.getOrNull(it.internalId) ?: it.internalId },
-        filteredBy = { it.row.data.isNotEmpty() }
-    ),
-    /** Item id -> item */
-    val continueWatching: SearchableData<Int, ImmutableSearchResponse> = SearchableData.from(
-        data = persistentMapOf(),
-        sortedBy = sortByLong { -(it.updateTime ?: 0L) },
-        filteredBy = null
-    ),
+    val bookmarksActive: PersistentSet<Int> = persistentSetOf(),
+    /** account -> Item id -> response */
+    val bookmarks: PersistentMap<Int, SearchableDataState<Int, ImmutableSearchResponse, ImmutableBookmarkSet>> = persistentMapOf(),
+    /*SearchableData<Int, ImmutableBookmarkRow> = SearchableData.from(
+           data = persistentMapOf(),
+           sortedBy = sortByInt { orderOfBookmarks.getOrNull(it.internalId) ?: it.internalId },
+           filteredBy = { it.row.data.isNotEmpty() }
+       )*/
+    /** account -> Item id -> response */
+    val continueWatching: PersistentMap<Int, SearchableData<Int, ImmutableSearchResponse>> = persistentMapOf(),
+    /* = SearchableData.from(
+            data = persistentMapOf(),
+            sortedBy = sortByLong { -(it.updateTime ?: 0L) },
+            filteredBy = null
+        )*/
     /**
      * Hero uuid -> hero, this uuid is transient and not related to the response
      * so we use it for randomization
@@ -256,6 +297,7 @@ sealed class HomeAction {
     object OpenApiDialog : HomeAction()
     data class SearchApi(val query: String) : HomeAction()
     data class FilterByTypes(val types: PersistentSet<TvType>) : HomeAction()
+    data class SetBookmarkSet(val internalIds: PersistentSet<Int>) : HomeAction()
 }
 
 sealed class HomeEffect {
@@ -263,102 +305,6 @@ sealed class HomeEffect {
     data class ResultEffect(val data: SearchResponseAction) : HomeEffect()
 }
 
-data class APIRepository(val api: MainAPI) {
-    companion object {
-        // 2 minute timeout to prevent bad extensions/extractors from hogging the resources
-        // No real provider should take longer, so we hard kill them.
-        private const val DEFAULT_TIMEOUT_MS = 120_000L
-        private const val MAX_TIMEOUT_MS = 4 * DEFAULT_TIMEOUT_MS
-        private const val MIN_TIMEOUT_MS = 5_000L
-
-        private fun getTimeout(desiredMs: Long?): Long {
-            return (desiredMs ?: DEFAULT_TIMEOUT_MS).coerceIn(
-                MIN_TIMEOUT_MS,
-                MAX_TIMEOUT_MS
-            )
-        }
-
-        suspend fun <T> request(
-            requestedTimeoutMs: Long?,
-            @WorkerThread work: suspend CoroutineScope.() -> T
-        ): Result<T> =
-            runCatching {
-                withTimeout(getTimeout(requestedTimeoutMs).milliseconds, work)
-            }
-    }
-
-    @WorkerThread
-    @Throws
-    private suspend fun getMainPage(page: Int, data: MainPageData): HomePageResponse? =
-        api.getMainPage(
-            page,
-            MainPageRequest(data.name, data.data, data.horizontalImages)
-        )
-
-
-    @WorkerThread
-    suspend fun load(url: String): Result<ImmutableSearchResponse> = request(api.loadTimeoutMs) {
-        /** TODO Cache! */
-        ImmutableSearchResponse.from(api.load(url) ?: throw ErrorLoadingException("No data"))
-    }
-
-    @WorkerThread
-    suspend fun loadHomepage(rowsRequested: Set<String>): Result<List<HomePageResponse?>> =
-        request(api.getMainPageTimeoutMs) {
-            val delta = api.lastHomepageRequest - unixTimeMS
-            api.lastHomepageRequest = unixTimeMS
-            if (delta > 0) {
-                delay(delta.milliseconds)
-            }
-
-            val pages = api.mainPage.filter { rowsRequested.contains(it.name) }
-
-            if (api.sequentialMainPage) {
-                return@request pages.mapIndexed { index, data ->
-                    if (index > 0) {
-                        delay(api.sequentialMainPageDelay.milliseconds)
-                    }
-                    getMainPage(1, data)
-                }
-            }
-
-            return@request pages.cmap { data ->
-                getMainPage(1, data)
-            }
-        }
-
-    @WorkerThread
-    suspend fun loadHomepage(
-        page: Int,
-        name: String
-    ): Result<List<HomePageResponse?>> = request(api.getMainPageTimeoutMs) {
-        val delta = api.lastHomepageRequest - unixTimeMS
-        api.lastHomepageRequest = unixTimeMS
-        if (delta > 0) {
-            delay(delta.milliseconds)
-        }
-
-        val pages = api.mainPage
-        val requestedData = pages.firstOrNull { it.name == name }
-
-        if (requestedData != null) {
-            return@request listOf(getMainPage(page, requestedData))
-        }
-
-        if (api.sequentialMainPage) {
-            return@request pages.mapIndexed { index, data ->
-                if (index > 0) {
-                    delay(api.sequentialMainPageDelay.milliseconds)
-                }
-                getMainPage(page, data)
-            }
-        }
-
-        return@request pages.cmap { data ->
-            getMainPage(page, data)
-        }
-    }
-}
 
 fun <K, T> PersistentMap<K, T>.edit(key: K, builder: T.() -> T): PersistentMap<K, T> {
     val value = this[key] ?: return this
@@ -374,49 +320,7 @@ data class ImmutableAPI(
     override val uuid: Uuid = Uuid.random()
 ) : UniqueItem
 
-interface HomeRepository {
-    /**
-     * The reason why we have this function in the repository is because
-     * the api might not have been loaded yet, so this function acts as a delay
-     * */
-    suspend fun getApi(name: String): MainAPI?
-    suspend fun getAllResumeWatching(): List<ImmutableSearchResponse>
-    suspend fun getAllBookmarks(): Map<Int, List<ImmutableSearchResponse>>
-
-    companion object {
-        private val uuidMap = WeakHashMap<MainAPI, Uuid>()
-
-        /**
-         * Just makes the uuid a bit more stable for e.g. ui stuff.
-         *
-         * Synchronized as we want weak references (no concurrent weak hashmap exists),
-         * but also no crashes as there is no guarantee on calling thread,
-         * and we are quite sure that there is no hard contention here.
-         * */
-        @Synchronized
-        private fun getSameUuid(api: MainAPI): Uuid {
-            return uuidMap.getOrPut(api) { Uuid.random() }
-        }
-    }
-
-    fun getAllApis(database: Database): List<ImmutableAPI> {
-        val pinnedSet = database.general.pinnedProviders.get()
-        return APIHolder.apis.withLock {
-            APIHolder.apis.map { api ->
-                ImmutableAPI(
-                    uuid = getSameUuid(api),
-                    name = api.name,
-                    language = api.lang,
-                    sourcePlugin = api.sourcePlugin,
-                    supportedTypes = api.supportedTypes.toPersistentSet(),
-                    isPinned = pinnedSet.contains(api.name)
-                )
-            }
-        }
-    }
-}
-
-class HomeViewModel(val repository: HomeRepository, val db: Database) :
+class HomeViewModel(val repository: PlatformRepository, val db: Database) :
     ViewModel(),
     StateContainer<HomeState> by DefaultStateContainer(HomeState()),
     EffectContainer<HomeEffect> by DefaultEffectContainer(), ActionHandler<HomeAction> {
@@ -468,7 +372,7 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
             is ResultAction -> {
                 viewModelScope.launch {
                     postEffect {
-                        HomeEffect.ResultEffect(action.data)
+                        ResultEffect(action.data)
                     }
                 }
             }
@@ -557,6 +461,13 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
                     }
                 }
             }
+
+            is HomeAction.SetBookmarkSet -> {
+                if (state.value.bookmarksActive == action.internalIds) {
+                    return
+                }
+                db.account.home.homeBookmarkedLastList.set(action.internalIds.toIntArray())
+            }
         }
     }
 
@@ -576,6 +487,24 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
         }
     }
 
+    fun setBookmarks(newBookmarksActive: PersistentSet<Int>) {
+        updateState {
+            if (bookmarksActive == newBookmarksActive) {
+                this
+            } else {
+                copy(
+                    bookmarksActive = newBookmarksActive,
+                    bookmarks = bookmarks.mutate { edit ->
+                        for ((key, value) in bookmarks) {
+                            edit[key] = value.filteringBy(
+                                newFilter = { it.bookmark != null && newBookmarksActive.contains(it.bookmark) }
+                            )
+                        }
+                    })
+            }
+        }
+    }
+
     init {
         /** When we select an account, update everything */
         viewModelScope.launch(Dispatchers.IO) {
@@ -589,6 +518,65 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
                     onAction(LoadResumeWatching)
                 }
         }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            db.account.home.homeBookmarkedLastList.changes().collect { newBookmarksActive ->
+                setBookmarks(newBookmarksActive.toSet().toPersistentSet())
+            }
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.bookmarks.flow.distinctUntilChanged().collect { newItems ->
+                updateState {
+                    copy(
+                        bookmarks = bookmarks.mutate { edit ->
+                            val tooMany = edit.keys.subtract(newItems.keys)
+                            for (key in tooMany) {
+                                edit.remove(key)
+                            }
+                            for ((key, value) in newItems) {
+                                edit[key] = edit.getOrPut(key) {
+                                    SearchableDataState.from(
+                                        data = persistentMapOf(),
+                                        state = ImmutableBookmarkSet.zero,
+                                        sortedBy = sortByLong { it.updateTime!! },
+                                        filteredBy = {
+                                            it.bookmark != null && bookmarksActive.contains(
+                                                it.bookmark
+                                            )
+                                        }
+                                    )
+                                }.setTo(value)
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.continueWatching.flow.distinctUntilChanged().collect { items ->
+                updateState {
+                    copy(
+                        continueWatching = continueWatching.mutate { edit ->
+                            val tooMany = edit.keys.subtract(items.keys)
+                            for (key in tooMany) {
+                                edit.remove(key)
+                            }
+                            for ((key, value) in items) {
+                                edit[key] = edit.getOrPut(key) {
+                                    SearchableData.from(
+                                        data = persistentMapOf(),
+                                        sortedBy = sortByLong { -(it.updateTime ?: 0L) },
+                                    )
+                                }.setTo(value)
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
         viewModelScope.launch(Dispatchers.IO) {
             db.account.home.removedRows.changes().distinctUntilChanged().collect { newRowsRemoved ->
                 val currentState = state.value
@@ -795,27 +783,11 @@ class HomeViewModel(val repository: HomeRepository, val db: Database) :
     }
 
     private suspend fun loadBookmarks() = bookmarkDispatcher.launch {
-        val results = repository.getAllBookmarks()
-        val newBookmarks = results.entries.associate { entry ->
-            entry.key to ImmutableBookmarkRow(
-                internalId = entry.key, row = SearchableData.from(
-                    data = entry.value.associateBy { item -> item.id!! }.toPersistentMap(),
-                    sortedBy = sortByLong { it.updateTime!! },
-                    filteredBy = null
-                )
-            )
-        }.toPersistentMap()
-        if (!isActive) return@launch
-        updateState {
-            copy(bookmarks = bookmarks.setTo(newBookmarks))
-        }
+        repository.bookmarks.notifyLoadAccount(state.value.accountIndex)
     }
 
     private suspend fun loadResumeWatching() = resumeDispatcher.launch {
-        val results = repository.getAllResumeWatching()
-        if (!isActive) return@launch
-        val newResumeWatching = results.associateBy { it.id!! }.toPersistentMap()
-        updateState { copy(continueWatching = continueWatching.setTo(newResumeWatching)) }
+        repository.continueWatching.notifyLoadAccount(state.value.accountIndex)
     }
 
     private suspend fun expandRow(name: String) = homepageQuery.launch {
