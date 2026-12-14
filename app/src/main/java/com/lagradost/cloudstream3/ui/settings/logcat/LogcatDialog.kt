@@ -4,6 +4,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +65,7 @@ import java.util.Locale
 fun LogcatDialog(dismiss: () -> Unit) {
     val list = remember { mutableStateOf(persistentListOf<LogcatItem>()) }
     var isLoading by remember { mutableStateOf(true) }
+    var searchQuery by remember { mutableStateOf("") }
     LaunchedEffect(dismiss) {
         try {
             isLoading = true
@@ -72,6 +87,17 @@ fun LogcatDialog(dismiss: () -> Unit) {
             isLoading = false
         }
     }
+    val filteredList = remember(list.value, searchQuery) {
+        if (searchQuery.isBlank()) {
+            list.value
+        } else {
+            list.value.filter { item ->
+                item.message.contains(searchQuery, ignoreCase = true) ||
+                        item.tag.contains(searchQuery, ignoreCase = true) ||
+                        item.level?.identifier?.contains(searchQuery, ignoreCase = true) == true
+            }.toPersistentList()
+        }
+    }
     val (dismissFocus, confirmFocus) = remember { FocusRequester.createRefs() }
 
     val context = LocalContext.current
@@ -79,9 +105,60 @@ fun LogcatDialog(dismiss: () -> Unit) {
     AlertDialog(
         containerColor = MaterialTheme.colorScheme.background,
         onDismissRequest = dismiss,
-        title = {
-            Text(text = stringResource(R.string.log_cat))
+                title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(text = stringResource(R.string.log_cat))
+
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 14.sp
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 14.dp),
+                    decorationBox = { innerTextField ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        text = "Search...",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        fontSize = 14.sp
+                                    )
+                                }
+                                innerTextField()
+                            }
+                            if (searchQuery.isNotEmpty()) {
+                                Text(
+                                    text = "✕",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier
+                                        .clickable { searchQuery = "" }
+                                        .padding(start = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                )
+            }
         },
+
         text = {
             if (isLoading) {
                 LinearProgressIndicator(
@@ -96,11 +173,15 @@ fun LogcatDialog(dismiss: () -> Unit) {
                     end = confirmFocus
                 }
             ) {
-                items(items = list.value, key = { item -> item.uuid }) { item ->
-                    LogcatItem(item, modifier = Modifier.focusProperties {
-                        start = dismissFocus
-                        end = confirmFocus
-                    })
+                                items(items = filteredList, key = { item -> item.uuid }) { item ->
+                    LogcatItem(
+                        item = item,
+                        searchQuery = searchQuery,
+                        modifier = Modifier.focusProperties {
+                            start = dismissFocus
+                            end = confirmFocus
+                        }
+                    )
                 }
             }
         },
@@ -125,7 +206,7 @@ fun LogcatDialog(dismiss: () -> Unit) {
                             ).openNew()
                             fileStream.bufferedWriter()
                                 .use { writer ->
-                                    list.value.forEach {
+                                    filteredList.forEach {
                                         writer.write(it.toString())
                                         writer.write("\n\n")
                                     }
@@ -142,7 +223,7 @@ fun LogcatDialog(dismiss: () -> Unit) {
             WhiteButton(text = stringResource(R.string.sort_copy)) {
                 clipboardHelper(
                     txt("Logcat"),
-                    list.value.joinToString(separator = "\n\n") { it.toString() }
+                    filteredList.joinToString(separator = "\n\n") { it.toString() }
                 )
             }
             WhiteButton(text = stringResource(R.string.sort_clear)) {
@@ -166,16 +247,24 @@ fun LogcatDialog(dismiss: () -> Unit) {
 }
 
 @Composable
-fun LogcatItem(item: LogcatItem, modifier: Modifier = Modifier) {
+fun LogcatItem(
+    item: LogcatItem,
+    searchQuery: String = "",
+    modifier: Modifier = Modifier
+) {
     Row(modifier = Modifier.fillMaxWidth()) {
         item.level?.identifier?.let { value ->
-            LogBoxWhite(value)
+            LogBoxWhite(value, highlight = searchQuery)
         }
         LogBoxBlack(item.date.toHumanReadable())
-        LogBoxBlack(item.tag)
+        LogBoxBlack(item.tag, highlight = searchQuery)
     }
 
-    LogText(level = item.level, message = item.message, modifier = modifier, onClick = {
-        clipboardHelper(txt("Logcat"), item.toString())
-    })
+    LogText(
+        level = item.level,
+        message = item.message,
+        modifier = modifier,
+        highlight = searchQuery,
+        onClick = { clipboardHelper(txt("Logcat"), item.toString()) }
+    )
 }
