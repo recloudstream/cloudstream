@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +48,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -86,6 +88,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -118,6 +121,7 @@ import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.metaproviders.TmdbProvider
 import com.lagradost.cloudstream3.mvvm.Resource
@@ -164,6 +168,7 @@ import com.lagradost.cloudstream4.compose.Screen
 import com.lagradost.cloudstream4.compose.SearchResponseAction
 import com.lagradost.cloudstream4.compose.SearchResponseItem
 import com.lagradost.cloudstream4.compose.SearchResponseOperation
+import com.lagradost.cloudstream4.compose.TV
 import com.lagradost.cloudstream4.compose.VERTICAL_ASPECT_RATIO
 import com.lagradost.cloudstream4.compose.WhiteButton
 import com.lagradost.cloudstream4.compose.WhiteFilterChip
@@ -198,6 +203,7 @@ import com.lagradost.cloudstream4.viewmodels.HomeState
 import com.lagradost.cloudstream4.viewmodels.HomeViewModel
 import com.lagradost.cloudstream4.viewmodels.ImmutableBookmarkSet
 import com.lagradost.cloudstream4.viewmodels.ImmutableHero
+import com.lagradost.cloudstream4.viewmodels.ImmutableResponsePopup
 import com.lagradost.cloudstream4.viewmodels.PlatformAccountRepository
 import com.lagradost.cloudstream4.viewmodels.PlatformRepository
 import com.lagradost.cloudstream4.viewmodels.SelectAPIDialog
@@ -212,7 +218,6 @@ import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
-import kotlinx.collections.immutable.putAll
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.channels.BufferOverflow
@@ -647,6 +652,312 @@ object HomeScreen : Screen {
         Content(state = state, onAction = homeViewModel::onAction)
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    fun ResponsePopup(popup: ImmutableResponsePopup, onAction: (HomeAction) -> Unit) {
+        if (isLayout(TV or EMULATOR)) {
+            AlertDialog(
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+                onDismissRequest = {
+                    onAction(HomeAction.DismissDialog)
+                },
+                confirmButton = {},
+                dismissButton = {},
+                title = {},
+                text = {
+                    ResponsePopupContent(state = popup, onAction = onAction, onDismissRequest = {
+                        onAction(HomeAction.DismissDialog)
+                    })
+                }
+            )
+        } else {
+            val sheetState = rememberBottomSheetState(SheetValue.Hidden)
+            ModalBottomSheet(
+                onDismissRequest = {
+                    onAction(HomeAction.DismissDialog)
+                },
+                containerColor = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                dragHandle = {},
+                sheetState = sheetState,
+            ) {
+                val scope = rememberCoroutineScope()
+                ResponsePopupContent(state = popup, onAction = onAction, onDismissRequest = {
+                    scope.launch {
+                        sheetState.hide()
+                        onAction(HomeAction.DismissDialog)
+                    }
+                })
+            }
+        }
+    }
+
+    @Composable
+    fun IconTextButton(
+        modifier: Modifier = Modifier,
+        onClick: () -> Unit,
+        icon: Painter,
+        text: String,
+        loading: Boolean = false,
+    ) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .rounded()
+                .clickable(
+                    onClick = onClick,
+                )
+                .padding(horizontal = MaterialTheme.padding.small),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .padding(2.dp),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    strokeWidth = 3.0.dp
+                )
+            } else {
+                Icon(painter = icon, contentDescription = null)
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(MaterialTheme.padding.medium)
+            )
+        }
+    }
+
+    @Composable
+    fun ResponsePopupContent(
+        state: ImmutableResponsePopup,
+        onAction: (HomeAction) -> Unit,
+        onDismissRequest: () -> Unit
+    ) {
+        val response = state.response
+
+        var descriptionDialogShown by remember { mutableStateOf(false) }
+        val plot = response.plot
+        if (descriptionDialogShown && plot != null) {
+            AlertDialog(
+                containerColor = MaterialTheme.colorScheme.background,
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+                onDismissRequest = {
+                    descriptionDialogShown = false
+                },
+                title = {
+                    Text(text = response.name)
+                },
+                text = {
+                    Text(
+                        color = MaterialTheme.colorScheme.onBackground,
+                        text = plot.html(),
+                        modifier = Modifier.verticalScroll(rememberScrollState())
+                    )
+                },
+                confirmButton = {},
+                dismissButton = {})
+        }
+
+        Column(
+            modifier = Modifier.padding(top = MaterialTheme.padding.large),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = MaterialTheme.padding.large),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)
+            ) {
+                AsyncImage(
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .width(width = 50.dp)
+                        .height(height = 75.dp)
+                        .rounded()
+                        .clickable {
+                            onAction(
+                                HomeAction.ResultAction(
+                                    SearchResponseAction(
+                                        response = state.response,
+                                        operation = SearchResponseOperation.Open
+                                    )
+                                )
+                            )
+                            onDismissRequest()
+                        },
+                    model = response.imageRequest(),
+                    contentDescription = stringResource(R.string.poster_image),
+                )
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(
+                        space = MaterialTheme.padding.extraSmall,
+                        alignment = Alignment.CenterVertically
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 75.dp)
+                        .rounded()
+                        .clickable(onClick = {
+                            //descriptionDialogShown = true
+                            onAction(
+                                HomeAction.ResultAction(
+                                    SearchResponseAction(
+                                        response = state.response,
+                                        operation = SearchResponseOperation.Open
+                                    )
+                                )
+                            )
+                            onDismissRequest()
+                        })
+                        .padding(MaterialTheme.padding.small),
+                ) {
+                    Text(
+                        text = response.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 2
+                    )
+
+                    FlowRow(
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(
+                            space = MaterialTheme.padding.small
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                        maxLines = 1,
+                    ) {
+                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                            val contentRating = response.contentRating
+                            val tvType = response.type
+
+                            if (contentRating != null) {
+                                Text(
+                                    text = contentRating,
+                                    modifier = Modifier
+                                        .rounded()
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .padding(
+                                            vertical = MaterialTheme.padding.extraSmall,
+                                            horizontal = MaterialTheme.padding.small
+                                        )
+                                )
+                            }
+
+                            if (tvType != null) {
+                                Text(text = stringResource(tvType.toStringRes()))
+                            }
+                            if (state.response.year != null) {
+                                Text(text = state.response.year.toString())
+                            }
+
+                            StarText(state.response.score)
+                        }
+                    }
+
+                    /*if (!response.synopsis.isNullOrBlank()) {
+                        Text(
+                            text = response.synopsis.html(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }*/
+                }
+            }
+
+            val modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium)
+            Column {
+                if (!plot.isNullOrBlank()) {
+                    Text(
+                        text = plot.html(),
+                        modifier = Modifier
+                            .padding(
+                                horizontal = MaterialTheme.padding.medium,
+                            )
+                            .rounded()
+                            .clickable {
+                                descriptionDialogShown = true
+                            }
+                            .padding(MaterialTheme.padding.small),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 6,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                val bookmark = state.response.bookmark
+                if(bookmark != null) {
+                    IconTextButton(
+                        modifier = modifier,
+                        onClick = {
+                            /*onAction(
+                                HomeAction.ResultAction(
+                                    SearchResponseAction(
+                                        response = state.response,
+                                        operation = SearchResponseOperation.Open
+                                    )
+                                )
+                            )*/
+                        },
+                        icon = painterResource(if (bookmark == -1) R.drawable.bookmark_add else R.drawable.bookmark_added),
+                        text = stringResource(if (bookmark == -1) R.string.action_add_to_bookmarks else bookmarkString(bookmark)),
+                    )
+                }
+
+
+                /*if (!response.synopsis.isNullOrBlank()) {
+                    IconTextButton2(
+                        modifier = modifier,
+                        onClick = {
+                            descriptionDialogShown = true
+                        },
+                        icon = painterResource(R.drawable.description),
+                        text = stringResource(R.string.synopsis),
+                    )
+                }*/
+
+                IconTextButton(
+                    modifier = modifier,
+                    onClick = {
+                        onAction(
+                            HomeAction.ResultAction(
+                                SearchResponseAction(
+                                    response = state.response,
+                                    operation = SearchResponseOperation.Open
+                                )
+                            )
+                        )
+                        onDismissRequest()
+                    },
+                    icon = painterResource(R.drawable.movie_info_24px),
+                    text = stringResource(R.string.home_more_info),
+                )
+
+                /*IconTextButton(
+                    modifier = modifier,
+                    onClick = {
+                        onAction(
+                            ResultPageAction.ResultAction(
+                                SearchResponseAction(
+                                    response = response,
+                                    operation = SearchResponseOperation.Stream
+                                )
+                            )
+                        )
+                    },
+                    icon = painterResource(R.drawable.play_circle),
+                    text = if (response.isImported) stringResource(R.string.read) else stringResource(
+                        R.string.stream_read
+                    ),
+                    loading = response.generating
+                )*/
+            }
+        }
+    }
+
+
     @Composable
     fun FloatingActionButton(
         state: HomeState,
@@ -713,6 +1024,9 @@ object HomeScreen : Screen {
 
     @Composable
     fun Content(state: HomeState, onAction: (HomeAction) -> Unit) {
+        state.popup?.let { popup ->
+            ResponsePopup(popup = popup, onAction = onAction)
+        }
         val fabExpanded = remember { mutableStateOf(true) }
 
         // Remove bottom inserts because that is already done by bottom bar
@@ -1149,21 +1463,7 @@ object HomeScreen : Screen {
                                 else -> {}
                             }
                         }
-                        hero.response.score?.toStringNull(minScore = 0.1, maxScore = 10)
-                            ?.let { score ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(text = score)
-                                    Spacer(Modifier.width(MaterialTheme.padding.extraSmall * 0.5f))
-                                    Icon(
-                                        painter = org.jetbrains.compose.resources.painterResource(
-                                            Res.drawable.star_filled
-                                        ),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onBackground,
-                                        modifier = Modifier.height(14.dp)
-                                    )
-                                }
-                            }
+                        StarText(hero.response.score)
                         hero.response.tags.take(10).forEach { tag ->
                             Text(
                                 style = MaterialTheme.typography.bodyMedium,
@@ -1446,18 +1746,7 @@ object HomeScreen : Screen {
                             else -> {}
                         }
                     }
-                    hero.response.score?.toStringNull(minScore = 0.1, maxScore = 10)?.let { score ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = score)
-                            Spacer(Modifier.width(MaterialTheme.padding.extraSmall * 0.5f))
-                            Icon(
-                                painter = org.jetbrains.compose.resources.painterResource(Res.drawable.star_filled),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.height(14.dp)
-                            )
-                        }
-                    }
+                    StarText(hero.response.score)
 
                     hero.response.tags.take(10).forEach { tag ->
                         Tag(tag)
@@ -1474,6 +1763,21 @@ object HomeScreen : Screen {
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
+            }
+        }
+    }
+    @Composable
+    fun StarText(score: Score?) {
+        score?.toStringNull(minScore = 0.1, maxScore = 10)?.let { score ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = score)
+                Spacer(Modifier.width(MaterialTheme.padding.extraSmall * 0.5f))
+                Icon(
+                    painter = org.jetbrains.compose.resources.painterResource(Res.drawable.star_filled),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.height(14.dp)
+                )
             }
         }
     }
@@ -1561,8 +1865,8 @@ object HomeScreen : Screen {
          * it refocused on the last instead of crashing
          * */
         LaunchedEffect(filteredItems.size) {
-            if(pagerState.currentPage >= filteredItems.size) {
-                pagerState.scrollToPage(filteredItems.size-1)
+            if (pagerState.currentPage >= filteredItems.size) {
+                pagerState.scrollToPage(filteredItems.size - 1)
             }
         }
 
@@ -1944,7 +2248,7 @@ object HomeScreen : Screen {
                             val response = transform(t)
                             SearchResponseItem(
                                 response = response,
-                                action = searchAction,
+                                onAction = searchAction,
                                 showText = true,
                                 isHorizontal = isHorizontal,
                                 modifier = Modifier
@@ -2052,7 +2356,7 @@ object HomeScreen : Screen {
                         val isFirstItem = index == 0
                         SearchResponseItem(
                             response = response,
-                            action = searchAction,
+                            onAction = searchAction,
                             showText = true,
                             isHorizontal = isHorizontal,
                             modifier = Modifier.width(
@@ -2163,7 +2467,7 @@ object HomeScreen : Screen {
                             val isFirstItem = lastFocusIndex == index
                             SearchResponseItem(
                                 response = response,
-                                action = searchAction,
+                                onAction = searchAction,
                                 showText = false,
                                 isHorizontal = isHorizontal,
                                 modifier = Modifier.width(
@@ -2231,7 +2535,7 @@ object HomeScreen : Screen {
                                         }
                                     },
                                     response = overlayResponse,
-                                    action = searchAction,
+                                    onAction = searchAction,
                                     innerModifier = Modifier.whiteOutline(hasFocus = true),
                                     showText = true,
                                     clickable = false,

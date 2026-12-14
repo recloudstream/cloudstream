@@ -43,6 +43,7 @@ import com.lagradost.cloudstream4.viewmodels.PlatformAccountRepository
 import com.lagradost.cloudstream4.viewmodels.PlatformRepository
 import com.mihon.material.padding
 import kotlinx.collections.immutable.PersistentMap
+import kotlinx.coroutines.flow.Flow
 import org.jetbrains.compose.resources.painterResource
 
 object TestPlugin : BasePlugin() {
@@ -57,19 +58,38 @@ object NoWaitHomeRepository : PlatformRepository {
     override suspend fun getApi(name: String): MainAPI? =
         getApiFromNameNull(name)
 
-    override val continueWatching = object : PlatformAccountRepository<>
-    override val bookmarks = object : PlatformAccountRepository<Pair<Int,ImmutableSearchResponse>> {
-        override fun get(account: Int, id: Int): Pair<Int,ImmutableSearchResponse>? {
+    override val continueWatching = object : PlatformAccountRepository {
+        override fun set(
+            account: Int,
+            id: Int,
+            value: ImmutableSearchResponse?
+        ) {
             TODO("Not yet implemented")
         }
 
-        override fun set(account: Int, id: Int, value: Pair<Int,ImmutableSearchResponse>?) {
+        override suspend fun notifyLoadAccount(account: Int) {
             TODO("Not yet implemented")
         }
 
-        override fun sync(account: Int): PersistentMap<Int, Pair<Int,ImmutableSearchResponse>> {
+        override val flow: Flow<PersistentMap<Int, PersistentMap<Int, ImmutableSearchResponse>>>
+            get() = TODO("Not yet implemented")
+
+    }
+    override val bookmarks = object : PlatformAccountRepository {
+        override fun set(
+            account: Int,
+            id: Int,
+            value: ImmutableSearchResponse?
+        ) {
             TODO("Not yet implemented")
         }
+
+        override suspend fun notifyLoadAccount(account: Int) {
+            TODO("Not yet implemented")
+        }
+
+        override val flow: Flow<PersistentMap<Int, PersistentMap<Int, ImmutableSearchResponse>>>
+            get() = TODO("Not yet implemented")
     }
 
     override fun getAllApis(database: Database): List<ImmutableAPI> = emptyList()
@@ -164,7 +184,7 @@ object HomeScreen : Screen {
                 items(items = row.items, key = { item -> item.uuid }) { response ->
                     SearchResponseItem(
                         response = response,
-                        action = searchAction,
+                        onAction = searchAction,
                         modifier = Modifier.width(120.dp),
                         isHorizontal = row.isHorizontalImages
                     )

@@ -9,6 +9,7 @@ import com.lagradost.cloudstream4.Database
 import com.lagradost.cloudstream4.compose.ImmutableHomePageList
 import com.lagradost.cloudstream4.compose.ImmutableSearchResponse
 import com.lagradost.cloudstream4.compose.SearchResponseAction
+import com.lagradost.cloudstream4.compose.SearchResponseOperation
 import com.lagradost.cloudstream4.state.ActionHandler
 import com.lagradost.cloudstream4.state.DefaultEffectContainer
 import com.lagradost.cloudstream4.state.DefaultStateContainer
@@ -71,12 +72,6 @@ data class ImmutableHero(
     override val uuid: Uuid = Uuid.random()
 ) : UniqueItem
 
-@Immutable
-data class ImmutableBookmarkRow(
-    val internalId: Int,
-    val row: SearchableData<Int, ImmutableSearchResponse>,
-)
-
 /** Remaps the order of bookmarks to a more natural sort order */
 private val orderOfBookmarks = arrayOf(0, 4, 2, 1, 3)
 
@@ -130,7 +125,15 @@ data class ImmutableBookmarkSet(
 }
 
 @Immutable
+data class ImmutableResponsePopup(
+    val response : ImmutableSearchResponse,
+    val isLoading : Boolean ,
+    val error : Throwable? = null,
+)
+
+@Immutable
 data class HomeState(
+    val popup : ImmutableResponsePopup? = null,
     val accountIndex: Int = 0,
     val activeApi: String? = null,
     val activeApiUrl: String? = null,
@@ -373,11 +376,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
             }
 
             is ResultAction -> {
-                viewModelScope.launch {
-                    postEffect {
-                        ResultEffect(action.data)
-                    }
-                }
+                resultAction(action.data)
             }
 
             is SelectHero -> {
@@ -391,7 +390,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
             }
 
             DismissDialog -> {
-                updateState { copy(selectAPIDialog = null, error = null) }
+                updateState { copy(selectAPIDialog = null, error = null, popup = null) }
             }
 
             Reload -> {
@@ -470,6 +469,29 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
                     return
                 }
                 db.account.home.homeBookmarkedLastList.set(action.internalIds.toIntArray())
+            }
+        }
+    }
+
+    fun resultAction(action: SearchResponseAction) {
+        when(action.operation) {
+            SearchResponseOperation.Open,SearchResponseOperation.OpenInBrowser -> {
+                viewModelScope.launch {
+                    postEffect {
+                        ResultEffect(action)
+                    }
+                }
+            }
+            SearchResponseOperation.Metadata -> {
+                if(action.response.id != null) {
+                    updateState {
+                        copy(popup = ImmutableResponsePopup(
+                            response = action.response,
+                            isLoading = false,
+                            error = null
+                        ))
+                    }
+                }
             }
         }
     }

@@ -52,11 +52,9 @@ import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.arrow_downward
-import com.lagradost.cloudstream4.generated.resources.error
 import com.lagradost.cloudstream4.generated.resources.no_results_found
 import com.lagradost.cloudstream4.generated.resources.poster
 import com.lagradost.cloudstream4.generated.resources.poster_horizontal
-import com.lagradost.cloudstream4.generated.resources.star
 import com.lagradost.cloudstream4.generated.resources.star_filled
 import com.lagradost.cloudstream4.theme.CloudStreamPreviewTheme
 import com.mihon.material.padding
@@ -86,7 +84,7 @@ private fun Preview() {
                 dubStatus = persistentSetOf(),
                 episodes = persistentMapOf(),
                 language = null
-            ), isHorizontal = false, action = {})
+            ), isHorizontal = false, onAction = {})
     }
 }
 
@@ -96,7 +94,7 @@ const val VERTICAL_ASPECT_RATIO: Float = 0.63f
 @Composable
 fun SearchResponseItem(
     response: ImmutableSearchResponse,
-    action: (SearchResponseAction) -> Unit,
+    onAction: (SearchResponseAction) -> Unit,
     isHorizontal: Boolean,
     modifier: Modifier = Modifier,
     innerModifier: Modifier = Modifier,
@@ -116,16 +114,18 @@ fun SearchResponseItem(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = {
-                    action(
+                    onAction(
                         SearchResponseAction(
                             response = response,
                             operation = SearchResponseOperation.Open
                         )
                     )
                 }, onLongClick = {
-                    SearchResponseAction(
-                        response = response,
-                        operation = SearchResponseOperation.Metadata
+                    onAction(
+                        SearchResponseAction(
+                            response = response,
+                            operation = SearchResponseOperation.Metadata
+                        )
                     )
                 })
             .rounded(),
@@ -151,7 +151,7 @@ fun SearchResponseItem(
                 ),
             contentAlignment = Alignment.BottomStart
         ) {
-            if(customImage != null) {
+            if (customImage != null) {
                 customImage()
             } else {
                 AsyncImage(
@@ -325,7 +325,7 @@ fun SearchResponseGrid(
             }) { response ->
             SearchResponseItem(
                 response = response,
-                action = searchAction,
+                onAction = searchAction,
                 isHorizontal = false,
                 modifier = Modifier
                     .animateItem()
