@@ -763,31 +763,47 @@ object HomeScreen : Screen {
         text: String,
         loading: Boolean = false,
     ) {
+        var hasFocus by remember { mutableStateOf(false) }
         Row(
             modifier = modifier
                 .fillMaxWidth()
                 .rounded()
+                .let { modifier ->
+                    if (hasFocus) {
+                        modifier.background(MaterialTheme.colorScheme.onBackground)
+                    } else {
+                        modifier
+                    }
+                }
+                .onFocusChanged { newFocus ->
+                    hasFocus = newFocus.hasFocus
+                }
                 .clickable(
                     onClick = onClick,
                 )
                 .padding(horizontal = MaterialTheme.padding.small),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val tint = if (hasFocus) {
+                MaterialTheme.colorScheme.background
+            } else {
+                MaterialTheme.colorScheme.onBackground
+            }
             if (loading) {
                 CircularProgressIndicator(
                     modifier = Modifier
                         .size(24.dp)
                         .padding(2.dp),
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = tint,
                     strokeWidth = 3.0.dp
                 )
             } else {
-                Icon(painter = icon, contentDescription = null)
+                Icon(painter = icon, contentDescription = null, tint = tint)
             }
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = tint,
                 modifier = Modifier.padding(MaterialTheme.padding.medium)
             )
         }
@@ -840,16 +856,22 @@ object HomeScreen : Screen {
                         .width(width = 50.dp)
                         .height(height = 75.dp)
                         .rounded()
-                        .clickable {
-                            onAction(
-                                HomeAction.ResultAction(
-                                    SearchResponseAction(
-                                        response = state.response,
-                                        operation = SearchResponseOperation.Open
+                        .let { modifier ->
+                            if (isLayout(TV)) {
+                                modifier
+                            } else {
+                                modifier.clickable {
+                                    onAction(
+                                        HomeAction.ResultAction(
+                                            SearchResponseAction(
+                                                response = state.response,
+                                                operation = SearchResponseOperation.Open
+                                            )
+                                        )
                                     )
-                                )
-                            )
-                            onDismissRequest()
+                                    onDismissRequest()
+                                }
+                            }
                         },
                     model = response.imageRequest(),
                     contentDescription = stringResource(R.string.poster_image),
@@ -864,18 +886,23 @@ object HomeScreen : Screen {
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 75.dp)
                         .rounded()
-                        .clickable(onClick = {
-                            //descriptionDialogShown = true
-                            onAction(
-                                HomeAction.ResultAction(
-                                    SearchResponseAction(
-                                        response = state.response,
-                                        operation = SearchResponseOperation.Open
+                        .let { modifier ->
+                            if (isLayout(TV)) {
+                                modifier
+                            } else {
+                                modifier.clickable(onClick = {
+                                    onAction(
+                                        HomeAction.ResultAction(
+                                            SearchResponseAction(
+                                                response = state.response,
+                                                operation = SearchResponseOperation.Open
+                                            )
+                                        )
                                     )
-                                )
-                            )
-                            onDismissRequest()
-                        })
+                                    onDismissRequest()
+                                })
+                            }
+                        }
                         .padding(MaterialTheme.padding.small),
                 ) {
                     Text(
@@ -941,6 +968,7 @@ object HomeScreen : Screen {
                             horizontal = MaterialTheme.padding.medium,
                         )
                         .rounded()
+                        .focusOutline()
                         .clickable {
                             descriptionDialogShown = true
                         }
@@ -1063,8 +1091,22 @@ object HomeScreen : Screen {
                 text = text,
             )
 
+            if (watchEpisode != null) {
+                IconTextButton(
+                    modifier = modifier,
+                    onClick = {
+                        onAction(HomeAction.RemoveWatching(state.response))
+                        onDismissRequest()
+                    },
+                    icon = painterResource(R.drawable.cancel),
+                    text = stringResource(R.string.action_remove_from_watched),
+                )
+            }
+
+            val focusRequester = remember { FocusRequester() }
+
             IconTextButton(
-                modifier = modifier,
+                modifier = modifier.focusRequester(focusRequester),
                 onClick = {
                     onAction(
                         HomeAction.ResultAction(
@@ -1079,19 +1121,10 @@ object HomeScreen : Screen {
                 icon = painterResource(R.drawable.info),
                 text = stringResource(R.string.home_more_info),
             )
-
-            if (watchEpisode != null) {
-                IconTextButton(
-                    modifier = modifier,
-                    onClick = {
-                        onAction(HomeAction.RemoveWatching(state.response))
-                        onDismissRequest()
-                    },
-                    icon = painterResource(R.drawable.cancel),
-                    text = stringResource(R.string.action_remove_from_watched),
-                )
-            }
-            if(isLayout(TV or EMULATOR)) {
+            if (isLayout(TV or EMULATOR)) {
+                LaunchedEffect(Unit) {
+                    focusRequester.requestFocus()
+                }
                 Spacer(Modifier.height(MaterialTheme.padding.large))
             }
 
@@ -2589,7 +2622,7 @@ object HomeScreen : Screen {
         val pxValue = with(LocalDensity.current) { MaterialTheme.padding.medium.toPx() }
         val newBringIntoViewSpec = remember(pxValue) { LeftAlignedFocusFollower(pxValue) }
         CompositionLocalProvider(LocalBringIntoViewSpec provides newBringIntoViewSpec) {
-            Column(modifier = Modifier.animateContentSize()) {
+            Column {
                 if (showTitle) {
                     Text(
                         text = rowName,
@@ -2645,6 +2678,7 @@ object HomeScreen : Screen {
                                 response = response,
                                 onAction = searchAction,
                                 showText = false,
+                                useCustomClickable = true,
                                 isHorizontal = isHorizontal,
                                 modifier = Modifier
                                     .width(
@@ -2677,7 +2711,6 @@ object HomeScreen : Screen {
                                             modifier
                                         }
                                     }
-                                    .animateItem()
                             )
                         }
                         if (isLoading) {
