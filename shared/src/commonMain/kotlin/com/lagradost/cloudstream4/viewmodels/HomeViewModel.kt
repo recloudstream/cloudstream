@@ -74,6 +74,7 @@ data class ImmutableHero(
 
 /** Remaps the order of bookmarks to a more natural sort order */
 private val orderOfBookmarks = arrayOf(0, 4, 2, 1, 3)
+const val BOOKMARK_COUNT: Int = 5
 
 @Immutable
 data class ImmutableBookmarkSet(
@@ -81,7 +82,7 @@ data class ImmutableBookmarkSet(
     val visibleOrder: PersistentList<Int>,
 ) : DerivedState<ImmutableBookmarkSet, ImmutableSearchResponse> {
     companion object {
-        val zero = ImmutableBookmarkSet(IntArray(5), visibleOrder = persistentListOf())
+        val zero = ImmutableBookmarkSet(IntArray(BOOKMARK_COUNT), visibleOrder = persistentListOf())
     }
 
     override fun clearing(): ImmutableBookmarkSet = zero
@@ -126,14 +127,14 @@ data class ImmutableBookmarkSet(
 
 @Immutable
 data class ImmutableResponsePopup(
-    val response : ImmutableSearchResponse,
-    val isLoading : Boolean ,
-    val error : Throwable? = null,
+    val response: ImmutableSearchResponse,
+    val isLoading: Boolean,
+    val error: Throwable? = null,
 )
 
 @Immutable
 data class HomeState(
-    val popup : ImmutableResponsePopup? = null,
+    val popup: ImmutableResponsePopup? = null,
     val accountIndex: Int = 0,
     val activeApi: String? = null,
     val activeApiUrl: String? = null,
@@ -290,6 +291,8 @@ data class SelectAPIDialog(
 @Immutable
 sealed class HomeAction {
     data class ResultAction(val data: SearchResponseAction) : HomeAction()
+    data class SetBookmark(val response: ImmutableSearchResponse) : HomeAction()
+    data class RemoveWatching(val response: ImmutableSearchResponse) : HomeAction()
     data class SelectApi(val apiName: String?) : HomeAction()
     data class RemovePin(val name: String) : HomeAction()
     data class AddPin(val name: String) : HomeAction()
@@ -337,6 +340,14 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
 
     override fun onAction(action: HomeAction) {
         when (action) {
+            is HomeAction.RemoveWatching -> {
+                repository.continueWatching.set(
+                    state.value.accountIndex,
+                    action.response.id ?: return,
+                    null,
+                )
+            }
+
             LoadBookmarks -> {
                 viewModelScope.launch(Dispatchers.IO) {
                     loadBookmarks()
@@ -470,26 +481,43 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
                 }
                 db.account.home.homeBookmarkedLastList.set(action.internalIds.toIntArray())
             }
+
+            is HomeAction.SetBookmark -> {
+                val account = state.value.accountIndex
+                val id = action.response.id ?: return
+                repository.bookmarks.set(account, id, action.response)
+                /** We do a fast update here, to inform of the new UI before flow */
+                updateState {
+                    if (popup?.response?.id == id) {
+                        copy(popup = popup.copy(response = popup.response.copy(bookmark = action.response.bookmark)))
+                    } else {
+                        this
+                    }
+                }
+            }
         }
     }
 
     fun resultAction(action: SearchResponseAction) {
-        when(action.operation) {
-            SearchResponseOperation.Open,SearchResponseOperation.OpenInBrowser -> {
+        when (action.operation) {
+            SearchResponseOperation.Open, SearchResponseOperation.Play, SearchResponseOperation.OpenInBrowser -> {
                 viewModelScope.launch {
                     postEffect {
                         ResultEffect(action)
                     }
                 }
             }
+
             SearchResponseOperation.Metadata -> {
-                if(action.response.id != null) {
+                if (action.response.id != null) {
                     updateState {
-                        copy(popup = ImmutableResponsePopup(
-                            response = action.response,
-                            isLoading = false,
-                            error = null
-                        ))
+                        copy(
+                            popup = ImmutableResponsePopup(
+                                response = action.response,
+                                isLoading = false,
+                                error = null
+                            )
+                        )
                     }
                 }
             }
@@ -551,109 +579,112 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            repository.bookmarks.flow.debounce(200.milliseconds).distinctUntilChanged().collect { newItems ->
-                updateState {
-                    copy(
-                        bookmarks = bookmarks.mutate { edit ->
-                            val tooMany = edit.keys.subtract(newItems.keys)
-                            for (key in tooMany) {
-                                edit.remove(key)
-                            }
-                            for ((key, value) in newItems) {
-                                edit[key] = edit.getOrPut(key) {
-                                    SearchableDataState.from(
-                                        data = persistentMapOf(),
-                                        state = ImmutableBookmarkSet.zero,
-                                        sortedBy = sortByLong { it.updateTime!! },
-                                        filteredBy = {
-                                            it.bookmark != null && bookmarksActive.contains(
-                                                it.bookmark
-                                            )
-                                        }
-                                    )
-                                }.setTo(value)
-                            }
-                        }
-                    )
-                }
-            }
-        }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            repository.continueWatching.flow.debounce(200.milliseconds).distinctUntilChanged().collect { items ->
-                updateState {
-                    copy(
-                        continueWatching = continueWatching.mutate { edit ->
-                            val tooMany = edit.keys.subtract(items.keys)
-                            for (key in tooMany) {
-                                edit.remove(key)
-                            }
-                            for ((key, value) in items) {
-                                edit[key] = edit.getOrPut(key) {
-                                    SearchableData.from(
-                                        data = persistentMapOf(),
-                                        sortedBy = sortByLong { -(it.updateTime ?: 0L) },
-                                    )
-                                }.setTo(value)
-                            }
-                        }
-                    )
-                }
-            }
-        }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            db.account.home.removedRows.changes().debounce(200.milliseconds).distinctUntilChanged().collect { newRowsRemoved ->
-                val currentState = state.value
-                val apiName = currentState.activeApi
-                /**
-                 * To avoid double requests to SelectApi, we dedup some requests
-                 * */
-                if (currentState.rowsRemoved == newRowsRemoved
-                    || apiName == null
-                    || currentState.isLoading
-                    || currentState.accountIndex != db.general.accountIndex.get()
-                ) {
-                    return@collect
-                }
-                val newRowsRemoved = newRowsRemoved.toPersistentSet()
-                val api = repository.getApi(apiName)
-
-                if (api != null &&
-                    /**
-                     * If we did not request this row, but it is now revealed,
-                     * then reload the homepage
-                     * */
-                    api.mainPage.any { page ->
-                        !currentState.rowsRequested.contains(page.name) &&
-                                !newRowsRemoved.contains("$apiName/${page.name}")
-                    }
-                ) {
-                    /**
-                     * To avoid weird reorder logic we just reload the entire
-                     * thing with the rows included
-                     * */
-                    onAction(SelectApi(apiName))
-                } else {
-                    /**
-                     * Otherwise we can just toggle the rows affected
-                     * */
+            repository.bookmarks.flow.debounce(200.milliseconds).distinctUntilChanged()
+                .collect { newItems ->
                     updateState {
                         copy(
-                            rowsRemoved = newRowsRemoved,
-                            rows = rows.setTo(rows.data.mutate { values ->
-                                for ((key, value) in values) {
-                                    val isEnabled =
-                                        !newRowsRemoved.contains("${value.apiName}/${value.name}")
-                                    if (isEnabled != value.isEnabled) {
-                                        values[key] = value.copy(isEnabled = isEnabled)
-                                    }
+                            bookmarks = bookmarks.mutate { edit ->
+                                val tooMany = edit.keys.subtract(newItems.keys)
+                                for (key in tooMany) {
+                                    edit.remove(key)
                                 }
-                            })
+                                for ((key, value) in newItems) {
+                                    edit[key] = edit.getOrPut(key) {
+                                        SearchableDataState.from(
+                                            data = persistentMapOf(),
+                                            state = ImmutableBookmarkSet.zero,
+                                            sortedBy = sortByLong { it.updateTime!! },
+                                            filteredBy = {
+                                                it.bookmark != null && bookmarksActive.contains(
+                                                    it.bookmark
+                                                )
+                                            }
+                                        )
+                                    }.setTo(value)
+                                }
+                            }
                         )
                     }
                 }
-            }
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.continueWatching.flow.debounce(200.milliseconds).distinctUntilChanged()
+                .collect { items ->
+                    updateState {
+                        copy(
+                            continueWatching = continueWatching.mutate { edit ->
+                                val tooMany = edit.keys.subtract(items.keys)
+                                for (key in tooMany) {
+                                    edit.remove(key)
+                                }
+                                for ((key, value) in items) {
+                                    edit[key] = edit.getOrPut(key) {
+                                        SearchableData.from(
+                                            data = persistentMapOf(),
+                                            sortedBy = sortByLong { -(it.updateTime ?: 0L) },
+                                        )
+                                    }.setTo(value)
+                                }
+                            }
+                        )
+                    }
+                }
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            db.account.home.removedRows.changes().debounce(200.milliseconds).distinctUntilChanged()
+                .collect { newRowsRemoved ->
+                    val currentState = state.value
+                    val apiName = currentState.activeApi
+                    /**
+                     * To avoid double requests to SelectApi, we dedup some requests
+                     * */
+                    if (currentState.rowsRemoved == newRowsRemoved
+                        || apiName == null
+                        || currentState.isLoading
+                        || currentState.accountIndex != db.general.accountIndex.get()
+                    ) {
+                        return@collect
+                    }
+                    val newRowsRemoved = newRowsRemoved.toPersistentSet()
+                    val api = repository.getApi(apiName)
+
+                    if (api != null &&
+                        /**
+                         * If we did not request this row, but it is now revealed,
+                         * then reload the homepage
+                         * */
+                        api.mainPage.any { page ->
+                            !currentState.rowsRequested.contains(page.name) &&
+                                    !newRowsRemoved.contains("$apiName/${page.name}")
+                        }
+                    ) {
+                        /**
+                         * To avoid weird reorder logic we just reload the entire
+                         * thing with the rows included
+                         * */
+                        onAction(SelectApi(apiName))
+                    } else {
+                        /**
+                         * Otherwise we can just toggle the rows affected
+                         * */
+                        updateState {
+                            copy(
+                                rowsRemoved = newRowsRemoved,
+                                rows = rows.setTo(rows.data.mutate { values ->
+                                    for ((key, value) in values) {
+                                        val isEnabled =
+                                            !newRowsRemoved.contains("${value.apiName}/${value.name}")
+                                        if (isEnabled != value.isEnabled) {
+                                            values[key] = value.copy(isEnabled = isEnabled)
+                                        }
+                                    }
+                                })
+                            )
+                        }
+                    }
+                }
         }
     }
 

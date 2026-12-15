@@ -57,7 +57,8 @@ enum class SearchResponseOperation {
 
     /** Show a popup of metadata */
     Metadata,
-    OpenInBrowser
+    OpenInBrowser,
+    Play,
 }
 
 @Immutable

@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.ui.home
 
 import android.content.res.Configuration
+import android.view.Gravity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -28,8 +29,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -46,15 +49,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SheetValue
@@ -62,6 +69,7 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -80,6 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -94,6 +103,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.ViewConfiguration
@@ -107,7 +117,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.ColorImage
 import coil3.compose.AsyncImage
@@ -131,7 +143,11 @@ import com.lagradost.cloudstream3.plugins.Plugin
 import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.syncproviders.AccountManager
 import com.lagradost.cloudstream3.ui.WatchType
+import com.lagradost.cloudstream3.ui.download.DOWNLOAD_ACTION_PLAY_FILE
+import com.lagradost.cloudstream3.ui.download.DownloadButtonSetup.handleDownloadClick
+import com.lagradost.cloudstream3.ui.download.DownloadClickEvent
 import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
+import com.lagradost.cloudstream3.ui.result.START_ACTION_RESUME_LATEST
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.AccountPin
 import com.lagradost.cloudstream3.ui.settings.SettingsProvidersScreen.toStringRes
@@ -168,6 +184,7 @@ import com.lagradost.cloudstream4.compose.Screen
 import com.lagradost.cloudstream4.compose.SearchResponseAction
 import com.lagradost.cloudstream4.compose.SearchResponseItem
 import com.lagradost.cloudstream4.compose.SearchResponseOperation
+import com.lagradost.cloudstream4.compose.SingleSelectDialog
 import com.lagradost.cloudstream4.compose.TV
 import com.lagradost.cloudstream4.compose.VERTICAL_ASPECT_RATIO
 import com.lagradost.cloudstream4.compose.WhiteButton
@@ -183,7 +200,9 @@ import com.lagradost.cloudstream4.compose.rounded
 import com.lagradost.cloudstream4.compose.shimmerColor
 import com.lagradost.cloudstream4.compose.whiteOutline
 import com.lagradost.cloudstream4.generated.resources.Res
+import com.lagradost.cloudstream4.generated.resources.cancel
 import com.lagradost.cloudstream4.generated.resources.no_results_found
+import com.lagradost.cloudstream4.generated.resources.ok
 import com.lagradost.cloudstream4.generated.resources.poster
 import com.lagradost.cloudstream4.generated.resources.poster_horizontal
 import com.lagradost.cloudstream4.generated.resources.star_filled
@@ -402,7 +421,7 @@ object Bookmarks : PlatformAccountRepository {
     ) {
         val folder = "$account/$RESULT_WATCH_STATE_DATA"
         val stateFolder = "$account/$RESULT_WATCH_STATE"
-        if (value?.bookmark == null) {
+        if (value?.bookmark == null || value.bookmark == WatchType.NONE.internalId) {
             removeKey(folder, id.toString())
             removeKey(stateFolder, id.toString())
             flow.update { flowValue ->
@@ -637,9 +656,37 @@ object HomeScreen : Screen {
                             loadResult(response.url, response.apiName, response.name)
                         }
 
-                        SearchResponseOperation.Metadata -> {
-
+                        SearchResponseOperation.Play -> {
+                            val watchEpisode = response.watchEpisode
+                            val id = response.id
+                            if (id != null && watchEpisode != null && watchEpisode.isFromDownload) {
+                                handleDownloadClick(
+                                    DownloadClickEvent(
+                                        DOWNLOAD_ACTION_PLAY_FILE,
+                                        DownloadObjects.DownloadEpisodeCached(
+                                            name = response.name,
+                                            poster = response.posterUrl,
+                                            episode = watchEpisode.episode ?: 0,
+                                            season = watchEpisode.season,
+                                            id = id,
+                                            parentId = watchEpisode.parentId,
+                                            score = null,
+                                            description = null,
+                                            cacheTime = System.currentTimeMillis(),
+                                        )
+                                    )
+                                )
+                            } else {
+                                loadResult(
+                                    response.url,
+                                    response.apiName,
+                                    response.name,
+                                    START_ACTION_RESUME_LATEST
+                                )
+                            }
                         }
+
+                        else -> {}
                     }
                 }
             }
@@ -656,18 +703,34 @@ object HomeScreen : Screen {
     @Composable
     fun ResponsePopup(popup: ImmutableResponsePopup, onAction: (HomeAction) -> Unit) {
         if (isLayout(TV or EMULATOR)) {
-            AlertDialog(
+            Dialog(
                 properties = DialogProperties(usePlatformDefaultWidth = false),
                 onDismissRequest = {
                     onAction(HomeAction.DismissDialog)
                 },
-                confirmButton = {},
-                dismissButton = {},
-                title = {},
-                text = {
-                    ResponsePopupContent(state = popup, onAction = onAction, onDismissRequest = {
-                        onAction(HomeAction.DismissDialog)
-                    })
+                content = {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.background,
+                            modifier = Modifier
+                                .sizeIn(minWidth = 400.dp, maxWidth = 400.dp)
+                                .padding(
+                                    MaterialTheme.padding.medium
+                                ),
+                            shape = AlertDialogDefaults.shape,
+                        ) {
+                            ResponsePopupContent(
+                                state = popup,
+                                onAction = onAction,
+                                onDismissRequest = {
+                                    onAction(HomeAction.DismissDialog)
+                                })
+                        }
+                    }
+
                 }
             )
         } else {
@@ -762,9 +825,10 @@ object HomeScreen : Screen {
         }
 
         Column(
-            modifier = Modifier.padding(top = MaterialTheme.padding.large),
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)
+            modifier = Modifier
+                .verticalScroll(rememberScrollState()),
         ) {
+            Spacer(Modifier.height(MaterialTheme.padding.large))
             Row(
                 modifier = Modifier.padding(horizontal = MaterialTheme.padding.large),
                 verticalAlignment = Alignment.CenterVertically,
@@ -866,94 +930,189 @@ object HomeScreen : Screen {
                     }*/
                 }
             }
+            Spacer(Modifier.height(MaterialTheme.padding.small))
 
             val modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium)
-            Column {
-                if (!plot.isNullOrBlank()) {
-                    Text(
-                        text = plot.html(),
-                        modifier = Modifier
-                            .padding(
-                                horizontal = MaterialTheme.padding.medium,
-                            )
-                            .rounded()
-                            .clickable {
-                                descriptionDialogShown = true
-                            }
-                            .padding(MaterialTheme.padding.small),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 6,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                val bookmark = state.response.bookmark
-                if(bookmark != null) {
-                    IconTextButton(
-                        modifier = modifier,
-                        onClick = {
-                            /*onAction(
-                                HomeAction.ResultAction(
-                                    SearchResponseAction(
-                                        response = state.response,
-                                        operation = SearchResponseOperation.Open
-                                    )
-                                )
-                            )*/
-                        },
-                        icon = painterResource(if (bookmark == -1) R.drawable.bookmark_add else R.drawable.bookmark_added),
-                        text = stringResource(if (bookmark == -1) R.string.action_add_to_bookmarks else bookmarkString(bookmark)),
-                    )
-                }
-
-
-                /*if (!response.synopsis.isNullOrBlank()) {
-                    IconTextButton2(
-                        modifier = modifier,
-                        onClick = {
+            if (!plot.isNullOrBlank()) {
+                Text(
+                    text = plot.html(),
+                    modifier = Modifier
+                        .padding(
+                            horizontal = MaterialTheme.padding.medium,
+                        )
+                        .rounded()
+                        .clickable {
                             descriptionDialogShown = true
-                        },
-                        icon = painterResource(R.drawable.description),
-                        text = stringResource(R.string.synopsis),
-                    )
-                }*/
+                        }
+                        .padding(MaterialTheme.padding.small),
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 6,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            val bookmark = state.response.bookmark
+            if (bookmark != null) {
+                var isBookmarkShown by remember { mutableStateOf(false) }
 
                 IconTextButton(
                     modifier = modifier,
                     onClick = {
-                        onAction(
+                        isBookmarkShown = true
+                        /*onAction(
                             HomeAction.ResultAction(
                                 SearchResponseAction(
                                     response = state.response,
                                     operation = SearchResponseOperation.Open
                                 )
                             )
-                        )
-                        onDismissRequest()
+                        )*/
                     },
-                    icon = painterResource(R.drawable.movie_info_24px),
-                    text = stringResource(R.string.home_more_info),
+                    icon = painterResource(if (bookmark == WatchType.NONE.internalId) R.drawable.bookmark_add else R.drawable.bookmark_added),
+                    text = stringResource(
+                        if (bookmark == WatchType.NONE.internalId) R.string.action_add_to_bookmarks else bookmarkString(
+                            bookmark
+                        )
+                    ),
                 )
+                if (isBookmarkShown) {
+                    SingleSelectDialog(
+                        dismiss = { isBookmarkShown = false },
+                        title = stringResource(R.string.action_add_to_bookmarks),
+                        entries =
+                            listOf(
+                                WatchType.WATCHING,
+                                WatchType.COMPLETED,
+                                WatchType.ONHOLD,
+                                WatchType.DROPPED,
+                                WatchType.PLANTOWATCH,
+                                WatchType.NONE
+                            ).associate {
+                                it.internalId to stringResource(bookmarkString(it.internalId))
+                            },
+                        selectedKey = bookmark,
+                        confirm = { key ->
+                            onAction(HomeAction.SetBookmark(response = response.copy(bookmark = key)))
+                            isBookmarkShown = false
+                        },
+                        confirmText = stringResource(R.string.ok),
+                        dismissText = stringResource(R.string.cancel),
+                    )
+                }
+            }
 
-                /*IconTextButton(
+            /*if (!response.synopsis.isNullOrBlank()) {
+                IconTextButton2(
                     modifier = modifier,
                     onClick = {
-                        onAction(
-                            ResultPageAction.ResultAction(
-                                SearchResponseAction(
-                                    response = response,
-                                    operation = SearchResponseOperation.Stream
+                        descriptionDialogShown = true
+                    },
+                    icon = painterResource(R.drawable.description),
+                    text = stringResource(R.string.synopsis),
+                )
+            }*/
+
+            val watchEpisode = state.response.watchEpisode
+            val (icon, text) = if (watchEpisode != null) {
+                val text = LocalContext.current.getShortSeasonText(
+                    episode = watchEpisode.episode,
+                    season = watchEpisode.season
+                )
+                    ?: response.watchPosition?.let { watchPosition ->
+                        (watchPosition.duration - watchPosition.position).toComponents { hours, minutes, _, _ ->
+                            if (hours > 0) {
+                                stringResource(
+                                    R.string.next_episode_time_hour_format,
+                                    hours,
+                                    minutes
                                 )
+                            } else if (minutes > 0) {
+                                stringResource(
+                                    R.string.next_episode_time_min_format,
+                                    hours,
+                                    minutes
+                                )
+                            } else {
+                                null
+                            }
+                        }
+                    }
+                if (text != null) {
+                    R.drawable.play_circle to text
+                } else {
+                    R.drawable.play_circle to stringResource(R.string.home_play)
+                }
+            } else {
+                R.drawable.play_circle to stringResource(R.string.home_play)
+            }
+
+            IconTextButton(
+                modifier = modifier,
+                onClick = {
+                    onAction(
+                        HomeAction.ResultAction(
+                            SearchResponseAction(
+                                response = state.response,
+                                operation = SearchResponseOperation.Play
                             )
                         )
+                    )
+                    onDismissRequest()
+                },
+                icon = painterResource(icon),
+                text = text,
+            )
+
+            IconTextButton(
+                modifier = modifier,
+                onClick = {
+                    onAction(
+                        HomeAction.ResultAction(
+                            SearchResponseAction(
+                                response = state.response,
+                                operation = SearchResponseOperation.Open
+                            )
+                        )
+                    )
+                    onDismissRequest()
+                },
+                icon = painterResource(R.drawable.info),
+                text = stringResource(R.string.home_more_info),
+            )
+
+            if (watchEpisode != null) {
+                IconTextButton(
+                    modifier = modifier,
+                    onClick = {
+                        onAction(HomeAction.RemoveWatching(state.response))
+                        onDismissRequest()
                     },
-                    icon = painterResource(R.drawable.play_circle),
-                    text = if (response.isImported) stringResource(R.string.read) else stringResource(
-                        R.string.stream_read
-                    ),
-                    loading = response.generating
-                )*/
+                    icon = painterResource(R.drawable.cancel),
+                    text = stringResource(R.string.action_remove_from_watched),
+                )
             }
+            if(isLayout(TV or EMULATOR)) {
+                Spacer(Modifier.height(MaterialTheme.padding.large))
+            }
+
+            /*IconTextButton(
+                modifier = modifier,
+                onClick = {
+                    onAction(
+                        ResultPageAction.ResultAction(
+                            SearchResponseAction(
+                                response = response,
+                                operation = SearchResponseOperation.Stream
+                            )
+                        )
+                    )
+                },
+                icon = painterResource(R.drawable.play_circle),
+                text = if (response.isImported) stringResource(R.string.read) else stringResource(
+                    R.string.stream_read
+                ),
+                loading = response.generating
+            )*/
         }
     }
 
@@ -1024,9 +1183,7 @@ object HomeScreen : Screen {
 
     @Composable
     fun Content(state: HomeState, onAction: (HomeAction) -> Unit) {
-        state.popup?.let { popup ->
-            ResponsePopup(popup = popup, onAction = onAction)
-        }
+
         val fabExpanded = remember { mutableStateOf(true) }
 
         // Remove bottom inserts because that is already done by bottom bar
@@ -1048,146 +1205,154 @@ object HomeScreen : Screen {
                 }
             }
         ) { contentPadding ->
-            state.selectAPIDialog?.let { dialog ->
-                SelectAPIDialog(
-                    dialog = dialog, selectedAPIName = state.activeApi, onAction = onAction
-                )
-            }
+            Box {
+                state.selectAPIDialog?.let { dialog ->
+                    SelectAPIDialog(
+                        dialog = dialog, selectedAPIName = state.activeApi, onAction = onAction
+                    )
+                }
 
-            val settings = rememberAccountData()
-            val lazyListState = rememberLazyListState()
-            lazyListState.IsScrolling(up = {
-                fabExpanded.value = true
-            }, down = {
-                fabExpanded.value = false
-            })
+                val settings = rememberAccountData()
+                val lazyListState = rememberLazyListState()
+                lazyListState.IsScrolling(up = {
+                    fabExpanded.value = true
+                }, down = {
+                    fabExpanded.value = false
+                })
 
-            if (state.error != null) {
-                val error =
-                    state.error?.let { throwAbleToResource<Nothing>(it) } as? Resource.Failure
+                if (state.error != null) {
+                    val error =
+                        state.error?.let { throwAbleToResource<Nothing>(it) } as? Resource.Failure
 
-                AlertDialog(
-                    properties = DialogProperties(usePlatformDefaultWidth = false),
-                    containerColor = MaterialTheme.colorScheme.background,
-                    onDismissRequest = {
-                        onAction(HomeAction.DismissDialog)
-                    },
-                    title = {
-                        Text(text = state.activeApi ?: stringResource(R.string.error))
-                    },
-                    text = {
-                        Text(
-                            text = error?.errorString ?: stringResource(R.string.no_data),
-                            modifier = Modifier.verticalScroll(rememberScrollState()),
-                            textAlign = TextAlign.Center
-                        )
-                    },
-                    confirmButton = {
-                        WhiteButton(text = stringResource(R.string.reload_provider)) {
-                            onAction(HomeAction.Reload)
-                        }
-                    },
-                    dismissButton = {
-                        BlackButton(text = stringResource(R.string.dismiss)) {
+                    AlertDialog(
+                        properties = DialogProperties(usePlatformDefaultWidth = false),
+                        containerColor = MaterialTheme.colorScheme.background,
+                        onDismissRequest = {
                             onAction(HomeAction.DismissDialog)
-                        }
-
-                        val openInBrowserUrl = state.activeApiUrl
-                        if (error?.isNetworkError == true) {
-                            val activity = LocalActivity.current
-                            BlackButton(text = stringResource(R.string.go_to_downloads)) {
-                                activity.navigate(R.id.navigation_downloads)
+                        },
+                        title = {
+                            Text(text = state.activeApi ?: stringResource(R.string.error))
+                        },
+                        text = {
+                            Text(
+                                text = error?.errorString ?: stringResource(R.string.no_data),
+                                modifier = Modifier.verticalScroll(rememberScrollState()),
+                                textAlign = TextAlign.Center
+                            )
+                        },
+                        confirmButton = {
+                            WhiteButton(text = stringResource(R.string.reload_provider)) {
+                                onAction(HomeAction.Reload)
                             }
-                        } else if (openInBrowserUrl != null) {
-                            BlackButton(text = stringResource(R.string.result_open_in_browser)) {
-                                openBrowser(openInBrowserUrl)
+                        },
+                        dismissButton = {
+                            BlackButton(text = stringResource(R.string.dismiss)) {
+                                onAction(HomeAction.DismissDialog)
+                            }
+
+                            val openInBrowserUrl = state.activeApiUrl
+                            if (error?.isNetworkError == true) {
+                                val activity = LocalActivity.current
+                                BlackButton(text = stringResource(R.string.go_to_downloads)) {
+                                    activity.navigate(R.id.navigation_downloads)
+                                }
+                            } else if (openInBrowserUrl != null) {
+                                BlackButton(text = stringResource(R.string.result_open_in_browser)) {
+                                    openBrowser(openInBrowserUrl)
+                                }
+                            }
+                        }
+                    )
+                }
+
+                LazyColumn(contentPadding = contentPadding, state = lazyListState) {
+                    item("header") {
+                        if (isLayout(PHONE)) {
+                            PhoneHeader(state, onAction = onAction)
+                        } else {
+                            TvHeader(state, onAction = onAction)
+                        }
+                    }
+                    item("hero") {
+                        val heroEnabled by settings.home.heroEnabled.collectAsState()
+                        if (heroEnabled) {
+                            if (isLayout(PHONE or EMULATOR)) {
+                                if (state.isLoading) {
+                                    PhoneHeroLoading()
+                                } else {
+                                    PhoneHeroRow(row = state.hero, onAction = onAction)
+                                }
+                            } else {
+                                if (state.isLoading) {
+                                    TvHeroLoading()
+                                } else {
+                                    TvHeroRow(row = state.hero, onAction = onAction)
+                                }
                             }
                         }
                     }
-                )
-            }
+                    if (!state.isLoading) {
+                        item("continue watching") {
+                            val continueWatchingEnabled by settings.home.continueWatchingEnabled.collectAsState()
+                            val continueWatching = state.continueWatching[state.accountIndex]
+                            if (continueWatchingEnabled && continueWatching != null && continueWatching.data.isNotEmpty()) {
+                                if (isLayout(PHONE or EMULATOR)) {
+                                    PhoneResumeRow(
+                                        showTitle = true,
+                                        title = stringResource(R.string.continue_watching),
+                                        row = continueWatching,
+                                        onAction = onAction
+                                    )
+                                } else {
+                                    TvResumeRow(
+                                        showTitle = true,
+                                        title = stringResource(R.string.continue_watching),
+                                        row = continueWatching,
+                                        onAction = onAction
+                                    )
+                                }
+                            }
+                        }
+                        item("bookmarks") {
+                            val bookmarksEnabled by settings.home.bookmarksEnabled.collectAsState()
+                            val bookmarks = state.bookmarks[state.accountIndex]
 
-            LazyColumn(contentPadding = contentPadding, state = lazyListState) {
-                item("header") {
-                    if (isLayout(PHONE)) {
-                        PhoneHeader(state, onAction = onAction)
+                            if (bookmarksEnabled && bookmarks != null && bookmarks.state.visibleOrder.isNotEmpty()) {
+                                val activeInternalId = state.bookmarksActive.firstOrNull() ?: 0
+                                if (isLayout(PHONE or EMULATOR)) {
+                                    PhoneBookmarkRow(
+                                        activeInternalId = activeInternalId,
+                                        data = bookmarks,
+                                        onAction = onAction
+                                    )
+                                } else {
+                                    TvBookmarkRow(
+                                        activeInternalId = activeInternalId,
+                                        data = bookmarks,
+                                        onAction = onAction
+                                    )
+                                }
+                            }
+                        }
+                        items(state.rows.sorted, key = { name -> name }) { name ->
+                            val row = state.rows[name]!!
+                            if (isLayout(PHONE or EMULATOR)) {
+                                PhoneSearchRow(row = row, onAction = onAction)
+                            } else {
+                                TvSearchRow(row = row, onAction = onAction)
+                            }
+                        }
                     } else {
-                        TvHeader(state, onAction = onAction)
-                    }
-                }
-                item("hero") {
-                    val heroEnabled by settings.home.heroEnabled.collectAsState()
-                    if (heroEnabled) {
-                        if (isLayout(PHONE or EMULATOR)) {
-                            if (state.isLoading) {
-                                PhoneHeroLoading()
-                            } else {
-                                PhoneHeroRow(row = state.hero, onAction = onAction)
-                            }
-                        } else {
-                            if (state.isLoading) {
-                                TvHeroLoading()
-                            } else {
-                                TvHeroRow(row = state.hero, onAction = onAction)
-                            }
+                        items(10) {
+                            TvLoadingRow()
                         }
                     }
                 }
-                if (!state.isLoading) {
-                    item("continue watching") {
-                        val continueWatchingEnabled by settings.home.continueWatchingEnabled.collectAsState()
-                        val continueWatching = state.continueWatching[state.accountIndex]
-                        if (continueWatchingEnabled && continueWatching != null && continueWatching.data.isNotEmpty()) {
-                            if (isLayout(PHONE or EMULATOR)) {
-                                PhoneResumeRow(
-                                    showTitle = true,
-                                    title = stringResource(R.string.continue_watching),
-                                    row = continueWatching,
-                                    onAction = onAction
-                                )
-                            } else {
-                                TvResumeRow(
-                                    showTitle = true,
-                                    title = stringResource(R.string.continue_watching),
-                                    row = continueWatching,
-                                    onAction = onAction
-                                )
-                            }
-                        }
-                    }
-                    item("bookmarks") {
-                        val bookmarksEnabled by settings.home.bookmarksEnabled.collectAsState()
-                        val bookmarks = state.bookmarks[state.accountIndex]
 
-                        if (bookmarksEnabled && bookmarks != null && bookmarks.state.visibleOrder.isNotEmpty()) {
-                            val activeInternalId = state.bookmarksActive.firstOrNull() ?: 0
-                            if (isLayout(PHONE or EMULATOR)) {
-                                PhoneBookmarkRow(
-                                    activeInternalId = activeInternalId,
-                                    data = bookmarks,
-                                    onAction = onAction
-                                )
-                            } else {
-                                TvBookmarkRow(
-                                    activeInternalId = activeInternalId,
-                                    data = bookmarks,
-                                    onAction = onAction
-                                )
-                            }
-                        }
-                    }
-                    items(state.rows.sorted, key = { name -> name }) { name ->
-                        val row = state.rows[name]!!
-                        if (isLayout(PHONE or EMULATOR)) {
-                            PhoneSearchRow(row = row, onAction = onAction)
-                        } else {
-                            TvSearchRow(row = row, onAction = onAction)
-                        }
-                    }
-                } else {
-                    items(10) {
-                        TvLoadingRow()
-                    }
+
+
+                state.popup?.let { popup ->
+                    ResponsePopup(popup = popup, onAction = onAction)
                 }
             }
         }
@@ -1309,8 +1474,13 @@ object HomeScreen : Screen {
                                     role = Role.Image,
                                     interactionSource = interactionSource
                                 ) {
-                                    loadResult(
-                                        hero.response.url, hero.response.apiName, hero.response.name
+                                    onAction(
+                                        HomeAction.ResultAction(
+                                            SearchResponseAction(
+                                                response = hero.response,
+                                                SearchResponseOperation.Open
+                                            )
+                                        )
                                     )
                                 }/*.graphicsLayer {
                                 val offset = pagerState.currentPageOffsetFraction + pagerState.currentPage - page
@@ -1766,6 +1936,7 @@ object HomeScreen : Screen {
             }
         }
     }
+
     @Composable
     fun StarText(score: Score?) {
         score?.toStringNull(minScore = 0.1, maxScore = 10)?.let { score ->
@@ -2293,7 +2464,7 @@ object HomeScreen : Screen {
             }
         }
 
-        Column {
+        Column(modifier = Modifier.animateContentSize()) {
             if (showTitle) {
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -2359,19 +2530,24 @@ object HomeScreen : Screen {
                             onAction = searchAction,
                             showText = true,
                             isHorizontal = isHorizontal,
-                            modifier = Modifier.width(
-                                if (isHorizontal) {
-                                    HORIZONTAL_POSTER_WIDTH
-                                } else {
-                                    VERTICAL_POSTER_WIDTH
+                            modifier = Modifier
+                                .width(
+                                    if (isHorizontal) {
+                                        HORIZONTAL_POSTER_WIDTH
+                                    } else {
+                                        VERTICAL_POSTER_WIDTH
+                                    }
+                                )
+                                .focusOutline()
+                                .let { modifier ->
+                                    if (isFirstItem) {
+                                        modifier.focusRequester(focusRequester)
+                                    } else {
+                                        modifier
+                                    }
                                 }
-                            ).focusOutline().let { modifier ->
-                                if (isFirstItem) {
-                                    modifier.focusRequester(focusRequester)
-                                } else {
-                                    modifier
-                                }
-                            }, customText = response.watchEpisode?.let { watchEpisode ->
+                                .animateItem(),
+                            customText = response.watchEpisode?.let { watchEpisode ->
                                 {
                                     CustomText(
                                         response = response,
@@ -2413,7 +2589,7 @@ object HomeScreen : Screen {
         val pxValue = with(LocalDensity.current) { MaterialTheme.padding.medium.toPx() }
         val newBringIntoViewSpec = remember(pxValue) { LeftAlignedFocusFollower(pxValue) }
         CompositionLocalProvider(LocalBringIntoViewSpec provides newBringIntoViewSpec) {
-            Column {
+            Column(modifier = Modifier.animateContentSize()) {
                 if (showTitle) {
                     Text(
                         text = rowName,
@@ -2470,33 +2646,39 @@ object HomeScreen : Screen {
                                 onAction = searchAction,
                                 showText = false,
                                 isHorizontal = isHorizontal,
-                                modifier = Modifier.width(
-                                    if (isHorizontal) {
-                                        HORIZONTAL_POSTER_WIDTH
-                                    } else {
-                                        VERTICAL_POSTER_WIDTH
-                                    } + if (isFocused) {
-                                        FOCUS_EXTRA_WIDTH
-                                    } else {
-                                        0.dp
+                                modifier = Modifier
+                                    .width(
+                                        if (isHorizontal) {
+                                            HORIZONTAL_POSTER_WIDTH
+                                        } else {
+                                            VERTICAL_POSTER_WIDTH
+                                        } + if (isFocused) {
+                                            FOCUS_EXTRA_WIDTH
+                                        } else {
+                                            0.dp
+                                        }
+                                    )
+                                    .alpha(
+                                        if (isFocused) {
+                                            0.0f
+                                        } else {
+                                            1.0f
+                                        }
+                                    )
+                                    .onFocusChanged { newFocus ->
+                                        if (newFocus.isFocused) {
+                                            lastFocusIndex = index
+                                        }
                                     }
-                                ).alpha(
-                                    if (isFocused) {
-                                        0.0f
-                                    } else {
-                                        1.0f
+                                    .let { modifier ->
+                                        if (isFirstItem) {
+                                            modifier.focusRequester(focusRequester)
+                                        } else {
+                                            modifier
+                                        }
                                     }
-                                ).onFocusChanged { newFocus ->
-                                    if (newFocus.isFocused) {
-                                        lastFocusIndex = index
-                                    }
-                                }.let { modifier ->
-                                    if (isFirstItem) {
-                                        modifier.focusRequester(focusRequester)
-                                    } else {
-                                        modifier
-                                    }
-                                })
+                                    .animateItem()
+                            )
                         }
                         if (isLoading) {
                             items(10) {
@@ -2601,7 +2783,7 @@ object HomeScreen : Screen {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.play_arrow_24px),
+                        painter = painterResource(R.drawable.resume),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         contentDescription = null,
                         modifier = Modifier.size(24.dp)
