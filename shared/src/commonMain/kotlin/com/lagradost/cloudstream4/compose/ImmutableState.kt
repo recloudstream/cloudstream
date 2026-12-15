@@ -228,7 +228,7 @@ data class ImmutableSearchResponse(
                 type = response.type,
                 posterUrl = response.posterUrl,
                 posterHeaders = response.posterHeaders?.toPersistentMap() ?: persistentMapOf(),
-                id = id ?: response.id,
+                id = id, // response.id can be set wrongly by the provider, so we should not rely on it
                 quality = response.quality,
                 score = response.score,
                 year = animeResponse?.year ?: tvResponse?.year,

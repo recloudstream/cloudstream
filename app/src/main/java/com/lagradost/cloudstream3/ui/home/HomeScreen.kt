@@ -1754,6 +1754,7 @@ object HomeScreen : Screen {
                     )
                 }
             }
+            Spacer(Modifier.height(MaterialTheme.padding.extraSmall))
         }
     }
 
