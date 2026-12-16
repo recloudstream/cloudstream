@@ -33,12 +33,10 @@ fun Modifier.ripple(
 // no dimens.xml allowed in compose :/
 fun RoundedShape() = RoundedCornerShape(10.dp)
 
-@Composable
 fun Modifier.rounded(): Modifier =
     clip(RoundedShape())
 
 
-@Composable
 fun Modifier.circle(): Modifier =
     clip(CircleShape)
 
@@ -74,7 +72,6 @@ fun Modifier.focusOutline(
     }.whiteOutline(hasFocus = hasFocus, shape = shape)
 }
 
-@Composable
 fun Modifier.fadedOutline(shape: Shape = RoundedShape()) = border(
     width = 1.5.dp,
     color = Color.White.copy(alpha = 0.1f),

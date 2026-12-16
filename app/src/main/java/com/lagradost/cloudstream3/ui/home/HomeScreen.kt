@@ -11,6 +11,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,6 +65,7 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -204,16 +206,20 @@ import com.lagradost.cloudstream4.state.edit
 import com.lagradost.cloudstream4.state.sortByInt
 import com.lagradost.cloudstream4.state.sortByUuid
 import com.lagradost.cloudstream4.theme.CloudStreamPreviewTheme
+import com.lagradost.cloudstream4.viewmodels.DerivedMainAPIState
+import com.lagradost.cloudstream4.viewmodels.FilterAPI
 import com.lagradost.cloudstream4.viewmodels.HomeAction
 import com.lagradost.cloudstream4.viewmodels.HomeEffect
 import com.lagradost.cloudstream4.viewmodels.HomeState
 import com.lagradost.cloudstream4.viewmodels.HomeViewModel
+import com.lagradost.cloudstream4.viewmodels.ImmutableAPI
 import com.lagradost.cloudstream4.viewmodels.ImmutableBookmarkSet
 import com.lagradost.cloudstream4.viewmodels.ImmutableHero
 import com.lagradost.cloudstream4.viewmodels.ImmutableResponsePopup
 import com.lagradost.cloudstream4.viewmodels.PlatformAccountRepository
 import com.lagradost.cloudstream4.viewmodels.PlatformRepository
 import com.lagradost.cloudstream4.viewmodels.SelectAPIDialog
+import com.lagradost.cloudstream4.viewmodels.SortByPin
 import com.mihon.material.padding
 import com.mihon.presentation.secondaryItemAlpha
 import com.mihon.presentation.settings.collectAsState
@@ -227,6 +233,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -509,7 +516,7 @@ fun Preview() {
                     sortedBy = sortByUuid { it.uuid }), onAction = {})*/
             HomeScreen.Content(
                 state = HomeState(
-                    /*selectAPIDialog = SelectAPIDialog(
+                    selectAPIDialog = SelectAPIDialog(
                         data = SearchableDataState.from(
                             state = DerivedMainAPIState.zero,
                             data = listOf(
@@ -528,7 +535,7 @@ fun Preview() {
                             sortedBy = SortByPin,
                             filteredBy = null,
                         ), filter = FilterAPI(TvType.entries.toPersistentSet())
-                    ),*/
+                    ),
                     //error = Throwable(),
                     accountIndex = 0,
                     isLoading = false,
@@ -3189,7 +3196,115 @@ object HomeScreen : Screen {
                         val isSelected = selectedAPIName == api.name
                         val (backgroundFocusRequester, button1FocusRequester, button2FocusRequester) = remember { FocusRequester.createRefs() }
 
+                        val interactionSource = remember { MutableInteractionSource() }
+
                         Row(
+                            verticalAlignment = Alignment.CenterVertically, modifier = Modifier
+                                .fillMaxWidth()
+                                .rounded()
+                                .indication(
+                                    interactionSource = interactionSource,
+                                    indication = ripple()
+                                )
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically, modifier = Modifier
+                                    .weight(1.0f)
+                                    .focusRequester(backgroundFocusRequester)
+                                    .focusProperties {
+                                        end = button1FocusRequester
+                                    }
+                                    .combinedClickable(
+                                        indication = null,
+                                        interactionSource = interactionSource,
+                                        onClick = {
+                                            if (isSelected) {
+                                                onAction(HomeAction.SelectApi("None"))
+                                            } else {
+                                                onAction(HomeAction.SelectApi(api.name))
+                                            }
+                                            onAction(HomeAction.DismissDialog)
+                                        },
+                                        onLongClick = {
+                                            if (api.isPinned) {
+                                                onAction(HomeAction.RemovePin(api.name))
+                                            } else {
+                                                onAction(HomeAction.AddPin(api.name))
+                                            }
+                                        })
+                                    .rounded()
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_baseline_check_24),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(24.dp),
+                                        tint = MaterialTheme.colorScheme.onBackground
+                                    )
+                                } else {
+                                    Spacer(modifier = Modifier.size(24.dp))
+                                }
+                                Text(
+                                    text = api.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onBackground
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    modifier = Modifier.padding(MaterialTheme.padding.medium)
+                                )
+                            }
+
+                            val settings =
+                                (api.sourcePlugin?.let { PluginManager.plugins[it] } as? Plugin)?.openSettings
+                            if (settings != null) {
+                                val context = LocalContext.current
+                                FocusIconButton(
+                                    transparent = true,
+                                    onClick = {
+                                        settings(context)
+                                    },
+                                    modifier = Modifier
+                                        .focusRequester(button1FocusRequester)
+                                        .focusProperties {
+                                            start = backgroundFocusRequester
+                                            end = button2FocusRequester
+                                        }) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.tune),
+                                        contentDescription = stringResource(R.string.title_settings),
+                                    )
+                                }
+                            }
+                            if (api.isPinned) {
+                                FocusIconButton(
+                                    transparent = true, onClick = {
+                                        onAction(HomeAction.RemovePin(api.name))
+                                    }, modifier = if (settings == null) {
+                                        Modifier
+                                            .focusRequester(button1FocusRequester)
+                                            .focusProperties {
+                                                start = backgroundFocusRequester
+                                                end = button2FocusRequester
+                                            }
+                                    } else {
+                                        Modifier
+                                            .focusRequester(button2FocusRequester)
+                                            .focusProperties {
+                                                start = button1FocusRequester
+                                            }
+                                    }) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.keep),
+                                        contentDescription = stringResource(R.string.favorite),
+                                    )
+                                }
+                            }
+                        }
+
+
+                        /*Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -3278,8 +3393,8 @@ object HomeScreen : Screen {
                                         contentDescription = stringResource(R.string.favorite),
                                     )
                                 }
-                            }
-                        }
+                            }*/
+
                     }
                 }
             },
