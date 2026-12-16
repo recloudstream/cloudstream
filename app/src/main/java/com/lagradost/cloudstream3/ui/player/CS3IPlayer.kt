@@ -343,11 +343,11 @@ class CS3IPlayer : IPlayer {
 
     private var currentSubtitles: SubtitleData? = null
 
-    private fun List<Tracks.Group>.getTrack(id: String?): Pair<TrackGroup, Int>? {
+    private fun getTrack(groups: List<Tracks.Group>, id: String?): Pair<TrackGroup, Int>? {
         if (id == null) return null
         // Match the same synthetic/real id used when building the track lists below.
-        return this.withIndex().firstNotNullOfOrNull { (groupIndex, group) ->
-            group.getFormats(groupIndex)
+        return groups.withIndex().firstNotNullOfOrNull { (groupIndex, group) ->
+            getFormats(group, groupIndex)
                 .firstOrNull { it.trackId == id }
                 ?.let { group.mediaTrackGroup to it.formatIndex }
         }
@@ -357,7 +357,7 @@ class CS3IPlayer : IPlayer {
         if (id != null) {
             val videoTrack =
                 exoPlayer?.currentTracks?.groups?.filter { it.type == TRACK_TYPE_VIDEO }
-                    ?.getTrack(id)
+                    ?.let { getTrack(it, id) }
 
             if (videoTrack != null) {
                 exoPlayer?.trackSelectionParameters = exoPlayer?.trackSelectionParameters
@@ -389,7 +389,7 @@ class CS3IPlayer : IPlayer {
                 ?.filter { it.type == TRACK_TYPE_AUDIO }
                 ?.withIndex()
                 ?.firstOrNull { (groupIndex, group) ->
-                    group.getFormats(groupIndex).any {
+                    getFormats(group, groupIndex).any {
                         it.trackId == trackId && it.formatIndex == trackFormatIndex
                     }
                 }
@@ -438,8 +438,8 @@ class CS3IPlayer : IPlayer {
      * while exoPlayer.videoFormat is reported by the child source without that prefix.
      * A null child id becomes "<sourceIndex>:" after merging, so a blank result matches null.
      */
-    private fun String?.matchesTrackId(currentId: String?): Boolean {
-        var candidate = this
+    private fun matchesTrackId(candidateId: String?, currentId: String?): Boolean {
+        var candidate = candidateId
         if (candidate == currentId) return true
         val prefix = Regex("""^\d+:""")
         while (!candidate.isNullOrEmpty()) {
@@ -456,20 +456,23 @@ class CS3IPlayer : IPlayer {
      * different container mime type, codec casing and populated ColorInfo/bitrate values, so
      * comparing whole Format objects after clearing the id produces false negatives.
      */
-    private fun Format.sameVideoRendition(other: Format): Boolean {
+    private fun sameVideoRendition(first: Format, second: Format): Boolean {
         fun differsWhenKnown(a: Int, b: Int) = a != NO_VALUE && b != NO_VALUE && a != b
-        if (differsWhenKnown(width, other.width) || differsWhenKnown(height, other.height)) {
+        if (differsWhenKnown(first.width, second.width) ||
+            differsWhenKnown(first.height, second.height)
+        ) {
             return false
         }
-        if (sampleMimeType != null && other.sampleMimeType != null &&
-            !sampleMimeType.equals(other.sampleMimeType, ignoreCase = true)
+        if (first.sampleMimeType != null && second.sampleMimeType != null &&
+            !first.sampleMimeType.equals(second.sampleMimeType, ignoreCase = true)
         ) return false
-        if (codecs != null && other.codecs != null &&
-            !codecs.equals(other.codecs, ignoreCase = true)
+        if (first.codecs != null && second.codecs != null &&
+            !first.codecs.equals(second.codecs, ignoreCase = true)
         ) return false
 
-        val bitrates = listOf(averageBitrate, peakBitrate, bitrate).filter { it != NO_VALUE }.toSet()
-        val otherBitrates = listOf(other.averageBitrate, other.peakBitrate, other.bitrate)
+        val bitrates = listOf(first.averageBitrate, first.peakBitrate, first.bitrate)
+            .filter { it != NO_VALUE }.toSet()
+        val otherBitrates = listOf(second.averageBitrate, second.peakBitrate, second.bitrate)
             .filter { it != NO_VALUE }.toSet()
         if (bitrates.isNotEmpty() && otherBitrates.isNotEmpty() &&
             bitrates.none { it in otherBitrates }
@@ -482,86 +485,86 @@ class CS3IPlayer : IPlayer {
      * Tracks formats carry the MergingMediaSource prefix and manifest properties, while
      * exoPlayer.videoFormat is the selected child format reported by the decoder.
      */
-    private fun IndexedTrackFormat.matchesVideoFormat(format: Format?): Boolean {
+    private fun matchesVideoFormat(track: IndexedTrackFormat, format: Format?): Boolean {
         if (format == null) return false
-        if (this.format == format) return true
-        return this.format.id.matchesTrackId(format.id) &&
-            this.format.sameVideoRendition(format)
+        if (track.format == format) return true
+        return matchesTrackId(track.format.id, format.id) &&
+            sameVideoRendition(track.format, format)
     }
 
     /**
      * Gets all supported formats in a list
      * */
-    private fun List<Tracks.Group>.getFormats(): List<IndexedTrackFormat> {
-        return this.flatMapIndexed { groupIndex, group ->
-            group.getFormats(groupIndex)
+    private fun getFormats(groups: List<Tracks.Group>): List<IndexedTrackFormat> {
+        return groups.flatMapIndexed { groupIndex, group ->
+            getFormats(group, groupIndex)
         }
     }
 
-    private fun Tracks.Group.getFormats(groupIndex: Int): List<IndexedTrackFormat> {
-        if (!this.isSupported) return emptyList()
-        return (0 until this.mediaTrackGroup.length).map { formatIndex ->
-            val format = this.mediaTrackGroup.getFormat(formatIndex)
+    private fun getFormats(group: Tracks.Group, groupIndex: Int): List<IndexedTrackFormat> {
+        if (!group.isSupported) return emptyList()
+        return (0 until group.mediaTrackGroup.length).map { formatIndex ->
+            val format = group.mediaTrackGroup.getFormat(formatIndex)
             IndexedTrackFormat(
                 format = format,
                 formatIndex = formatIndex,
                 trackId = trackIdFor(format, groupIndex, formatIndex),
-                isSelected = this.isTrackSelected(formatIndex),
+                isSelected = group.isTrackSelected(formatIndex),
             )
         }
     }
 
-    private fun IndexedTrackFormat.toAudioTrack(): AudioTrack {
+    private fun toAudioTrack(track: IndexedTrackFormat): AudioTrack {
         return AudioTrack(
-            trackId,
-            format.label,
-            format.language,
-            format.sampleMimeType,
-            format.channelCount,
-            formatIndex,
+            track.trackId,
+            track.format.label,
+            track.format.language,
+            track.format.sampleMimeType,
+            track.format.channelCount,
+            track.formatIndex,
         )
     }
 
-    private fun IndexedTrackFormat.toSubtitleTrack(): TextTrack {
+    private fun toSubtitleTrack(track: IndexedTrackFormat): TextTrack {
         return TextTrack(
-            trackId,
-            format.label,
-            format.language,
-            format.sampleMimeType,
+            track.trackId,
+            track.format.label,
+            track.format.language,
+            track.format.sampleMimeType,
         )
     }
 
-    private fun IndexedTrackFormat.toVideoTrack(): VideoTrack {
+    private fun toVideoTrack(track: IndexedTrackFormat): VideoTrack {
         return VideoTrack(
-            trackId,
-            format.label,
-            format.language,
-            format.width,
-            format.height,
-            format.sampleMimeType
+            track.trackId,
+            track.format.label,
+            track.format.language,
+            track.format.width,
+            track.format.height,
+            track.format.sampleMimeType
         )
     }
 
     override fun getVideoTracks(): CurrentTracks {
         val allTrackGroups = exoPlayer?.currentTracks?.groups ?: emptyList()
-        val videoFormats = allTrackGroups.filter { it.type == TRACK_TYPE_VIDEO }.getFormats()
-        val currentVideoTrack = videoFormats
-            .firstOrNull { it.matchesVideoFormat(exoPlayer?.videoFormat) }
-            ?.toVideoTrack()
-        val videoTracks = videoFormats.map { it.toVideoTrack() }
+        val videoFormats = getFormats(allTrackGroups.filter { it.type == TRACK_TYPE_VIDEO })
+        // Adaptive track groups report every variant as selected, so only use isSelected
+        // when it is unambiguous and fall back to exoPlayer.videoFormat otherwise.
+        val currentVideoTrack = (videoFormats.singleOrNull { it.isSelected }
+            ?: videoFormats.firstOrNull { matchesVideoFormat(it, exoPlayer?.videoFormat) })
+            ?.let { toVideoTrack(it) }
+        val videoTracks = videoFormats.map { toVideoTrack(it) }
         var currentAudioTrack: AudioTrack? = null
-        val audioTracks = allTrackGroups.filter { it.type == TRACK_TYPE_AUDIO }
-            .getFormats()
+        val audioTracks = getFormats(allTrackGroups.filter { it.type == TRACK_TYPE_AUDIO })
             .map { indexed ->
-                val audioTrack = indexed.toAudioTrack()
+                val audioTrack = toAudioTrack(indexed)
                 if (indexed.isSelected) {
                     currentAudioTrack = audioTrack
                 }
                 audioTrack
             }
-        val textTracks = allTrackGroups.filter { it.type == TRACK_TYPE_TEXT }
-            .getFormats()
-            .map { it.toSubtitleTrack() }
+        val textTracks = getFormats(allTrackGroups.filter { it.type == TRACK_TYPE_TEXT })
+            .map { toSubtitleTrack(it) }
         val currentTextTracks = textTracks.filter { track ->
             playerSelectedSubtitleTracks.any { it.second && it.first == track.id }
         }
@@ -607,7 +610,7 @@ class CS3IPlayer : IPlayer {
                 Log.i(TAG, "setPreferredSubtitles IS_ACTIVE")
                 exoPlayer?.currentTracks?.groups
                     ?.filter { it.type == TRACK_TYPE_TEXT }
-                    ?.getTrack(subtitle.getId())
+                    ?.let { getTrack(it, subtitle.getId()) }
                     ?.let { (trackGroup, trackIndex) ->
                         trackSelector.setParameters(
                             trackSelector.buildUponParameters()
@@ -1589,14 +1592,14 @@ class CS3IPlayer : IPlayer {
 
                         playerSelectedSubtitleTracks =
                             textTracks.flatMapIndexed { groupIndex, group ->
-                                group.getFormats(groupIndex).map { indexed ->
+                                getFormats(group, groupIndex).map { indexed ->
                                     indexed.trackId to group.isSelected
                                 }
                             }
 
                         val exoPlayerReportedTracks =
                             textTracks.flatMapIndexed { groupIndex, group ->
-                                group.getFormats(groupIndex)
+                                getFormats(group, groupIndex)
                             }.mapNotNull { indexed ->
                                 val format = indexed.format
                                 val language = format.language ?: return@mapNotNull null
