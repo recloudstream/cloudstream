@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.home
 
+import android.annotation.SuppressLint
 import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.Crossfade
@@ -456,7 +457,10 @@ object Bookmarks : PlatformAccountRepository {
 
             flow.update { flowValue ->
                 flowValue.edit(account) {
-                    putting(id, value.copy(addedTime = bookmarkedTime, updateTime = latestUpdatedTime))
+                    putting(
+                        id,
+                        value.copy(addedTime = bookmarkedTime, updateTime = latestUpdatedTime)
+                    )
                 }
             }
         }
@@ -509,37 +513,47 @@ object AndroidRepository : PlatformRepository {
     override val bookmarks = Bookmarks
 }
 
+@Suppress("unused")
+@SuppressLint("unused")
 @Composable
 @PreviewLightDark
 fun Preview() {
     CloudStreamPreviewTheme {
         Surface {
+            val selectAPIDialog = SelectAPIDialog(
+                data = SearchableDataState.from(
+                    state = DerivedMainAPIState.zero,
+                    data = listOf(
+                        ImmutableAPI(
+                            name = "movie api",
+                            language = "en",
+                            supportedTypes = persistentSetOf(TvType.Movie),
+                            isPinned = true
+                        ), ImmutableAPI(
+                            name = "series api",
+                            language = "en",
+                            supportedTypes = persistentSetOf(TvType.TvSeries),
+                            isPinned = false
+                        )
+                    ).associateBy { it.uuid }.toPersistentMap(),
+                    sortedBy = SortByPin,
+                    filteredBy = null,
+                ), filter = FilterAPI(TvType.entries.toPersistentSet())
+            )
+
+            val popup = ImmutableResponsePopup(
+                response = ImmutableSearchResponse.previewTvSeries.copy(watchEpisode = null, watchPosition = null),
+                isLoading = true,
+                error = null
+            )
+
             /*HomeScreen.TvHeroRow(
                 row = SearchableData.from(
                     data = persistentMapOf(Uuid.random() to ImmutableHero(response = ImmutableSearchResponse.preview)),
                     sortedBy = sortByUuid { it.uuid }), onAction = {})*/
             HomeScreen.Content(
                 state = HomeState(
-                    selectAPIDialog = SelectAPIDialog(
-                        data = SearchableDataState.from(
-                            state = DerivedMainAPIState.zero,
-                            data = listOf(
-                                ImmutableAPI(
-                                    name = "movie api",
-                                    language = "en",
-                                    supportedTypes = persistentSetOf(TvType.Movie),
-                                    isPinned = true
-                                ), ImmutableAPI(
-                                    name = "series api",
-                                    language = "en",
-                                    supportedTypes = persistentSetOf(TvType.TvSeries),
-                                    isPinned = false
-                                )
-                            ).associateBy { it.uuid }.toPersistentMap(),
-                            sortedBy = SortByPin,
-                            filteredBy = null,
-                        ), filter = FilterAPI(TvType.entries.toPersistentSet())
-                    ),
+                    selectAPIDialog = null,
                     //error = Throwable(),
                     accountIndex = 0,
                     isLoading = false,
@@ -550,6 +564,7 @@ fun Preview() {
                             state = ImmutableBookmarkSet.zero
                         )
                     ),
+                    popup = null,
                     hero = SearchableData.from(
                         sortedBy = sortByUuid { it.uuid }, data = persistentMapOf(
                             ImmutableSearchResponse.previewMovie.uuid to ImmutableHero(
@@ -729,7 +744,6 @@ object HomeScreen : Screen {
                                 })
                         }
                     }
-
                 }
             )
         } else {
@@ -809,12 +823,77 @@ object HomeScreen : Screen {
     }
 
     @Composable
+    fun ResponsePopupLoading() {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Spacer(Modifier.height(MaterialTheme.padding.large))
+            Row(
+                modifier = Modifier.padding(horizontal = MaterialTheme.padding.large),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(width = 50.dp)
+                        .height(height = 75.dp)
+                        .loading()
+                )
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(
+                        space = MaterialTheme.padding.medium,
+                        alignment = Alignment.CenterVertically
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 75.dp)
+                        .rounded()
+                        .padding(MaterialTheme.padding.small),
+                ) {
+                    LoadingLine(0.4f)
+                    LoadingLine(0.7f)
+                }
+            }
+            Spacer(Modifier.height(MaterialTheme.padding.large))
+            Column(
+                modifier = Modifier.padding(horizontal = MaterialTheme.padding.large),
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium)
+            ) {
+                LoadingLine()
+                LoadingLine()
+                LoadingLine()
+                LoadingLine(0.7f)
+
+                for (i in 0..2) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(35.dp)
+                            .loading()
+                    )
+                }
+            }
+
+            if (isLayout(TV or EMULATOR)) {
+                Spacer(Modifier.height(MaterialTheme.padding.large))
+            }
+        }
+    }
+
+    @Composable
     fun ResponsePopupContent(
         state: ImmutableResponsePopup,
         onAction: (HomeAction) -> Unit,
         onDismissRequest: () -> Unit
     ) {
         val response = state.response
+
+        if (state.isLoading) {
+            ResponsePopupLoading()
+            return
+        }
 
         var descriptionDialogShown by remember { mutableStateOf(false) }
         val plot = response.plot
@@ -872,6 +951,7 @@ object HomeScreen : Screen {
                                 }
                             }
                         },
+                    error = org.jetbrains.compose.resources.painterResource(Res.drawable.poster),
                     model = response.imageRequest(),
                     contentDescription = stringResource(R.string.poster_image),
                 )
