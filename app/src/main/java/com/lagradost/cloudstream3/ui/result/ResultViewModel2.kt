@@ -1587,17 +1587,23 @@ class ResultViewModel2 : ViewModel() {
                 val editor = context?.let { it1 -> editor(it1, false) }
 
                 if (editor != null) {
-                    val (clickSeason, clickEpisode) = click.data.let {
-                        (it.season ?: 0) to it.episode
-                    }
+                    // The season as currentEpisodes knows it, the other one is what is shown
+                    val clickSeason = click.data.seasonIndex ?: 0
                     val watchState =
                         if (getVideoWatchState(click.data.id) == VideoWatchState.Watched) VideoWatchState.None else VideoWatchState.Watched
                     val seasons = getEpisodesIdsBySeason(clickSeason)
 
                     seasons.keys.forEach { currentSeason ->
                         var episodeIds = seasons[currentSeason] ?: emptyArray()
-                        if (currentSeason == clickSeason) episodeIds =
-                            episodeIds.sliceArray(0 until clickEpisode)
+                        // Up to the clicked episode by its number. Not by a count, as the numbers
+                        // do not have to start at 1 or follow each other, and not by the place in
+                        // the list, as an anime's list is kept in the order the extension gave.
+                        if (currentSeason == clickSeason) episodeIds = currentEpisodes.entries
+                            .filter { it.key.season == clickSeason && it.key.dubStatus == preferDubStatus }
+                            .flatMap { it.value }
+                            .filter { it.episode <= click.data.episode }
+                            .map { it.id.toString() }
+                            .toTypedArray()
                         markEpisodes(editor, episodeIds, watchState)
                     }
                     editor.apply()
