@@ -96,6 +96,60 @@ private fun Preview() {
 const val HORIZONTAL_ASPECT_RATIO: Float = 1.0f / 0.63f
 const val VERTICAL_ASPECT_RATIO: Float = 0.63f
 
+/**
+ * This is a custom override to fix issues with long press on TV,
+ *
+ * The core issue is that long-press fires directly after the timeout period,
+ * however this causes issues on TV as this can cause something new to get focused *before* we release
+ * causing a "double" click when we only held down.
+ *
+ * No built-in method exists to fix this specific issue, probably because long press is not a common
+ * UX solution on TV. However to make UI easier to navigate, we use Long press for extra actions,
+ * and this is needed.
+ * */
+@Composable
+fun TvClickable(
+    enabled: Boolean,
+    interactionSource: MutableInteractionSource,
+    onLongClick: (() -> Unit),
+    onClick: () -> Unit,
+) {
+    val timeout = LocalViewConfiguration.current.longPressTimeoutMillis.milliseconds
+    LaunchedEffect(interactionSource, enabled) {
+        if (!enabled) {
+            return@LaunchedEffect
+        }
+        var cancel = false
+        var startPress: TimeSource.Monotonic.ValueTimeMark? = null
+        interactionSource.interactions.collect { event ->
+            when (event) {
+                is PressInteraction.Press -> {
+                    startPress = TimeSource.Monotonic.markNow()
+                    cancel = false
+                }
+
+                is PressInteraction.Release -> {
+                    val start = startPress
+                    if (cancel || start == null) {
+                        return@collect
+                    }
+                    val longPressTime = TimeSource.Monotonic.markNow() - start
+                    if (longPressTime >= timeout) {
+                        onLongClick()
+                    } else {
+                        onClick()
+                    }
+                }
+
+                is PressInteraction.Cancel -> {
+                    cancel = true
+                }
+            }
+        }
+    }
+}
+
+
 @Composable
 fun SearchResponseItem(
     response: ImmutableSearchResponse,
@@ -104,84 +158,67 @@ fun SearchResponseItem(
     modifier: Modifier = Modifier,
     innerModifier: Modifier = Modifier,
     showText: Boolean = true,
-    clickable: Boolean = true,
-    useCustomClickable : Boolean = false,
+    isClickable: Boolean = true,
+    onRelease: Boolean = false,
     customText: (@Composable () -> Unit)? = null,
     customImage: (@Composable () -> Unit)? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val imageRequest = response.imageRequest()
-    val timeout = LocalViewConfiguration.current.longPressTimeoutMillis.milliseconds
-    LaunchedEffect(interactionSource, useCustomClickable) {
-        if(useCustomClickable) {
-            var cancel = false
-            var startPress : TimeSource.Monotonic.ValueTimeMark? = null
-            interactionSource.interactions.collect { event ->
-                when (event) {
-                    is PressInteraction.Press -> {
-                        startPress = TimeSource.Monotonic.markNow()
-                        cancel = false
-                    }
 
-                    is PressInteraction.Release -> {
-                        val start = startPress
-                        if (cancel || start == null) {
-                            return@collect
-                        }
-                        val longPressTime = TimeSource.Monotonic.markNow() - start
-                        if (longPressTime >= timeout) {
-                            onAction(
-                                SearchResponseAction(
-                                    response = response,
-                                    operation = SearchResponseOperation.Metadata
-                                )
-                            )
-                        } else {
+    TvClickable(enabled = onRelease && isClickable, interactionSource = interactionSource, onClick = {
+        onAction(
+            SearchResponseAction(
+                response = response,
+                operation = SearchResponseOperation.Open
+            )
+        )
+    }, onLongClick = {
+        onAction(
+            SearchResponseAction(
+                response = response,
+                operation = SearchResponseOperation.Metadata
+            )
+        )
+    })
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .let { modifier ->
+                if (onRelease) {
+                    modifier.combinedClickable(
+                        enabled = isClickable,
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = { },
+                        onLongClick = { }
+                    )
+                } else {
+                    modifier.combinedClickable(
+                        enabled = isClickable,
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = {
                             onAction(
                                 SearchResponseAction(
                                     response = response,
                                     operation = SearchResponseOperation.Open
                                 )
                             )
-                        }
-                    }
-
-                    is PressInteraction.Cancel -> {
-                        cancel = true
-                    }
+                        },
+                        onLongClick = {
+                            onAction(
+                                SearchResponseAction(
+                                    response = response,
+                                    operation = SearchResponseOperation.Metadata
+                                )
+                            )
+                        })
                 }
             }
-        }
-    }
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .combinedClickable(
-                enabled = clickable,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = {
-                    if(useCustomClickable) {
-                        return@combinedClickable
-                    }
-                    onAction(
-                        SearchResponseAction(
-                            response = response,
-                            operation = SearchResponseOperation.Open
-                        )
-                    )
-                }, onLongClick = {
-                    if(useCustomClickable) {
-                        return@combinedClickable
-                    }
-                    onAction(
-                        SearchResponseAction(
-                            response = response,
-                            operation = SearchResponseOperation.Metadata
-                        )
-                    )
-                })
-            .rounded(),
+            .rounded()
+
     ) {
         Box(
             modifier = innerModifier

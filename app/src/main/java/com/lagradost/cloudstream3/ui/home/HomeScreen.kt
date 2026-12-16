@@ -1,7 +1,6 @@
 package com.lagradost.cloudstream3.ui.home
 
 import android.content.res.Configuration
-import android.view.Gravity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
@@ -32,7 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -50,18 +48,15 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SheetValue
@@ -69,7 +64,6 @@ import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -88,7 +82,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -103,7 +96,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.ViewConfiguration
@@ -119,9 +111,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil3.ColorImage
 import coil3.compose.AsyncImage
 import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
 import com.lagradost.cloudstream3.APIHolder.unixTimeMS
@@ -200,9 +190,7 @@ import com.lagradost.cloudstream4.compose.rounded
 import com.lagradost.cloudstream4.compose.shimmerColor
 import com.lagradost.cloudstream4.compose.whiteOutline
 import com.lagradost.cloudstream4.generated.resources.Res
-import com.lagradost.cloudstream4.generated.resources.cancel
 import com.lagradost.cloudstream4.generated.resources.no_results_found
-import com.lagradost.cloudstream4.generated.resources.ok
 import com.lagradost.cloudstream4.generated.resources.poster
 import com.lagradost.cloudstream4.generated.resources.poster_horizontal
 import com.lagradost.cloudstream4.generated.resources.star_filled
@@ -1487,7 +1475,7 @@ object HomeScreen : Screen {
                                     /** We use backgroundImageRequest to avoid having a double poster */
                                     hero.response.backgroundImageRequest()
                                 }
-                            } ?: ColorImage(0),
+                            },
                             contentDescription = hero.response.name,
                             contentScale = ContentScale.Crop,
                             clipToBounds = true,
@@ -1812,7 +1800,7 @@ object HomeScreen : Screen {
                             /**
                              * Error is not desirable as it acts as transparent
                              * error = painterResource(R.drawable.poster),
-                             *  */
+                             * */
                             contentDescription = hero.response.name,
                             contentScale = ContentScale.Crop,
                             clipToBounds = true,
@@ -1864,7 +1852,7 @@ object HomeScreen : Screen {
                             // var imageVisible by rememberSaveable { mutableStateOf(true) }
                             AsyncImage(
                                 model = if (hero.isLoading) {
-                                    ColorImage(0)
+                                    null
                                 } else {
                                     hero.response.logoImageRequest()
                                 },
@@ -1960,7 +1948,7 @@ object HomeScreen : Screen {
                 val plot = hero.response.plot
                 if (!plot.isNullOrBlank()) {
                     Text(
-                        text = plot,
+                        text = plot.html(),
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyLarge,
@@ -2679,7 +2667,7 @@ object HomeScreen : Screen {
                                 response = response,
                                 onAction = searchAction,
                                 showText = false,
-                                useCustomClickable = true,
+                                onRelease = true,
                                 isHorizontal = isHorizontal,
                                 modifier = Modifier
                                     .width(
@@ -2754,7 +2742,7 @@ object HomeScreen : Screen {
                                     onAction = searchAction,
                                     innerModifier = Modifier.whiteOutline(hasFocus = true),
                                     showText = true,
-                                    clickable = false,
+                                    isClickable = false,
                                     isHorizontal = isHorizontal,
                                     modifier = Modifier
                                         .width(
