@@ -426,70 +426,101 @@ class CS3IPlayer : IPlayer {
         val formatIndex: Int,
         val trackId: String,
         val isSelected: Boolean,
-    )
+    ) {
+        /**
+         * Matches a Tracks format against exoPlayer.videoFormat.
+         * Tracks formats carry the MergingMediaSource prefix and manifest properties, while
+         * exoPlayer.videoFormat is the selected child format reported by the decoder.
+         */
+        fun matchesVideoFormat(format: Format?): Boolean {
+            if (format == null) return false
+            if (this.format == format) return true
+            return matchesTrackId(this.format.id, format.id) &&
+                sameVideoRendition(this.format, format)
+        }
+
+        fun toAudioTrack(): AudioTrack {
+            return AudioTrack(
+                trackId,
+                format.label,
+                format.language,
+                format.sampleMimeType,
+                format.channelCount,
+                formatIndex,
+            )
+        }
+
+        fun toSubtitleTrack(): TextTrack {
+            return TextTrack(
+                trackId,
+                format.label,
+                format.language,
+                format.sampleMimeType,
+            )
+        }
+
+        fun toVideoTrack(): VideoTrack {
+            return VideoTrack(
+                trackId,
+                format.label,
+                format.language,
+                format.width,
+                format.height,
+                format.sampleMimeType
+            )
+        }
+
+        /**
+         * MergingMediaSource prefixes Format.id in currentTracks with "<sourceIndex>:",
+         * while exoPlayer.videoFormat is reported by the child source without that prefix.
+         * A null child id becomes "<sourceIndex>:" after merging, so a blank result matches null.
+         */
+        private fun matchesTrackId(candidateId: String?, currentId: String?): Boolean {
+            var candidate = candidateId
+            if (candidate == currentId) return true
+            val prefix = Regex("""^\d+:""")
+            while (!candidate.isNullOrEmpty()) {
+                if (!prefix.containsMatchIn(candidate)) return false
+                candidate = candidate.replaceFirst(prefix, "").takeIf { it.isNotEmpty() }
+                if (candidate == currentId) return true
+            }
+            return false
+        }
+
+        /**
+         * Compares the properties that stay stable between the manifest format in currentTracks
+         * and the decoder input format in exoPlayer.videoFormat. The decoder format may use a
+         * different container mime type, codec casing and populated ColorInfo/bitrate values, so
+         * comparing whole Format objects after clearing the id produces false negatives.
+         */
+        private fun sameVideoRendition(first: Format, second: Format): Boolean {
+            fun differsWhenKnown(a: Int, b: Int) = a != NO_VALUE && b != NO_VALUE && a != b
+            if (differsWhenKnown(first.width, second.width) ||
+                differsWhenKnown(first.height, second.height)
+            ) {
+                return false
+            }
+            if (first.sampleMimeType != null && second.sampleMimeType != null &&
+                !first.sampleMimeType.equals(second.sampleMimeType, ignoreCase = true)
+            ) return false
+            if (first.codecs != null && second.codecs != null &&
+                !first.codecs.equals(second.codecs, ignoreCase = true)
+            ) return false
+
+            val bitrates = listOf(first.averageBitrate, first.peakBitrate, first.bitrate)
+                .filter { it != NO_VALUE }.toSet()
+            val otherBitrates = listOf(second.averageBitrate, second.peakBitrate, second.bitrate)
+                .filter { it != NO_VALUE }.toSet()
+            if (bitrates.isNotEmpty() && otherBitrates.isNotEmpty() &&
+                bitrates.none { it in otherBitrates }
+            ) return false
+            return true
+        }
+    }
 
     private fun trackIdFor(format: Format, groupIndex: Int, formatIndex: Int): String {
         val realId = format.id?.stripTrackId()?.takeIf { it.isNotBlank() }
         return realId ?: "cs3:$groupIndex:$formatIndex"
-    }
-
-    /**
-     * MergingMediaSource prefixes Format.id in currentTracks with "<sourceIndex>:",
-     * while exoPlayer.videoFormat is reported by the child source without that prefix.
-     * A null child id becomes "<sourceIndex>:" after merging, so a blank result matches null.
-     */
-    private fun matchesTrackId(candidateId: String?, currentId: String?): Boolean {
-        var candidate = candidateId
-        if (candidate == currentId) return true
-        val prefix = Regex("""^\d+:""")
-        while (!candidate.isNullOrEmpty()) {
-            if (!prefix.containsMatchIn(candidate)) return false
-            candidate = candidate.replaceFirst(prefix, "").takeIf { it.isNotEmpty() }
-            if (candidate == currentId) return true
-        }
-        return false
-    }
-
-    /**
-     * Compares the properties that stay stable between the manifest format in currentTracks
-     * and the decoder input format in exoPlayer.videoFormat. The decoder format may use a
-     * different container mime type, codec casing and populated ColorInfo/bitrate values, so
-     * comparing whole Format objects after clearing the id produces false negatives.
-     */
-    private fun sameVideoRendition(first: Format, second: Format): Boolean {
-        fun differsWhenKnown(a: Int, b: Int) = a != NO_VALUE && b != NO_VALUE && a != b
-        if (differsWhenKnown(first.width, second.width) ||
-            differsWhenKnown(first.height, second.height)
-        ) {
-            return false
-        }
-        if (first.sampleMimeType != null && second.sampleMimeType != null &&
-            !first.sampleMimeType.equals(second.sampleMimeType, ignoreCase = true)
-        ) return false
-        if (first.codecs != null && second.codecs != null &&
-            !first.codecs.equals(second.codecs, ignoreCase = true)
-        ) return false
-
-        val bitrates = listOf(first.averageBitrate, first.peakBitrate, first.bitrate)
-            .filter { it != NO_VALUE }.toSet()
-        val otherBitrates = listOf(second.averageBitrate, second.peakBitrate, second.bitrate)
-            .filter { it != NO_VALUE }.toSet()
-        if (bitrates.isNotEmpty() && otherBitrates.isNotEmpty() &&
-            bitrates.none { it in otherBitrates }
-        ) return false
-        return true
-    }
-
-    /**
-     * Matches a Tracks format against exoPlayer.videoFormat.
-     * Tracks formats carry the MergingMediaSource prefix and manifest properties, while
-     * exoPlayer.videoFormat is the selected child format reported by the decoder.
-     */
-    private fun matchesVideoFormat(track: IndexedTrackFormat, format: Format?): Boolean {
-        if (format == null) return false
-        if (track.format == format) return true
-        return matchesTrackId(track.format.id, format.id) &&
-            sameVideoRendition(track.format, format)
     }
 
     /**
@@ -514,57 +545,26 @@ class CS3IPlayer : IPlayer {
         }
     }
 
-    private fun toAudioTrack(track: IndexedTrackFormat): AudioTrack {
-        return AudioTrack(
-            track.trackId,
-            track.format.label,
-            track.format.language,
-            track.format.sampleMimeType,
-            track.format.channelCount,
-            track.formatIndex,
-        )
-    }
-
-    private fun toSubtitleTrack(track: IndexedTrackFormat): TextTrack {
-        return TextTrack(
-            track.trackId,
-            track.format.label,
-            track.format.language,
-            track.format.sampleMimeType,
-        )
-    }
-
-    private fun toVideoTrack(track: IndexedTrackFormat): VideoTrack {
-        return VideoTrack(
-            track.trackId,
-            track.format.label,
-            track.format.language,
-            track.format.width,
-            track.format.height,
-            track.format.sampleMimeType
-        )
-    }
-
     override fun getVideoTracks(): CurrentTracks {
         val allTrackGroups = exoPlayer?.currentTracks?.groups ?: emptyList()
         val videoFormats = getFormats(allTrackGroups.filter { it.type == TRACK_TYPE_VIDEO })
         // Adaptive track groups report every variant as selected, so only use isSelected
         // when it is unambiguous and fall back to exoPlayer.videoFormat otherwise.
         val currentVideoTrack = (videoFormats.singleOrNull { it.isSelected }
-            ?: videoFormats.firstOrNull { matchesVideoFormat(it, exoPlayer?.videoFormat) })
-            ?.let { toVideoTrack(it) }
-        val videoTracks = videoFormats.map { toVideoTrack(it) }
+            ?: videoFormats.firstOrNull { it.matchesVideoFormat(exoPlayer?.videoFormat) })
+            ?.toVideoTrack()
+        val videoTracks = videoFormats.map { it.toVideoTrack() }
         var currentAudioTrack: AudioTrack? = null
         val audioTracks = getFormats(allTrackGroups.filter { it.type == TRACK_TYPE_AUDIO })
             .map { indexed ->
-                val audioTrack = toAudioTrack(indexed)
+                val audioTrack = indexed.toAudioTrack()
                 if (indexed.isSelected) {
                     currentAudioTrack = audioTrack
                 }
                 audioTrack
             }
         val textTracks = getFormats(allTrackGroups.filter { it.type == TRACK_TYPE_TEXT })
-            .map { toSubtitleTrack(it) }
+            .map { it.toSubtitleTrack() }
         val currentTextTracks = textTracks.filter { track ->
             playerSelectedSubtitleTracks.any { it.second && it.first == track.id }
         }
