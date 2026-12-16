@@ -337,6 +337,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
     private val heroDispatcher = MultiActiveQuery<Uuid>(Dispatchers.IO)
     private val bookmarkDispatcher = SingleActiveQuery(Dispatchers.IO)
     private val resumeDispatcher = SingleActiveQuery(Dispatchers.IO)
+    private val previewDispatcher = SingleActiveQuery(Dispatchers.IO)
 
     override fun onAction(action: HomeAction) {
         when (action) {
@@ -519,7 +520,62 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
                             )
                         )
                     }
+                } else {
+                    viewModelScope.launch(Dispatchers.IO) {
+                        loadPreview(action.response)
+                    }
                 }
+            }
+        }
+    }
+
+    private suspend fun loadPreview(response: ImmutableSearchResponse) = previewDispatcher.launch {
+        updateState {
+            copy(
+                popup = ImmutableResponsePopup(
+                    response = response,
+                    isLoading = true,
+                    error = null
+                )
+            )
+        }
+
+        val api = repository.getApi(response.apiName)?.let(::APIRepository)
+
+        if (api == null) {
+            updateState {
+                copy(
+                    popup = ImmutableResponsePopup(
+                        response = response,
+                        isLoading = false,
+                        error = ErrorLoadingException("API ${response.apiName} not loaded")
+                    )
+                )
+            }
+            return@launch
+        }
+
+        api.load(response.url).onFailure { error ->
+            updateState {
+                copy(
+                    popup = ImmutableResponsePopup(
+                        response = response,
+                        isLoading = false,
+                        error = error
+                    )
+                )
+            }
+        }.onSuccess { newResponse ->
+            updateState {
+                copy(
+                    popup = ImmutableResponsePopup(
+                        response = newResponse.copy(
+                            bookmark = bookmarks[accountIndex]?.data[newResponse.id]?.bookmark ?: -1
+                        ),
+                        isLoading = false,
+                        error = null
+                    )
+                )
             }
         }
     }
@@ -593,7 +649,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
                                         SearchableDataState.from(
                                             data = persistentMapOf(),
                                             state = ImmutableBookmarkSet.zero,
-                                            sortedBy = sortByLong { it.updateTime!! },
+                                            sortedBy = sortByLong { it.updateTime ?: 0L },
                                             filteredBy = {
                                                 it.bookmark != null && bookmarksActive.contains(
                                                     it.bookmark

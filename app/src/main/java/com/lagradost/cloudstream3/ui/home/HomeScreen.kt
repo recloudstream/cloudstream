@@ -295,7 +295,7 @@ object ContinueWatching : PlatformAccountRepository {
             url = data.url,
             id = id,
             posterUrl = data.poster,
-            updateTime = data.cacheTime,
+            updateTime = resume.updateTime,
             watchPosition = watchPos?.let { posDur ->
                 ImmutableWatchPosition(
                     position = posDur.position.milliseconds,
@@ -324,6 +324,7 @@ object ContinueWatching : PlatformAccountRepository {
             return
         }
         val watchEpisode = value.watchEpisode ?: return
+        val newUpdateTime = unixTimeMS
         setKey(
             folder,
             id.toString(),
@@ -338,7 +339,7 @@ object ContinueWatching : PlatformAccountRepository {
         )
         flow.update { flowValue ->
             flowValue.edit(account) {
-                putting(id, value)
+                putting(id, value.copy(updateTime = newUpdateTime))
             }
         }
     }
@@ -389,6 +390,7 @@ object Bookmarks : PlatformAccountRepository {
             id = id,
             quality = response.quality,
             score = response.score,
+            addedTime = response.bookmarkedTime,
             updateTime = response.latestUpdatedTime,
             tags = response.tags?.toPersistentList() ?: persistentListOf(),
             plot = response.plot,
@@ -430,12 +432,14 @@ object Bookmarks : PlatformAccountRepository {
                 id.toString(),
                 value.bookmark!!,
             )
+            val latestUpdatedTime = unixTimeMS
+            val bookmarkedTime = value.addedTime ?: unixTimeMS
             setKey(
                 folder, id.toString(),
                 BookmarkedData(
-                    bookmarkedTime = value.addedTime ?: unixTimeMS,
+                    bookmarkedTime = bookmarkedTime,
                     id = id,
-                    latestUpdatedTime = unixTimeMS,
+                    latestUpdatedTime = latestUpdatedTime,
                     name = value.name,
                     url = value.url,
                     apiName = value.apiName,
@@ -452,7 +456,7 @@ object Bookmarks : PlatformAccountRepository {
 
             flow.update { flowValue ->
                 flowValue.edit(account) {
-                    putting(id, value)
+                    putting(id, value.copy(addedTime = bookmarkedTime, updateTime = latestUpdatedTime))
                 }
             }
         }
@@ -1376,8 +1380,6 @@ object HomeScreen : Screen {
                         }
                     }
                 }
-
-
 
                 state.popup?.let { popup ->
                     ResponsePopup(popup = popup, onAction = onAction)
