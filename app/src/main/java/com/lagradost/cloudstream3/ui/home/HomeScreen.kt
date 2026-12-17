@@ -1084,6 +1084,7 @@ object HomeScreen : Screen {
             if (bookmark != null) {
                 var isBookmarkShown by remember { mutableStateOf(false) }
 
+                val isNone = bookmark !in 0..4
                 IconTextButton(
                     modifier = modifier,
                     onClick = {
@@ -1097,9 +1098,9 @@ object HomeScreen : Screen {
                             )
                         )*/
                     },
-                    icon = painterResource(if (bookmark == WatchType.NONE.internalId) R.drawable.bookmark_add else R.drawable.bookmark_added),
+                    icon = painterResource(if (isNone) R.drawable.bookmark_add else R.drawable.bookmark_added),
                     text = stringResource(
-                        if (bookmark == WatchType.NONE.internalId) R.string.action_add_to_bookmarks else bookmarkString(
+                        if (isNone) R.string.action_add_to_bookmarks else bookmarkString(
                             bookmark
                         )
                     ),
