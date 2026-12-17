@@ -12,6 +12,9 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.lagradost.cloudstream4.compose.ItemConfiguration
+import com.lagradost.cloudstream4.compose.LocalItemConfiguration
+import com.mihon.presentation.LocalBackPress
 
 enum class CloudStreamThemeMode {
     /** "Black" standard dark, #111111 backgrounds */
@@ -111,7 +114,21 @@ fun MaterialTheme.infiniteSharedTransition() = LocalSharedInfiniteTransition.cur
 
 @Composable
 fun CloudStreamPreviewTheme(content: @Composable () -> Unit) {
-    CloudStreamTheme(content = content)
+    CompositionLocalProvider(
+        LocalBackPress provides {  },
+        LocalItemConfiguration provides ItemConfiguration(
+            dub = true,
+            hd = true,
+            sub = true,
+            title = true,
+            episode = true,
+            posterSize = 0,
+            rating = true,
+            bottomTitle = true
+        )
+    ) {
+        CloudStreamTheme(content = content)
+    }
 }
 
 @Composable

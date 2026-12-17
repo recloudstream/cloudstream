@@ -791,11 +791,12 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
         updateState {
             copy(
                 rowsRequested = persistentSetOf(),
+                hero = hero.clearing(),
                 activeApi = apiName,
                 activeApiUrl = null,
                 isLoading = true,
                 error = null,
-                rows = rows.setTo(persistentMapOf())
+                rows = rows.clearing()
             )
         }
 

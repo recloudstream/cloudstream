@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.lagradost.cloudstream3.DubStatus
 import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream4.generated.resources.Res
@@ -162,7 +164,9 @@ fun SearchResponseItem(
     isClickable: Boolean = true,
     onRelease: Boolean = false,
     customText: (@Composable () -> Unit)? = null,
-    customImage: (@Composable () -> Unit)? = null
+    customImage: (@Composable () -> Unit)? = null,
+    /** This will be removed after we have fixed how we do the cross-platform translation */
+    translation: (@Composable (DubStatus, Int?) -> String)? = null,
 ) {
     val settings = LocalItemConfiguration.current
 
@@ -269,14 +273,16 @@ fun SearchResponseItem(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(50.dp)
-                        .background(Brush.verticalGradient(
-                            0.0f to Color.Transparent,
-                            /**
-                             * We use a hardcoded color to avoid white theme
-                             * having a white shadow
-                             * */
-                            0.5f to Color(0xB3111111)
-                        ))
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to Color.Transparent,
+                                /**
+                                 * We use a hardcoded color to avoid white theme
+                                 * having a white shadow
+                                 * */
+                                0.5f to Color(0xB3111111)
+                            )
+                        )
                         .padding(horizontal = MaterialTheme.padding.extraSmall),
                     contentAlignment = Alignment.Center
                 ) {
@@ -350,6 +356,131 @@ fun SearchResponseItem(
                             }
                         }
                     }
+            }
+
+            val hasDub = response.dubStatus.contains(DubStatus.Dubbed) && settings.dub
+            val hasSub = response.dubStatus.contains(DubStatus.Subbed) && settings.sub
+
+            /** Too large if we use the episodes */
+            val dubEpisodes =
+                null//response.episodes[DubStatus.Dubbed]?.let { if (it <= 0) null else it }
+            val subEpisodes =
+                null//response.episodes[DubStatus.Subbed]?.let { if (it <= 0) null else it }
+
+            /*val dubText = translation?.let { f ->
+                if (hasDub && hasSub) {
+                    "${f(DubStatus.Dubbed, dubEpisodes)} | ${f(DubStatus.Subbed, subEpisodes)}"
+                } else if (hasDub) {
+                    f(DubStatus.Dubbed, dubEpisodes)
+                } else if (hasSub) {
+                    f(DubStatus.Subbed, subEpisodes)
+                } else {
+                    null
+                }
+            }*/
+
+            translation?.let { f ->
+                Box(
+                    contentAlignment = Alignment.BottomCenter,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    /** Very messy code, clean up after we have finalized the design */
+                    if (hasDub && hasSub) {
+                        //"${f(DubStatus.Dubbed, dubEpisodes)} | ${f(DubStatus.Subbed, subEpisodes)}"
+
+                        Row {
+                            Row(
+                                modifier = Modifier.padding(
+                                    vertical = MaterialTheme.padding.extraSmall * 0.5f,
+                                    horizontal = MaterialTheme.padding.extraSmall * 0.25f,
+                                ).background(
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    shape = RoundedCornerShape(10.dp,5.dp,5.dp,10.dp)
+                                ).padding(
+                                    vertical = MaterialTheme.padding.extraSmall * 0.7f,
+                                    horizontal = MaterialTheme.padding.small * 0.7f
+                                ).widthIn(min = 30.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Text(
+                                    text = f(DubStatus.Dubbed, dubEpisodes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.background,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.padding(
+                                    vertical = MaterialTheme.padding.extraSmall * 0.5f,
+                                    horizontal = MaterialTheme.padding.extraSmall * 0.25f,
+                                ).background(
+                                    color = MaterialTheme.colorScheme.background,
+                                    shape =  RoundedCornerShape(5.dp,10.dp,10.dp,5.dp)
+                                ).padding(
+                                    vertical = MaterialTheme.padding.extraSmall * 0.7f,
+                                    horizontal = MaterialTheme.padding.small * 0.7f
+                                ).widthIn(min = 30.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Text(
+                                    text = f(DubStatus.Subbed, subEpisodes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    } else if (hasDub) {
+                        Row(
+                            modifier = Modifier.padding(
+                                MaterialTheme.padding.extraSmall * 0.5f
+                            ).background(
+                                color = MaterialTheme.colorScheme.onBackground,
+                                shape = RoundedShape()
+                            ).padding(
+                                vertical = MaterialTheme.padding.extraSmall * 0.7f,
+                                horizontal = MaterialTheme.padding.small * 0.7f
+                            ).widthIn(min = 30.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                text = f(DubStatus.Dubbed, dubEpisodes),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.background,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    } else if (hasSub) {
+                        Row(
+                            modifier = Modifier.padding(
+                                MaterialTheme.padding.extraSmall * 0.5f
+                            ).background(
+                                color = MaterialTheme.colorScheme.background,
+                                shape = RoundedShape()
+                            ).padding(
+                                vertical = MaterialTheme.padding.extraSmall * 0.7f,
+                                horizontal = MaterialTheme.padding.small * 0.7f
+                            ).widthIn(min = 30.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                text = f(DubStatus.Subbed, subEpisodes),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
             }
         }
 

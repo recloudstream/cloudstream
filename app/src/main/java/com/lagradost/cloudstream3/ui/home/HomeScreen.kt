@@ -123,6 +123,7 @@ import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKeys
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.openBrowser
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.removeKey
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
+import com.lagradost.cloudstream3.DubStatus
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.R
@@ -614,6 +615,22 @@ object HomeScreen : Screen {
     val VERTICAL_POSTER_WIDTH = 120.dp
     val HORIZONTAL_POSTER_WIDTH = 240.dp
     val FOCUS_EXTRA_WIDTH = 20.dp
+
+    @Composable
+    fun translation(status: DubStatus, episodes: Int?): String {
+        val dubText = stringResource(
+            when (status) {
+                DubStatus.None -> throw IllegalArgumentException()
+                DubStatus.Dubbed -> R.string.app_dubbed_text
+                DubStatus.Subbed -> R.string.app_subbed_text
+            }
+        )
+        return if (episodes != null) {
+            stringResource(R.string.app_dub_sub_episode_text_format, dubText, episodes)
+        } else {
+            dubText
+        }
+    }
 
     /*// TODO actually fix
     private val reloadCount = MutableStateFlow(0)
@@ -2549,6 +2566,7 @@ object HomeScreen : Screen {
                         itemsIndexed(items, key = key) { _, t ->
                             val response = transform(t)
                             SearchResponseItem(
+                                translation = ::translation,
                                 response = response,
                                 onAction = searchAction,
                                 showText = true,
@@ -2660,6 +2678,7 @@ object HomeScreen : Screen {
                         val response = transform(t)
                         val isFirstItem = index == 0
                         SearchResponseItem(
+                            translation = ::translation,
                             response = response,
                             onAction = searchAction,
                             showText = true,
@@ -2776,6 +2795,7 @@ object HomeScreen : Screen {
                                 (hasFocus || isPreview) && lastFocusIndex == index
                             val isFirstItem = lastFocusIndex == index
                             SearchResponseItem(
+                                translation = ::translation,
                                 response = response,
                                 onAction = searchAction,
                                 showText = false,
@@ -2830,6 +2850,7 @@ object HomeScreen : Screen {
                             Spacer(modifier = Modifier.width(MaterialTheme.padding.medium))
                             Column {
                                 SearchResponseItem(
+                                    translation = ::translation,
                                     customImage = {
                                         Crossfade(targetState = overlayResponse) { target ->
                                             AsyncImage(
