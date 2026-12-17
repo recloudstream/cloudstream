@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3.utils
 
 import android.app.Activity
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager.NameNotFoundException
 import android.net.Uri
@@ -353,7 +354,7 @@ object InAppUpdater {
                         }
                     }
                 }
-                builder.show().setDefaultFocus()
+                builder.show().setDefaultFocus(DialogInterface.BUTTON_POSITIVE)
             }
         }
         return true

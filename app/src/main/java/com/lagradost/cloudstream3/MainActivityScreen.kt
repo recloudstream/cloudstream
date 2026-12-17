@@ -14,10 +14,14 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -34,8 +38,11 @@ import com.lagradost.cloudstream3.ui.settings.GithubReleases.APK_USERNAME
 import com.lagradost.cloudstream3.utils.GitInfo.currentCommitHash
 import com.lagradost.cloudstream3.utils.parseMarkdown
 import com.lagradost.cloudstream4.compose.BlackButton
+import com.lagradost.cloudstream4.compose.EMULATOR
 import com.lagradost.cloudstream4.compose.Screen
+import com.lagradost.cloudstream4.compose.TV
 import com.lagradost.cloudstream4.compose.WhiteButton
+import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.rememberAppSettings
 import com.lagradost.cloudstream4.viewmodels.GithubAction
 import com.lagradost.cloudstream4.viewmodels.GithubAction.AutoSearchForUpdate
@@ -158,6 +165,12 @@ object MainActivityScreen : Screen {
             }
 
             is GithubUpdateDialogState.UpdateFound -> {
+                val updateFocusRequester = remember { FocusRequester() }
+                LaunchedEffect(Unit) {
+                    if (isLayout(TV or EMULATOR)) {
+                        updateFocusRequester.requestFocus()
+                    }
+                }
                 cancelable = true
                 title = stringResource(
                     R.string.new_update_format,
@@ -171,9 +184,13 @@ object MainActivityScreen : Screen {
                     )
                 }
                 confirmButton = {
-                    WhiteButton(text = stringResource(R.string.update), onClick = {
-                        onAction(Update(state.file))
-                    })
+                    WhiteButton(
+                        text = stringResource(R.string.update),
+                        modifier = Modifier.focusRequester(updateFocusRequester),
+                        onClick = {
+                            onAction(Update(state.file))
+                        }
+                    )
                 }
                 dismissButton = {
                     BlackButton(text = stringResource(R.string.skip_update), onClick = {
