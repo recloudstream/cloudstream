@@ -2060,7 +2060,7 @@ class CS3IPlayer : IPlayer {
             val onlineSourceFactory =
                 createVideoSource(
                     link = link,
-                    engine = tryCreateEngine(context, simpleCacheSize),
+                    engine = if (AppSettings(context).general.splitTls.get()) null else tryCreateEngine(context, simpleCacheSize),
                     interceptor = interceptor
                 )
 
