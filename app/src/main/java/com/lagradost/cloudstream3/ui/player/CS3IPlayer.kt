@@ -1841,24 +1841,20 @@ class CS3IPlayer : IPlayer {
                 .setId(sub.getId())
                 .setSelectionFlags(0)
                 .build()
-            when (sub.origin) {
-                SubtitleOrigin.DOWNLOADED_FILE, SubtitleOrigin.EMBEDDED_IN_VIDEO -> {
-                    if (offlineSourceFactory != null) {
-                        activeSubtitles.add(sub)
-                        SingleSampleMediaSource.Factory(offlineSourceFactory)
-                            .createMediaSource(subConfig, TIME_UNSET)
-                    } else {
-                        null
-                    }
-                }
+            // Extension subtitles are registered as URL even when they point to a local
+            // file:// or content:// URI (ex: SubtitleResource.addFile + newSubtitleFile).
+            // Those need the local-capable data source, not the HTTP-only one.
+            val isLocal = sub.origin != SubtitleOrigin.URL ||
+                    !PlayerSubtitleHelper.isRemoteSubtitleUrl(sub.getFixedUrl())
+            val dataSourceFactory = if (isLocal) {
+                offlineSourceFactory
+            } else {
+                createOnlineSource(sub.headers, interceptor)
+            } ?: return@mapNotNull null
 
-                SubtitleOrigin.URL -> {
-                    val dataSourceFactory = createOnlineSource(sub.headers, interceptor)
-                    activeSubtitles.add(sub)
-                    SingleSampleMediaSource.Factory(dataSourceFactory)
-                        .createMediaSource(subConfig, TIME_UNSET)
-                }
-            }
+            activeSubtitles.add(sub)
+            SingleSampleMediaSource.Factory(dataSourceFactory)
+                .createMediaSource(subConfig, TIME_UNSET)
         }
         return Pair(subSources, activeSubtitles)
     }
