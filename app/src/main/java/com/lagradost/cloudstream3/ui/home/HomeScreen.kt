@@ -653,7 +653,7 @@ object HomeScreen : Screen {
         }
     }*/
 
-    object TestPlugin : BasePlugin() {
+    /*object TestPlugin : BasePlugin() {
         val api = object : TmdbProvider() {
             override var name = "TMDB"
             override val useMetaLoadResponse = true
@@ -662,7 +662,7 @@ object HomeScreen : Screen {
         override fun load() {
             registerMainAPI(api)
         }
-    }
+    }*/
 
     @Composable
     override fun Content() {
@@ -727,10 +727,11 @@ object HomeScreen : Screen {
             }
         }
 
+        /*
         LaunchedEffect(Unit) {
             TestPlugin.load()
         }
-
+        */
         Content(state = state, onAction = homeViewModel::onAction)
     }
 
