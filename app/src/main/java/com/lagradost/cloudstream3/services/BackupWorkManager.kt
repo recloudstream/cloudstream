@@ -90,7 +90,7 @@ class BackupWorkManager(val context: Context, workerParams: WorkerParameters) :
             ) else  ForegroundInfo(BACKUP_NOTIFICATION_ID, backupNotificationBuilder.build())
         setForeground(foregroundInfo)
 
-        BackupUtils.backup(context)
+        BackupUtils.backup(context, automatic = true)
 
         return Result.success()
     }

@@ -199,7 +199,7 @@ object BackupUtils {
         }
     }
 
-    fun backup(context: Context?) = ioSafe {
+    fun backup(context: Context?, automatic: Boolean = false) = ioSafe {
         if (context == null) return@ioSafe
         var fileStream: OutputStream? = null
         var printStream: PrintWriter? = null
@@ -211,16 +211,42 @@ object BackupUtils {
                 return@ioSafe
             }
 
-            val date = SimpleDateFormat("yyyy_MM_dd_HH_mm", Locale.getDefault()).format(
+            val date = SimpleDateFormat("yyyy_MM_dd_HH_mm", Locale.US).format(
                 Date(currentTimeMillis())
             )
-            val displayName = "CS3_Backup_${date}"
+            val displayName = BackupRotation.backupDisplayName(automatic, date)
+            val backupFileName = BackupRotation.backupFileName(automatic, date)
+            val existingAutomaticBackupNames = if (automatic) {
+                runCatching {
+                    getBackupDirectory(context)?.listFiles()
+                        ?.mapNotNull { it.name() }
+                        .orEmpty()
+                }.getOrElse {
+                    logError(it)
+                    emptyList()
+                }
+            } else {
+                emptyList()
+            }
+
             val backupFile = getBackup(context)
             val stream = setupBackupStream(context, displayName)
 
             fileStream = stream.openNew()
             printStream = PrintWriter(fileStream)
             printStream.print(backupFile.toJson())
+            printStream.closeQuietly()
+            printStream = null
+            fileStream.closeQuietly()
+            fileStream = null
+
+            if (automatic) {
+                deleteOldAutomaticBackups(
+                    context,
+                    existingAutomaticBackupNames,
+                    backupFileName
+                )
+            }
             showToast(R.string.backup_success, Toast.LENGTH_LONG)
         } catch (e: Exception) {
             logError(e)
@@ -238,6 +264,33 @@ object BackupUtils {
         }
     }
 
+    private fun getBackupDirectory(context: Context): SafeFile? {
+        return getCurrentBackupDir(context).first ?: getDefaultBackupDir(context)
+    }
+
+    private fun deleteOldAutomaticBackups(
+        context: Context,
+        existingNames: Collection<String>,
+        newBackupName: String,
+    ) {
+        try {
+            val directory = getBackupDirectory(context) ?: return
+            val namesToDelete = BackupRotation.automaticBackupNamesToDelete(
+                existingNames,
+                newBackupName
+            )
+            for (name in namesToDelete) {
+                try {
+                    directory.findFile(name)?.delete()
+                } catch (e: Exception) {
+                    logError(e)
+                }
+            }
+        } catch (e: Exception) {
+            logError(e)
+        }
+    }
+
     @Throws(IOException::class)
     private fun setupBackupStream(
         context: Context,
@@ -245,8 +298,7 @@ object BackupUtils {
         ext: String = "txt"
     ): DownloadObjects.StreamData {
         return setupStream(
-            baseFile = getCurrentBackupDir(context).first ?: getDefaultBackupDir(context)
-            ?: throw IOException("Bad config"),
+            baseFile = getBackupDirectory(context) ?: throw IOException("Bad config"),
             name,
             folder = null,
             extension = ext,
