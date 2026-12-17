@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
@@ -163,24 +164,30 @@ fun SearchResponseItem(
     customText: (@Composable () -> Unit)? = null,
     customImage: (@Composable () -> Unit)? = null
 ) {
+    val settings = LocalItemConfiguration.current
+
     val interactionSource = remember { MutableInteractionSource() }
     val imageRequest = response.imageRequest()
 
-    TvClickable(enabled = onRelease && isClickable, interactionSource = interactionSource, onClick = {
-        onAction(
-            SearchResponseAction(
-                response = response,
-                operation = SearchResponseOperation.Open
+    TvClickable(
+        enabled = onRelease && isClickable,
+        interactionSource = interactionSource,
+        onClick = {
+            onAction(
+                SearchResponseAction(
+                    response = response,
+                    operation = SearchResponseOperation.Open
+                )
             )
-        )
-    }, onLongClick = {
-        onAction(
-            SearchResponseAction(
-                response = response,
-                operation = SearchResponseOperation.Metadata
+        },
+        onLongClick = {
+            onAction(
+                SearchResponseAction(
+                    response = response,
+                    operation = SearchResponseOperation.Metadata
+                )
             )
-        )
-    })
+        })
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -218,7 +225,6 @@ fun SearchResponseItem(
                 }
             }
             .rounded()
-
     ) {
         Box(
             modifier = innerModifier
@@ -258,6 +264,37 @@ fun SearchResponseItem(
                 )
             }
 
+            if (settings.title && !settings.bottomTitle) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(50.dp)
+                        .background(Brush.verticalGradient(
+                            0.0f to Color.Transparent,
+                            /**
+                             * We use a hardcoded color to avoid white theme
+                             * having a white shadow
+                             * */
+                            0.5f to Color(0xB3111111)
+                        ))
+                        .padding(horizontal = MaterialTheme.padding.extraSmall),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (customText != null) {
+                        customText()
+                    } else if (showText) {
+                        Text(
+                            text = response.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 2,
+                            textAlign = TextAlign.Center,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
             /*if (response.watchPosition != null) {
                 Column {
                     LinearProgressIndicator(
@@ -272,62 +309,70 @@ fun SearchResponseItem(
                 }
             }*/
 
-            response.score?.toStringNull(minScore = 0.1, maxScore = 10, decimals = 1)?.let { text ->
-                Box(contentAlignment = Alignment.TopEnd, modifier = Modifier.fillMaxSize()) {
-                    Row(
-                        modifier = Modifier.padding(
-                            MaterialTheme.padding.extraSmall * 0.5f
-                        ).border(
-                            width = 0.5.dp,
-                            color = Color.White.copy(alpha = 0.1f),
-                            shape = RoundedShape()
-                        ).background(
-                            color = MaterialTheme.colorScheme.background,
-                            shape = RoundedShape()
-                        ).padding(
-                            vertical = MaterialTheme.padding.extraSmall * 0.7f,
-                            horizontal = MaterialTheme.padding.small * 0.7f
-                        ).widthIn(min = 30.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        Text(
-                            text = text,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                        )
-                        Spacer(Modifier.width(MaterialTheme.padding.extraSmall * 0.5f))
-                        Icon(
-                            painter = painterResource(Res.drawable.star_filled),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.height(14.dp)
-                        )
+            if (settings.rating) {
+                response.score?.toStringNull(minScore = 0.1, maxScore = 10, decimals = 1)
+                    ?.let { text ->
+                        Box(
+                            contentAlignment = Alignment.TopEnd,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(
+                                    MaterialTheme.padding.extraSmall * 0.5f
+                                ).border(
+                                    width = 0.5.dp,
+                                    color = Color.White.copy(alpha = 0.1f),
+                                    shape = RoundedShape()
+                                ).background(
+                                    color = MaterialTheme.colorScheme.background,
+                                    shape = RoundedShape()
+                                ).padding(
+                                    vertical = MaterialTheme.padding.extraSmall * 0.7f,
+                                    horizontal = MaterialTheme.padding.small * 0.7f
+                                ).widthIn(min = 30.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Text(
+                                    text = text,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Spacer(Modifier.width(MaterialTheme.padding.extraSmall * 0.5f))
+                                Icon(
+                                    painter = painterResource(Res.drawable.star_filled),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.height(14.dp)
+                                )
+                            }
+                        }
                     }
-                }
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(50.dp)
-                .padding(horizontal = MaterialTheme.padding.extraSmall),
-            contentAlignment = Alignment.Center
-        ) {
-            if (customText != null) {
-                customText()
-            } else if (showText) {
-                Text(
-                    text = response.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 2,
-                    textAlign = TextAlign.Center,
-                    overflow = TextOverflow.Ellipsis
-                )
+        if (settings.title && settings.bottomTitle) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(50.dp)
+                    .padding(horizontal = MaterialTheme.padding.extraSmall),
+                contentAlignment = Alignment.Center
+            ) {
+                if (customText != null) {
+                    customText()
+                } else if (showText) {
+                    Text(
+                        text = response.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 2,
+                        textAlign = TextAlign.Center,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

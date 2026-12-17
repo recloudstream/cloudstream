@@ -38,6 +38,19 @@ fun CloudStreamThemeAppSettings(content: @Composable () -> Unit) {
     val layout by settings.ui.layout.collectAsState()
     val layoutFlag = DeviceLayout.layoutToFlag(LocalContext.current, layout)
 
+    /**
+     * Because these settings are rarely changes,
+     * we do this here to prevent each and every poster from collecting this state
+     * */
+    val posterShowDub by settings.ui.posterShowDub.collectAsState()
+    val posterShowHd by settings.ui.posterShowHd.collectAsState()
+    val posterShowSub by settings.ui.posterShowSub.collectAsState()
+    val posterShowTitle by settings.ui.posterShowTitle.collectAsState()
+    val posterShowEpisode by settings.ui.posterShowEpisode.collectAsState()
+    val posterSize by settings.ui.posterSize.collectAsState()
+    val posterShowRating by settings.ui.posterShowRating.collectAsState()
+    val bottomTitle by settings.ui.bottomTitle.collectAsState()
+
     CloudStreamTheme(
         mode = perfToMode(mode),
         primaryColor = perfToColor(primaryColor),
@@ -48,7 +61,17 @@ fun CloudStreamThemeAppSettings(content: @Composable () -> Unit) {
 
         CompositionLocalProvider(
             LocalBackPress provides backDispatcher::onBackPressed,
-            DeviceLayout.LocalLayout provides layoutFlag
+            DeviceLayout.LocalLayout provides layoutFlag,
+            LocalItemConfiguration provides ItemConfiguration(
+                dub = posterShowDub,
+                hd = posterShowHd,
+                sub = posterShowSub,
+                title = posterShowTitle,
+                episode = posterShowEpisode,
+                posterSize = posterSize,
+                rating = posterShowRating,
+                bottomTitle = bottomTitle
+            )
         ) {
             content()
         }

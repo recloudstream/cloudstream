@@ -171,6 +171,7 @@ import com.lagradost.cloudstream4.compose.ImmutableWatchPosition
 import com.lagradost.cloudstream4.compose.IsScrolling
 import com.lagradost.cloudstream4.compose.LeftAlignedFocusFollower
 import com.lagradost.cloudstream4.compose.LoadingLine
+import com.lagradost.cloudstream4.compose.LocalItemConfiguration
 import com.lagradost.cloudstream4.compose.PHONE
 import com.lagradost.cloudstream4.compose.RoundedShape
 import com.lagradost.cloudstream4.compose.Screen
@@ -542,7 +543,10 @@ fun Preview() {
             )
 
             val popup = ImmutableResponsePopup(
-                response = ImmutableSearchResponse.previewTvSeries.copy(watchEpisode = null, watchPosition = null),
+                response = ImmutableSearchResponse.previewTvSeries.copy(
+                    watchEpisode = null,
+                    watchPosition = null
+                ),
                 isLoading = true,
                 error = null
             )
@@ -1386,6 +1390,8 @@ object HomeScreen : Screen {
                         }
                     }
                     item("hero") {
+                        Spacer(Modifier.height(MaterialTheme.padding.medium))
+
                         val heroEnabled by settings.home.heroEnabled.collectAsState()
                         if (heroEnabled) {
                             if (isLayout(PHONE or EMULATOR)) {
@@ -1472,7 +1478,11 @@ object HomeScreen : Screen {
     fun TvHeroLoading() {
         Column(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-            modifier = Modifier.padding(MaterialTheme.padding.medium)
+            modifier = Modifier.padding(
+                start = MaterialTheme.padding.medium,
+                end = MaterialTheme.padding.medium,
+                bottom = MaterialTheme.padding.medium
+            )
         ) {
             Box(
                 modifier = Modifier
@@ -1489,7 +1499,11 @@ object HomeScreen : Screen {
     fun PhoneHeroLoading() {
         Column(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-            modifier = Modifier.padding(MaterialTheme.padding.medium)
+            modifier = Modifier.padding(
+                start = MaterialTheme.padding.medium,
+                end = MaterialTheme.padding.medium,
+                bottom = MaterialTheme.padding.medium
+            )
         ) {
             val isHorizontal =
                 LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -1533,7 +1547,6 @@ object HomeScreen : Screen {
         Column(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
         ) {
-            Spacer(Modifier.height(MaterialTheme.padding.medium))
             Box(
                 contentAlignment = Alignment.BottomCenter,
                 modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium)
@@ -1854,7 +1867,11 @@ object HomeScreen : Screen {
         val imageVisible = rememberSaveable { mutableMapOf<Uuid, Boolean>() }
         Column(
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-            modifier = Modifier.padding(MaterialTheme.padding.medium)
+            modifier = Modifier.padding(
+                start = MaterialTheme.padding.medium,
+                end = MaterialTheme.padding.medium,
+                bottom = MaterialTheme.padding.medium
+            )
         ) {
             var hasFocus by remember { mutableStateOf(false) }
 
@@ -2094,6 +2111,7 @@ object HomeScreen : Screen {
 
     @Composable
     fun LoadingPoster(isHorizontal: Boolean) {
+        val settings = LocalItemConfiguration.current
         Column {
             Box(
                 modifier = Modifier
@@ -2114,7 +2132,9 @@ object HomeScreen : Screen {
                     .loading()
                     .fadedOutline()
             )
-            Spacer(modifier = Modifier.height(50.dp))
+            if (settings.title && settings.bottomTitle) {
+                Spacer(modifier = Modifier.height(50.dp))
+            }
         }
     }
 
@@ -2554,6 +2574,7 @@ object HomeScreen : Screen {
                         if (isLoading) {
                             items(10) {
                                 Column {
+                                    val settings = LocalItemConfiguration.current
                                     Box(
                                         modifier = Modifier
                                             .aspectRatio(
@@ -2566,7 +2587,9 @@ object HomeScreen : Screen {
                                             .loading()
                                             .fadedOutline()
                                     )
-                                    Spacer(modifier = Modifier.height(50.dp))
+                                    if (settings.title && settings.bottomTitle) {
+                                        Spacer(modifier = Modifier.height(50.dp))
+                                    }
                                 }
                             }
                         }
