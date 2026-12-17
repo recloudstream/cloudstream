@@ -246,7 +246,7 @@ object SettingsGeneralScreen : SearchableSettings {
                         preference = settings.general.splitTls,
                         onValueChanged = { newValue ->
                             settings.general.splitTls.set(newValue)
-                            (CloudStreamApp.context)?.let { ctx ->
+                            CloudStreamApp.context?.let { ctx ->
                                 app.initClient(ctx, ignoreSSL = false)
                                 @OptIn(UnsafeSSL::class)
                                 insecureApp.initClient(ctx, ignoreSSL = true)
