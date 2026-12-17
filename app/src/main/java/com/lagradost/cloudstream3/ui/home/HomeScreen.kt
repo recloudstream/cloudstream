@@ -2974,6 +2974,7 @@ object HomeScreen : Screen {
     fun EditMenu(onDismissRequest: () -> Unit, onAction: (HomeAction) -> Unit, state: HomeState) {
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.background,
+            textContentColor = MaterialTheme.colorScheme.onBackground,
             onDismissRequest = onDismissRequest,
             confirmButton = {
             },
