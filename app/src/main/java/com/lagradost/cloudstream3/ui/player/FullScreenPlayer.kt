@@ -1336,9 +1336,9 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             KeyEvent.KEYCODE_DPAD_DOWN_RIGHT,
             KeyEvent.KEYCODE_DPAD_UP_LEFT,
             KeyEvent.KEYCODE_DPAD_UP_RIGHT -> {
-                if (!isShowing) {
+                if (!isShowing && !isShowingEpisodeOverlay) {
                     return true
-                } else {
+                } else if (isShowing) {
                     autoHide()
                 }
             }
