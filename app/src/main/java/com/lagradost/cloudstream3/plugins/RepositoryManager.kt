@@ -272,6 +272,7 @@ object RepositoryManager {
             val newRepos = currentRepos.filter { it.url != repository.url }
             setKey(REPOSITORIES_KEY, newRepos)
         }
+        NewPluginTrackerStore.removeRepository(context, repository.url)
 
         val file = File(
             extensionsDir,

@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.settings.extensions
 
+import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKey
 import com.lagradost.cloudstream3.CommonActivity
 import com.lagradost.cloudstream3.ErrorLoadingException
@@ -10,6 +11,7 @@ import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.cmap
 import com.lagradost.cloudstream3.plugins.PLUGIN_VERSION_NOT_SET
 import com.lagradost.cloudstream3.plugins.PluginData
+import com.lagradost.cloudstream3.plugins.NewPluginTrackerStore
 import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.plugins.PluginManager.deletePlugin
 import com.lagradost.cloudstream3.plugins.PluginManager.getPluginPath
@@ -102,56 +104,75 @@ object AndroidRepositoryManager : RepositoryManager {
                 )
             )
 
-            val plugins = parsedRepository.pluginLists.cmap { url ->
+            val sitePlugins = parsedRepository.pluginLists.cmap { url ->
                 /** This should really be a list of size ~ 1 */
                 app.get(
                     url = convertRawGitUrl(url),
                     cacheTime = 15,
                     cacheUnit = TimeUnit.MINUTES
                 ).parsed<Array<SitePlugin>>()
-            }.flatMap { plugins ->
-                plugins.map { plugin ->
-                    val file = getPluginPath(
-                        context = activity,
+            }.flatten()
+
+            fun SitePlugin.trackingId(): String =
+                NewPluginTrackerStore.pluginId(url, internalName)
+
+            val installedPluginIds = sitePlugins.filter { plugin ->
+                getPluginPath(
+                    context = activity,
+                    internalName = plugin.internalName,
+                    repositoryUrl = url
+                ).exists()
+            }.map { plugin -> plugin.trackingId() }
+
+            val newPluginIds = NewPluginTrackerStore.onRepositoryFetched(
+                context = activity,
+                repositoryUrl = url,
+                currentPluginIds = sitePlugins.map { plugin -> plugin.trackingId() },
+                installedPluginIds = installedPluginIds,
+            )
+
+            val plugins = sitePlugins.map { plugin ->
+                val file = getPluginPath(
+                    context = activity,
+                    internalName = plugin.internalName,
+                    repositoryUrl = url
+                )
+                val language = plugin.language?.trim()
+                Plugin(
+                    info = PluginInfo(
+                        name = plugin.name,
+                        status = plugin.status,
                         internalName = plugin.internalName,
-                        repositoryUrl = url
-                    )
-                    val language = plugin.language?.trim()
-                    Plugin(
-                        info = PluginInfo(
-                            name = plugin.name,
-                            status = plugin.status,
-                            internalName = plugin.internalName,
-                            version = plugin.version,
-                            tvTypes = plugin.tvTypes?.mapNotNull { runCatching { TvType.valueOf(it) }.getOrNull() }
-                                ?.toPersistentList()
-                                ?: persistentListOf(),
-                            authors = plugin.authors.toPersistentList(),
-                            iconUrl = plugin.iconUrl,
-                            language = if (language.isNullOrBlank()) {
-                                null
-                            } else {
-                                language
-                            },
-                            description = plugin.description,
-                            repositoryUrl = plugin.repositoryUrl
-                        ),
-                        source = PluginDownloadSource(
-                            size = plugin.fileSize,
-                            repositoryUrl = url,
-                            pluginUrl = plugin.url,
-                            internalName = plugin.internalName,
-                            digest = DigestPair.parse(plugin.fileHash)
-                        ),
-                        status = PluginStatus.Idle,
-                        downloadLocation = if (file.exists()) {
-                            file.absolutePath
-                        } else {
+                        version = plugin.version,
+                        tvTypes = plugin.tvTypes?.mapNotNull { runCatching { TvType.valueOf(it) }.getOrNull() }
+                            ?.toPersistentList()
+                            ?: persistentListOf(),
+                        authors = plugin.authors.toPersistentList(),
+                        iconUrl = plugin.iconUrl,
+                        language = if (language.isNullOrBlank()) {
                             null
+                        } else {
+                            language
                         },
-                        repository = repositoryUuid,
-                    )
-                }
+                        description = plugin.description,
+                        repositoryUrl = plugin.repositoryUrl
+                    ),
+                    source = PluginDownloadSource(
+                        size = plugin.fileSize,
+                        repositoryUrl = url,
+                        pluginUrl = plugin.url,
+                        internalName = plugin.internalName,
+                        digest = DigestPair.parse(plugin.fileHash)
+                    ),
+                    status = PluginStatus.Idle,
+                    downloadLocation = if (file.exists()) {
+                        file.absolutePath
+                    } else {
+                        null
+                    },
+                    repository = repositoryUuid,
+                    isNew = plugin.trackingId() in newPluginIds && !file.exists(),
+                )
             }
 
             val info = RepositoryInfo(
@@ -181,6 +202,11 @@ object AndroidRepositoryManager : RepositoryManager {
          * Because if the file digest is correct, then why do we need to do a network connection?
          * */
         if (isFileDigest(file, source.digest)) {
+            NewPluginTrackerStore.acknowledge(
+                context = context,
+                repositoryUrl = source.repositoryUrl,
+                pluginId = NewPluginTrackerStore.pluginId(source.pluginUrl, source.internalName)
+            )
             return@withContext file.absolutePath
         }
 
@@ -235,6 +261,12 @@ object AndroidRepositoryManager : RepositoryManager {
             throw ErrorLoadingException("Unable to load plugin ${source.internalName}")
         }
 
+        NewPluginTrackerStore.acknowledge(
+            context = context,
+            repositoryUrl = source.repositoryUrl,
+            pluginId = NewPluginTrackerStore.pluginId(source.pluginUrl, source.internalName)
+        )
+
         return@withContext file.absolutePath
     }
 
@@ -277,6 +309,16 @@ object AndroidRepositoryManager : RepositoryManager {
     override suspend fun updateRepositoryInfo(repository: RepositoryInfo) {
         addRepository(
             repository.toData()
+        )
+    }
+
+    override suspend fun acknowledgeNewPlugin(repository: RepositoryInfo, plugin: Plugin) {
+        val source = plugin.source ?: return
+        val context = CommonActivity.activity ?: CloudStreamApp.context ?: return
+        NewPluginTrackerStore.acknowledge(
+            context = context,
+            repositoryUrl = source.repositoryUrl,
+            pluginId = NewPluginTrackerStore.pluginId(source.pluginUrl, source.internalName),
         )
     }
 }

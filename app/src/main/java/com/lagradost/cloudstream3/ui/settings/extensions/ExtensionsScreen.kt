@@ -140,6 +140,7 @@ import com.lagradost.cloudstream4.theme.CloudStreamPreviewTheme
 import com.lagradost.cloudstream4.viewmodels.AddRepositoryDialog
 import com.lagradost.cloudstream4.viewmodels.DerivedRepositoryState
 import com.lagradost.cloudstream4.viewmodels.ExtensionsAction
+import com.lagradost.cloudstream4.viewmodels.ExtensionsAction.AcknowledgePlugin
 import com.lagradost.cloudstream4.viewmodels.ExtensionsAction.CancelPluginDownloader
 import com.lagradost.cloudstream4.viewmodels.ExtensionsAction.CancelPluginsUpdate
 import com.lagradost.cloudstream4.viewmodels.ExtensionsAction.ClearPluginSearch
@@ -943,6 +944,12 @@ object ExtensionsScreen : Screen {
         var extendedDialog by remember { mutableStateOf(false) }
         val isTv = isLayout(TV)
         val isPluginDisabledByAuthor = plugin.info.status == PROVIDER_STATUS_DOWN
+        val openDetails = {
+            if (plugin.isNew) {
+                onAction(AcknowledgePlugin(plugin.uuid))
+            }
+            extendedDialog = true
+        }
 
         if (extendedDialog) {
             val dismissFocusRequester = remember { FocusRequester() }
@@ -1089,6 +1096,19 @@ object ExtensionsScreen : Screen {
                             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
                             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)
                         ) {
+                            if (plugin.isNew) {
+                                Text(
+                                    text = stringResource(R.string.extension_new),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier
+                                        .background(
+                                            color = MaterialTheme.colorScheme.error,
+                                            shape = RoundedCornerShape(4.dp)
+                                        )
+                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
                             val language = plugin.info.language
                             if (!language.isNullOrBlank()) {
                                 Text(
@@ -1144,11 +1164,9 @@ object ExtensionsScreen : Screen {
                         }
                 )
             },
-            onClick = onClick ?: {
-                extendedDialog = true
-            },
+            onClick = onClick ?: openDetails,
             onLongClick = {
-                extendedDialog = true
+                openDetails()
             },
             widget = {
                 PluginWidget(
