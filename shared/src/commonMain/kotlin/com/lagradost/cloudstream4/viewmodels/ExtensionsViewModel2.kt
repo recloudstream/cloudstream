@@ -591,6 +591,7 @@ class ExtensionsViewModel2(
             }
 
             is ExtensionsAction.FilterByInverseLanguages -> {
+                settings.plugins.extensionRemovedLanguages.set(action.removeLanguages.toSet())
                 updateState {
                     val newPluginFilter =
                         pluginFilter.copy(removeLanguages = action.removeLanguages)
@@ -644,6 +645,7 @@ class ExtensionsViewModel2(
             }
 
             is ExtensionsAction.FilterByTypes -> {
+                settings.plugins.extensionFilterTypes.set(action.types.toSet())
                 updateState {
                     val newPluginFilter = pluginFilter.copy(tvTypes = action.types)
                     copy(
@@ -986,6 +988,17 @@ class ExtensionsViewModel2(
     }
 
     private suspend fun init() {
+        val restoredFilter = state.value.pluginFilter.copy(
+            tvTypes = settings.plugins.extensionFilterTypes.get().toPersistentSet(),
+            removeLanguages = settings.plugins.extensionRemovedLanguages.get().toPersistentSet()
+        )
+        updateState {
+            copy(
+                pluginFilter = restoredFilter,
+                plugins = plugins.filteringBy(restoredFilter)
+            )
+        }
+
         val repos = manager.getRepositories()
 
         updateState {

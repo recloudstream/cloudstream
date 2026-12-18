@@ -38,6 +38,14 @@ class PluginPreferences(preferences: PreferenceStore) {
     val autoUpdate = preferences.getBoolean("auto_update_plugins", true)
     /** Not used anymore, as a user should never auto install all plugins in a repository */
     val autoDownload = preferences.getInt("auto_download_plugins_key2", 0)
+    val extensionFilterTypes = preferences.getEnumSet(
+        "extensions_filter_types_key",
+        TvType.entries.toSet()
+    )
+    val extensionRemovedLanguages = preferences.getStringSet(
+        "extensions_removed_languages_key",
+        emptySet()
+    )
 }
 
 class BackupPreferences(preferences: PreferenceStore) {

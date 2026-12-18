@@ -474,12 +474,14 @@ object ExtensionsScreen : Screen {
                 ),
                 confirmText = stringResource(R.string.ok),
                 confirm = { selection ->
-                    val removed =
-                        derivedRepositoryState.languageCount.keys.subtract(selection)
+                    val repositoryLanguages = derivedRepositoryState.languageCount.keys
+                    val removed = repositoryLanguages.subtract(selection)
+                    // Languages not in this repository keep their existing filter state.
+                    val newRemoved = (
+                        state.pluginFilter.removeLanguages - repositoryLanguages + removed
+                    ).toPersistentSet()
                     onAction(
-                        FilterByInverseLanguages(
-                            removed.toPersistentSet()
-                        )
+                        FilterByInverseLanguages(newRemoved)
                     )
                     languageDialog = false
                 },
