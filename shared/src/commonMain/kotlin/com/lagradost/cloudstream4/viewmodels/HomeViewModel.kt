@@ -72,8 +72,12 @@ data class ImmutableHero(
     override val uuid: Uuid = Uuid.random()
 ) : UniqueItem
 
-/** Remaps the order of bookmarks to a more natural sort order */
-private val orderOfBookmarks = arrayOf(0, 4, 2, 1, 3)
+/**
+ * Remaps the order of bookmarks to a more natural sort order
+ *
+ * Watching, plan to watch, on-hold, dropped, completed
+ * */
+private val orderOfBookmarks = arrayOf(0, 4, 2, 3, 1)
 const val BOOKMARK_COUNT: Int = 5
 
 @Immutable
