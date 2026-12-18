@@ -1,3 +1,5 @@
+@file:OptIn(com.lagradost.cloudstream3.Prerelease::class)
+
 package com.lagradost.cloudstream3.utils
 
 import android.animation.ObjectAnimator
@@ -445,7 +447,10 @@ object AppContextUtils {
         )
     }
 
-    fun Context.filterProviderByPreferredMedia(hasHomePageIsRequired: Boolean = true): List<MainAPI> {
+    fun Context.filterProviderByPreferredMedia(
+        hasHomePageIsRequired: Boolean = true,
+        hasSearchSupportRequired: Boolean = false,
+    ): List<MainAPI> {
         // We are getting the weirdest crash ever done:
         // java.lang.ClassCastException: com.lagradost.cloudstream3.TvType cannot be cast to com.lagradost.cloudstream3.TvType
         // Trying fixing using classloader fuckery
@@ -470,7 +475,11 @@ object AppContextUtils {
         val langs = this.getApiProviderLangSettings()
         val hasUniversal = langs.contains(AllLanguagesName)
         val allApis =
-            apis.filter { api -> (hasUniversal || langs.contains(api.lang)) && (api.hasMainPage || !hasHomePageIsRequired) }
+            apis.filter { api ->
+                (hasUniversal || langs.contains(api.lang)) &&
+                        (api.hasMainPage || !hasHomePageIsRequired) &&
+                        (!hasSearchSupportRequired || api.hasSearchSupport)
+            }
         return if (currentPrefMedia.isEmpty()) {
             allApis
         } else {

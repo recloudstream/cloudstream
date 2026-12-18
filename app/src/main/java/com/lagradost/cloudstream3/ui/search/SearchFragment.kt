@@ -1,3 +1,5 @@
+@file:OptIn(com.lagradost.cloudstream3.Prerelease::class)
+
 package com.lagradost.cloudstream3.ui.search
 
 import android.app.Activity
@@ -184,7 +186,8 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             val notFilteredBySelectedTypes = selectedApis.filter { name ->
                 settings.contains(name)
             }.map { name ->
-                name to getApiFromNameNull(name)?.supportedTypes
+                val api = getApiFromNameNull(name)?.takeIf { it.hasSearchSupport }
+                name to api?.supportedTypes
             }.filter { (_, types) ->
                 types?.any { preferredTypes.contains(it.ordinal) } == true
             }
@@ -203,7 +206,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
     private fun reloadRepos(success: Boolean = false) = main {
         searchViewModel.reloadRepos()
-        context?.filterProviderByPreferredMedia()?.let { validAPIs ->
+        context?.filterProviderByPreferredMedia(hasSearchSupportRequired = true)?.let { validAPIs ->
             bindChips(
                 binding?.tvtypesChipsScroll?.tvtypesChips,
                 selectedSearchTypes,
@@ -285,7 +288,10 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
         binding.searchFilter.setOnClickListener { searchView ->
             searchView?.context?.let { ctx ->
-                val validAPIs = ctx.filterProviderByPreferredMedia(hasHomePageIsRequired = false)
+                val validAPIs = ctx.filterProviderByPreferredMedia(
+                    hasHomePageIsRequired = false,
+                    hasSearchSupportRequired = true,
+                )
                 var currentValidApis = listOf<MainAPI>()
                 val currentSelectedApis = if (selectedApis.isEmpty()) validAPIs.map { it.name }
                     .toMutableSet() else selectedApis

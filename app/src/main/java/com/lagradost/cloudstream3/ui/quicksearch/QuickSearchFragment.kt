@@ -1,3 +1,5 @@
+@file:OptIn(com.lagradost.cloudstream3.Prerelease::class)
+
 package com.lagradost.cloudstream3.ui.quicksearch
 
 import android.app.Activity
@@ -121,8 +123,10 @@ class QuickSearchFragment : BaseFragment<QuickSearchBinding>(
     }
 
     fun search(context: Context?, query: String, isQuickSearch: Boolean): Boolean {
-        (providers ?: context?.filterProviderByPreferredMedia(hasHomePageIsRequired = false)
-            ?.map { it.name }?.toSet())?.let { active ->
+        (providers ?: context?.filterProviderByPreferredMedia(
+            hasHomePageIsRequired = false,
+            hasSearchSupportRequired = true,
+        )?.map { it.name }?.toSet())?.let { active ->
             searchViewModel.searchAndCancel(
                 query = query,
                 ignoreSettings = false,
@@ -141,7 +145,9 @@ class QuickSearchFragment : BaseFragment<QuickSearchBinding>(
 
         val isSingleProvider = providers?.size == 1
         val isSingleProviderQuickSearch = if (isSingleProvider) {
-            getApiFromNameNull(providers?.first())?.hasQuickSearch ?: false
+            getApiFromNameNull(providers?.first())?.let {
+                it.hasSearchSupport && it.hasQuickSearch
+            } ?: false
         } else false
 
         val firstProvider = providers?.firstOrNull()

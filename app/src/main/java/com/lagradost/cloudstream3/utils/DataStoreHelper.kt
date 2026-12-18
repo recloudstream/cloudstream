@@ -1,3 +1,5 @@
+@file:OptIn(com.lagradost.cloudstream3.Prerelease::class)
+
 package com.lagradost.cloudstream3.utils
 
 import android.content.Context
@@ -113,7 +115,7 @@ object DataStoreHelper {
         get() {
             val ret = searchPreferenceProvidersStrings
             return ret.ifEmpty {
-                context?.filterProviderByPreferredMedia()?.map { it.name } ?: emptyList()
+                context?.filterProviderByPreferredMedia(hasSearchSupportRequired = true)?.map { it.name } ?: emptyList()
             }
         }
         set(value) {

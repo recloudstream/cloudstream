@@ -1,3 +1,5 @@
+@file:OptIn(com.lagradost.cloudstream3.Prerelease::class)
+
 package com.lagradost.cloudstream3.ui
 
 import com.lagradost.cloudstream3.APIHolder.unixTime
@@ -77,6 +79,7 @@ class APIRepository(val api: MainAPI) {
     val mainUrl = api.mainUrl
     val mainPage = api.mainPage
     val hasQuickSearch = api.hasQuickSearch
+    val hasSearchSupport = api.hasSearchSupport
     val vpnStatus = api.vpnStatus
 
     suspend fun load(url: String): Resource<LoadResponse> {
@@ -118,7 +121,7 @@ class APIRepository(val api: MainAPI) {
     }
 
     suspend fun search(query: String, page: Int): Resource<SearchResponseList> {
-        if (query.isEmpty())
+        if (!api.hasSearchSupport || query.isEmpty())
             return Resource.Success(newSearchResponseList(emptyList()))
 
         return safeApiCall {
@@ -131,7 +134,7 @@ class APIRepository(val api: MainAPI) {
     }
 
     suspend fun quickSearch(query: String): Resource<SearchResponseList> {
-        if (query.isEmpty())
+        if (!api.hasSearchSupport || query.isEmpty())
             return Resource.Success(newSearchResponseList(emptyList()))
 
         return safeApiCall {

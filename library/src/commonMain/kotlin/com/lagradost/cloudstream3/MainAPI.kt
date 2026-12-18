@@ -563,6 +563,11 @@ abstract class MainAPI {
     open val hasMainPage = false
     open val hasQuickSearch = false
 
+    /** Set this to false if the provider does not support searching. */
+    @Prerelease
+    @get:Prerelease
+    open val hasSearchSupport = true
+
     /**
      * The timeout on the `loadLinks` functions in milliseconds,
      * By default this should be around a few minutes to prevent any unexpected recursive call/extraction to drain resources,
