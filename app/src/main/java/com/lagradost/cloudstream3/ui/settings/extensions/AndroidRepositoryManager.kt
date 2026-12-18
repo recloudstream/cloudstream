@@ -111,7 +111,7 @@ object AndroidRepositoryManager : RepositoryManager {
                     cacheTime = 15,
                     cacheUnit = TimeUnit.MINUTES
                 ).parsed<Array<SitePlugin>>()
-            }.flatten()
+            }.flatMap { it.asList() }
 
             fun SitePlugin.trackingId(): String =
                 NewPluginTrackerStore.pluginId(url, internalName)
