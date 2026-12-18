@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3.ui.player
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,6 +22,34 @@ class PlaybackPreferencesTest {
         val defaults = listOf("ar", "en", "ja")
         assertEquals(listOf("EN", "ar", "ja"), PlaybackPreferences.ranked("EN", defaults))
         assertEquals(defaults, PlaybackPreferences.ranked(null, defaults))
+    }
+
+    @Test
+    fun newSeriesFallsBackToTheProfileLanguageWhenNoOrderExists() {
+        assertEquals(listOf("ar"), PlaybackPreferences.seriesAudioOrder(null, emptyList(), "ar"))
+        assertEquals(listOf("en"), PlaybackPreferences.seriesAudioOrder("", emptyList(), "en"))
+        assertTrue(PlaybackPreferences.seriesAudioOrder(null, emptyList(), null).isEmpty())
+        assertTrue(PlaybackPreferences.seriesAudioOrder(null, emptyList(), "und").isEmpty())
+    }
+
+    @Test
+    fun explicitSeriesAndProfileOrdersTakePrecedenceOverLegacyAudio() {
+        val order = listOf("ja", "en")
+        assertEquals(order, PlaybackPreferences.seriesAudioOrder(null, order, "ar"))
+        assertEquals(listOf("fr"), PlaybackPreferences.seriesAudioOrder("fr", emptyList(), "ar"))
+        assertEquals(listOf("en", "ja"), PlaybackPreferences.seriesAudioOrder("en", order, "ar"))
+    }
+
+    @Test
+    fun subtitleHidingRequiresAnExplicitPrimaryLanguageEvenWithLegacyAudio() {
+        val order = emptyList<String>()
+        assertEquals(listOf("ar"), PlaybackPreferences.seriesAudioOrder(null, order, "ar"))
+        assertNull(PlaybackPreferences.primaryLanguage(order))
+        assertNull(PlaybackPreferences.primaryLanguage(listOf("und")))
+        assertNull(PlaybackPreferences.primaryLanguage(listOf(" ")))
+        val primary = PlaybackPreferences.primaryLanguage(listOf("ar", "en"))
+        assertTrue(PlaybackPreferences.matchesPrimary("ar-EG", primary))
+        assertFalse(PlaybackPreferences.matchesPrimary("en", primary))
     }
 
     @Test

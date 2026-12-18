@@ -17,6 +17,8 @@ internal class PlaybackPreferences(private val account: String = currentAccount)
         get() = getKey<Boolean>("$account/hide_matching_subtitles") ?: false
         set(value) = setKey("$account/hide_matching_subtitles", value)
 
+    fun savedAudioLanguage(): String? = getKey<String>("$account/$PREFERRED_AUDIO_LANGUAGE_KEY")
+
     fun seriesKey(provider: String, parentId: Int) =
         "$account/series_tracks/${provider.length}:$provider/$parentId"
 
@@ -32,6 +34,15 @@ internal class PlaybackPreferences(private val account: String = currentAccount)
         fun ranked(saved: String?, defaults: List<String>): List<String> =
             if (saved.isNullOrBlank()) defaults
             else (listOf(saved) + defaults).distinctBy { it.lowercase() }
+
+        fun seriesAudioOrder(saved: String?, order: List<String>, legacy: String?): List<String> {
+            if (!saved.isNullOrBlank() || order.isNotEmpty()) return ranked(saved, order)
+            return listOfNotNull(legacy?.takeIf { it.isNotBlank() && !it.equals("und", true) })
+        }
+
+        // The hide option refers to the profile's first choice, never a series override.
+        fun primaryLanguage(order: List<String>): String? =
+            order.firstOrNull()?.takeIf { it.isNotBlank() && !it.equals("und", true) }
 
         fun matchesPrimary(audio: String?, primary: String?): Boolean {
             fun base(tag: String?) = tag?.substringBefore('-')?.substringBefore('_')?.lowercase()

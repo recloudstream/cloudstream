@@ -14,8 +14,13 @@ internal fun Activity.editPlaybackPreferences() {
     val counts = listOf(0, 2, 6)
     val labels = listOf(getString(R.string.automatic), getString(R.string.stereo_channels), getString(R.string.surround_channels))
     val switches = listOf(getString(R.string.playback_option_off), getString(R.string.playback_option_on))
-    val titles = listOf(R.string.playback_channels, R.string.remember_series_tracks, R.string.hide_primary_subtitles)
-        .map { getString(it) }
+    val titles = buildList {
+        add(getString(R.string.playback_channels))
+        add(getString(R.string.remember_series_tracks))
+        if (PlaybackPreferences.primaryLanguage(TrackLanguageOrder.Audio.read(account)) != null) {
+            add(getString(R.string.hide_primary_subtitles))
+        }
+    }
 
     fun showOptions() {
         if (isFinishing || isDestroyed || account != currentAccount) return

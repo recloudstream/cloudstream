@@ -215,17 +215,18 @@ class GeneratorPlayer : FullScreenPlayer() {
             ?.let { playback.seriesKey(it.apiName, it.parentId) }
         seriesKey = key
         val audio = TrackLanguageOrder.Audio.read()
-        val savedAudio = key?.let { playback.series(it, "audio") }
-        val ordered = PlaybackPreferences.ranked(savedAudio, audio)
+        val ordered = if (key == null) audio else PlaybackPreferences.seriesAudioOrder(
+            playback.series(key, "audio"), audio, playback.savedAudioLanguage()
+        )
         val savedSubtitle = key?.let { playback.series(it, "subtitle") }
         seriesSubtitlesOff = savedSubtitle == PlaybackPreferences.OFF
         subtitleOrder = PlaybackPreferences.ranked(
             savedSubtitle?.takeUnless { seriesSubtitlesOff }, TrackLanguageOrder.Subtitles.read()
         )
         channelCount = playback.channels
-        primaryAudio = if (playback.hideSubtitles) audio.firstOrNull() else null
+        primaryAudio = if (playback.hideSubtitles) PlaybackPreferences.primaryLanguage(audio) else null
         hiddenForAudio = false
-        useAudioOrder = ordered.isNotEmpty() || key != null
+        useAudioOrder = ordered.isNotEmpty()
         (player as? CS3IPlayer)?.apply {
             orderedAudio = ordered
             seriesAudio = key != null
