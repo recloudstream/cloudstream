@@ -986,7 +986,13 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                         }
                     }
 
-                    populateChips(resultTag, d.tags)
+                    populateChips(resultTag, d.tags) { tag ->
+                        QuickSearchFragment.pushSearch(
+                            activity,
+                            tag,
+                            getStoredData()?.apiName?.let { arrayOf(it) }
+                        )
+                    }
 
                     resultComingSoon.isVisible = d.comingSoon
                     resultDataHolder.isGone = d.comingSoon
