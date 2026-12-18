@@ -31,6 +31,7 @@ import androidx.core.app.PendingIntentCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.text.toSpanned
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModelProvider
@@ -2351,13 +2352,13 @@ class GeneratorPlayer : FullScreenPlayer() {
                     playerEpisodeList.scrollToPosition(index)
                     // Ensure focus on tv
                     if (isLayout(TV)) {
-                        playerEpisodeList.post {
-                            val viewHolder =
-                                playerEpisodeList.findViewHolderForAdapterPosition(index)
-                            viewHolder?.itemView?.requestFocus()
-                            viewHolder?.itemView?.let { itemView ->
-                                itemView.isFocusableInTouchMode = true
-                                itemView.requestFocus()
+                        playerEpisodeList.doOnNextLayout {
+                            val itemView =
+                                playerEpisodeList.findViewHolderForAdapterPosition(index)?.itemView
+                                    ?: playerEpisodeList.layoutManager?.findViewByPosition(index)
+                            itemView?.let {
+                                it.isFocusableInTouchMode = true
+                                it.requestFocus()
                             }
                         }
                     }
