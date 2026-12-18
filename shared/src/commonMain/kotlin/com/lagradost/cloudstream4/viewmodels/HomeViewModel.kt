@@ -544,7 +544,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
             )
         }
 
-        val api = repository.getApi(response.apiName)?.let(::APIRepository)
+        val api = repository.getApi(response.apiName)?.let(::ImmutableAPIRepository)
 
         if (api == null) {
             updateState {
@@ -753,7 +753,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
         if (currentHero.hasLoaded) {
             return@launchWithoutCancel
         }
-        val api = repository.getApi(currentHero.response.apiName)?.let(::APIRepository)
+        val api = repository.getApi(currentHero.response.apiName)?.let(::ImmutableAPIRepository)
             ?: return@launchWithoutCancel
         updateState {
             copy(hero = hero.updating(uuid) {
@@ -811,7 +811,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
         heroDispatcher.cancelAll()
 
         val api =
-            repository.getApi(apiName)?.let(::APIRepository) ?: return@launch showNoApi(apiName)
+            repository.getApi(apiName)?.let(::ImmutableAPIRepository) ?: return@launch showNoApi(apiName)
 
         val pages = api.api.mainPage
         val rowsRemoved = db.account.home.removedRows.get().toPersistentSet()
@@ -918,7 +918,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
             })
         }
         val api =
-            repository.getApi(apiName)?.let(::APIRepository) ?: return@launch showNoApi(apiName)
+            repository.getApi(apiName)?.let(::ImmutableAPIRepository) ?: return@launch showNoApi(apiName)
 
         val nextPage = activeList.page + 1
 

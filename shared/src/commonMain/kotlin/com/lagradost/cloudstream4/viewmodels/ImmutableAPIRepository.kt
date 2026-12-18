@@ -9,6 +9,9 @@ import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.MainPageData
 import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.cmap
+import com.lagradost.cloudstream3.fixUrl
+import com.lagradost.cloudstream3.ui.APIRepository
+import com.lagradost.cloudstream3.ui.APIRepository.Companion.isInvalidData
 import com.lagradost.cloudstream4.Database
 import com.lagradost.cloudstream4.compose.ImmutableSearchResponse
 import kotlinx.collections.immutable.PersistentMap
@@ -22,7 +25,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 
-data class APIRepository(val api: MainAPI) {
+data class ImmutableAPIRepository(val api: MainAPI) {
     companion object {
         // 2 minute timeout to prevent bad extensions/extractors from hogging the resources
         // No real provider should take longer, so we hard kill them.
@@ -57,8 +60,17 @@ data class APIRepository(val api: MainAPI) {
 
     @WorkerThread
     suspend fun load(url: String): Result<ImmutableSearchResponse> = request(api.loadTimeoutMs) {
-        /** TODO Cache! */
-        ImmutableSearchResponse.from(api.load(url) ?: throw ErrorLoadingException("No data"))
+        /** To preserve cache behavior between the new API and the old, we use the old cache here */
+        if (isInvalidData(url)) throw ErrorLoadingException("Blank url")
+        val fixedUrl = api.fixUrl(url)
+        val cachedData = APIRepository.findCache(name = api.name, url = fixedUrl)
+        if(cachedData != null) {
+            return@request ImmutableSearchResponse.from(cachedData)
+        }
+        val response = api.load(fixedUrl) ?: throw ErrorLoadingException("No data")
+        response.tags = response.tags?.filter { it.isNotBlank() }
+        APIRepository.insertCache(name = api.name, url = fixedUrl, response)
+        ImmutableSearchResponse.from(response)
     }
 
     @WorkerThread
