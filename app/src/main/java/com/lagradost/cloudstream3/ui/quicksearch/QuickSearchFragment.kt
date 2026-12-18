@@ -122,6 +122,11 @@ class QuickSearchFragment : BaseFragment<QuickSearchBinding>(
         clickCallback = null
     }
 
+    private fun isQuickSearchSupported(providerName: String?): Boolean {
+        val api = getApiFromNameNull(providerName) ?: return false
+        return api.hasSearchSupport && api.hasQuickSearch
+    }
+
     fun search(context: Context?, query: String, isQuickSearch: Boolean): Boolean {
         (providers ?: context?.filterProviderByPreferredMedia(
             hasHomePageIsRequired = false,
@@ -144,11 +149,8 @@ class QuickSearchFragment : BaseFragment<QuickSearchBinding>(
         }
 
         val isSingleProvider = providers?.size == 1
-        val isSingleProviderQuickSearch = if (isSingleProvider) {
-            getApiFromNameNull(providers?.first())?.let {
-                it.hasSearchSupport && it.hasQuickSearch
-            } ?: false
-        } else false
+        val isSingleProviderQuickSearch =
+            isSingleProvider && isQuickSearchSupported(providers?.firstOrNull())
 
         val firstProvider = providers?.firstOrNull()
         if (isSingleProvider && firstProvider != null) {
