@@ -2,10 +2,43 @@ package com.lagradost.cloudstream3.ui.settings
 
 import android.app.Activity
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.ui.player.PlaybackPreferences
 import com.lagradost.cloudstream3.ui.player.TrackLanguageOrder
 import com.lagradost.cloudstream3.utils.DataStoreHelper.currentAccount
 import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showDialog
 import com.lagradost.cloudstream3.utils.SubtitleHelper.languages
+
+internal fun Activity.editPlaybackPreferences() {
+    val account = currentAccount
+    val prefs = PlaybackPreferences(account)
+    val counts = listOf(0, 2, 6)
+    val labels = listOf(getString(R.string.automatic), getString(R.string.stereo_channels), getString(R.string.surround_channels))
+    val switches = listOf(getString(R.string.playback_option_off), getString(R.string.playback_option_on))
+    val titles = listOf(R.string.playback_channels, R.string.remember_series_tracks, R.string.hide_primary_subtitles)
+        .map { getString(it) }
+
+    fun showOptions() {
+        if (isFinishing || isDestroyed || account != currentAccount) return
+        val selected = listOf(
+            counts.indexOf(prefs.channels).coerceAtLeast(0),
+            if (prefs.remember) 1 else 0,
+            if (prefs.hideSubtitles) 1 else 0,
+        )
+        val choices = listOf(labels, switches, switches)
+        val rows = titles.mapIndexed { i, title -> "$title · ${choices[i][selected[i]]}" }
+        showDialog(rows, 0, getString(R.string.playback_options), false, {}) { i ->
+            showDialog(choices[i], selected[i], titles[i], false, {}) { index ->
+                when (i) {
+                    0 -> prefs.channels = counts[index]
+                    1 -> prefs.remember = index == 1
+                    2 -> prefs.hideSubtitles = index == 1
+                }
+                showOptions()
+            }
+        }
+    }
+    showOptions()
+}
 
 internal fun Activity.editLanguageOrder(order: TrackLanguageOrder) {
     val account = currentAccount

@@ -840,4 +840,13 @@
     <string name="reset_track_languages">Use existing player settings</string>
     <string name="make_first_language">Move to top</string>
     <string name="remove_track_language">Remove language</string>
+    <string name="playback_options">Audio and subtitle options</string>
+    <string name="playback_options_help">Choose a channel layout, remember languages per series, or hide subtitles when audio matches your first audio language.</string>
+    <string name="playback_channels">Preferred audio channels</string>
+    <string name="stereo_channels">Stereo (2.0)</string>
+    <string name="surround_channels">Surround (5.1)</string>
+    <string name="remember_series_tracks">Remember language choices per series</string>
+    <string name="hide_primary_subtitles">Hide subtitles for first audio language</string>
+    <string name="playback_option_off">Off</string>
+    <string name="playback_option_on">On</string>
 </resources>

@@ -195,6 +195,54 @@ class GeneratorPlayer : FullScreenPlayer() {
     private var subtitleOrder = emptyList<String>()
     private var manualSubtitle = false
     private var useAudioOrder = false
+    private lateinit var playback: PlaybackPreferences
+    private var seriesKey: String? = null
+    private var primaryAudio: String? = null
+    private var hiddenForAudio = false
+    private var seriesSubtitlesOff = false
+    private var manualAudio = false
+    private var channelCount = 0
+
+    private fun configureTracks(sameEpisode: Boolean) {
+        if (!sameEpisode) {
+            manualAudio = false
+            manualSubtitle = false
+            currentSelectedSubtitles = null
+        }
+        playback = PlaybackPreferences()
+        val episode = currentMeta as? ResultEpisode
+        val key = episode?.takeIf { playback.remember && it.tvType.isEpisodeBased() }
+            ?.let { playback.seriesKey(it.apiName, it.parentId) }
+        seriesKey = key
+        val audio = TrackLanguageOrder.Audio.read()
+        val savedAudio = key?.let { playback.series(it, "audio") }
+        val ordered = PlaybackPreferences.ranked(savedAudio, audio)
+        val savedSubtitle = key?.let { playback.series(it, "subtitle") }
+        seriesSubtitlesOff = savedSubtitle == PlaybackPreferences.OFF
+        subtitleOrder = PlaybackPreferences.ranked(
+            savedSubtitle?.takeUnless { seriesSubtitlesOff }, TrackLanguageOrder.Subtitles.read()
+        )
+        channelCount = playback.channels
+        primaryAudio = if (playback.hideSubtitles) audio.firstOrNull() else null
+        hiddenForAudio = false
+        useAudioOrder = ordered.isNotEmpty() || key != null
+        (player as? CS3IPlayer)?.apply {
+            orderedAudio = ordered
+            seriesAudio = key != null
+        }
+    }
+
+    private fun updateSubtitleVisibility(language: String?) {
+        if (manualSubtitle || seriesSubtitlesOff || primaryAudio == null || language == null) return
+        val hide = PlaybackPreferences.matchesPrimary(language, primaryAudio)
+        if (hiddenForAudio == hide) return
+        hiddenForAudio = hide
+        if (hide) {
+            setSubtitles(null, false)
+        } else {
+            autoSelectSubtitles()
+        }
+    }
     private var preferredAutoSelectSubtitles: String? = null // null means do nothing, "" means none
     private val allMeta: List<ResultEpisode>?
         get() = viewModel.state.generatorState?.allMeta?.filterIsInstance<ResultEpisode>()
@@ -206,7 +254,10 @@ class GeneratorPlayer : FullScreenPlayer() {
             }
 
     private fun setSubtitles(subtitle: SubtitleData?, userInitiated: Boolean): Boolean {
-        if (userInitiated && subtitleOrder.isNotEmpty()) {
+        if (userInitiated && (subtitleOrder.isNotEmpty() || seriesKey != null || primaryAudio != null)) {
+            val tag = if (subtitle == null) PlaybackPreferences.OFF else subtitle.getIETF_tag()
+            if (!tag.isNullOrBlank()) seriesKey?.let { playback.save(it, "subtitle", tag) }
+            hiddenForAudio = false
             manualSubtitle = true
             currentSelectedSubtitles = subtitle
             return player.setPreferredSubtitles(subtitle)
@@ -239,6 +290,18 @@ class GeneratorPlayer : FullScreenPlayer() {
         val tracks = player.getVideoTracks()
         playerBinding?.playerTracksBtt?.isVisible =
             tracks.allVideoTracks.size > 1 || tracks.allAudioTracks.size > 1
+        val activeLanguage = tracks.currentAudioTrack?.language
+        updateSubtitleVisibility(activeLanguage)
+        if (!manualAudio && channelCount != 0) {
+            val legacy = if (useAudioOrder) null else preferredAudioTrackLanguage
+            if (legacy == null || legacy == activeLanguage || tracks.allAudioTracks.none { it.language == legacy }) {
+                (player as? CS3IPlayer)?.preferChannelCount(channelCount)
+            }
+        }
+        if (manualAudio) {
+            updatePlayerInfo()
+            return
+        }
         // Media3 handles the ordered list. Reapplying the last track would override it.
         if (useAudioOrder) {
             updatePlayerInfo()
@@ -524,9 +587,7 @@ class GeneratorPlayer : FullScreenPlayer() {
 
     private fun loadLink(link: VideoLink?, sameEpisode: Boolean) {
         if (link == null) return
-        if (!sameEpisode) manualSubtitle = false
-        subtitleOrder = TrackLanguageOrder.Subtitles.read()
-        useAudioOrder = TrackLanguageOrder.Audio.read().isNotEmpty()
+        configureTracks(sameEpisode)
         isPlayerActive.set(true)
         // manage UI
         binding?.playerLoadingOverlay?.isVisible = false
@@ -923,7 +984,7 @@ class GeneratorPlayer : FullScreenPlayer() {
         player.saveData()
         player.reloadPlayer(ctx)
 
-        setSubtitles(selectedSubtitle, false)
+        setSubtitles(selectedSubtitle, seriesKey != null || primaryAudio != null || subtitleOrder.isNotEmpty())
 
         selectSourceDialog?.dismissSafe()
         selectSourceDialog = null
@@ -1574,6 +1635,14 @@ class GeneratorPlayer : FullScreenPlayer() {
                     // preferred audio language, is set only when another one was picked in the list
                     if (audioIndexStart != audioIndexPlaying) {
                         val currentTrack = currentAudioTracks.getOrNull(audioIndexStart)
+                        manualAudio = useAudioOrder || channelCount != 0 || primaryAudio != null
+                        currentTrack?.language?.takeIf { it.isNotBlank() && it != "und" }?.let { language ->
+                            seriesKey?.let { playback.save(it, "audio", language) }
+                            if (manualAudio) {
+                                (player as? CS3IPlayer)?.orderedAudio =
+                                    PlaybackPreferences.ranked(language, TrackLanguageOrder.Audio.read())
+                            }
+                        }
                         player.setPreferredAudioTrack(
                             currentTrack?.language,
                             currentTrack?.id,
@@ -1857,8 +1926,9 @@ class GeneratorPlayer : FullScreenPlayer() {
     private fun getAutoSelectSubtitle(
         subtitles: Set<SubtitleData>, settings: Boolean, downloads: Boolean
     ): SubtitleData? {
+        if (manualSubtitle) return currentSelectedSubtitles
+        if (seriesSubtitlesOff || hiddenForAudio) return null
         if (subtitleOrder.isNotEmpty()) {
-            if (manualSubtitle) return currentSelectedSubtitles
             val candidates = sortSubs(subtitles).filter {
                 settings || (downloads && it.origin == SubtitleOrigin.DOWNLOADED_FILE)
             }
@@ -1941,7 +2011,7 @@ class GeneratorPlayer : FullScreenPlayer() {
     }
 
     private fun autoSelectSubtitles() {
-        //Log.i(TAG, "autoSelectSubtitles")
+        if (manualSubtitle || seriesSubtitlesOff || hiddenForAudio) return
         safe {
             if (!autoSelectFromSettings()) {
                 autoSelectFromDownloads()

@@ -258,6 +258,11 @@ class SettingsPlayer : BasePreferenceFragmentCompat() {
             true
         }
 
+        findPreference<androidx.preference.Preference>("playback_options")?.setOnPreferenceClickListener {
+            activity?.editPlaybackPreferences()
+            true
+        }
+
         getPref(R.string.player_source_priority_key)?.setOnPreferenceClickListener {
             ioSafe {
                 val defaultSources = QualityProfileDialog.getAllDefaultSources()

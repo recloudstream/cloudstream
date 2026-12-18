@@ -414,8 +414,40 @@ class CS3IPlayer : IPlayer {
             ?: return
     }
 
+    internal var orderedAudio: List<String>? = null
+    internal var seriesAudio = false
+    private var channelOverride: TrackSelectionOverride? = null
+
+    internal fun preferChannelCount(target: Int) {
+        if (target != 2 && target != 6) return
+        val exo = exoPlayer ?: return
+        val groups = exo.currentTracks.groups.filter { it.type == TRACK_TYPE_AUDIO }
+        val active = groups.firstOrNull { it.isSelected } ?: return
+        val index = (0 until active.length).firstOrNull { active.isTrackSelected(it) } ?: return
+        val playing = active.getTrackFormat(index)
+        if (playing.channelCount == target) return
+        for (group in groups) {
+            for (i in 0 until group.length) {
+                if (!group.isTrackSupported(i)) continue
+                val candidate = group.getTrackFormat(i)
+                if (!PlaybackPreferences.preferChannels(
+                        target, playing.language, playing.roleFlags,
+                        candidate.channelCount, candidate.language, candidate.roleFlags,
+                    )
+                ) continue
+                val channelSelection = TrackSelectionOverride(group.mediaTrackGroup, i)
+                if (channelOverride == channelSelection) return
+                channelOverride = channelSelection
+                exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                    .setOverrideForType(channelSelection)
+                    .build()
+                return
+            }
+        }
+    }
+
     override fun setPreferredAudioTrack(trackLanguage: String?, id: String?, formatIndex: Int?) {
-        preferredAudioTrackLanguage = trackLanguage
+        if (!seriesAudio) preferredAudioTrackLanguage = trackLanguage
         id?.let { trackId ->
             val trackFormatIndex = formatIndex ?: 0
             exoPlayer?.currentTracks?.groups
@@ -911,13 +943,16 @@ class CS3IPlayer : IPlayer {
             return getMediaItemBuilder(mimeType).setUri(url).build()
         }
 
-        private fun getTrackSelector(context: Context, maxVideoHeight: Int?, tunnelingEnabled : Boolean): TrackSelector {
+        private fun getTrackSelector(
+            context: Context, maxVideoHeight: Int?, tunnelingEnabled: Boolean,
+            languages: List<String>,
+        ): TrackSelector {
             val trackSelector = DefaultTrackSelector(context)
             trackSelector.parameters = trackSelector.buildUponParameters()
                 // This will not force higher quality videos to fail
                 // but will make the m3u8 pick the correct preferred
                 .setMaxVideoSize(Int.MAX_VALUE, maxVideoHeight ?: Int.MAX_VALUE)
-                .setPreferredAudioLanguages(*TrackLanguageOrder.Audio.read().toTypedArray())
+                .setPreferredAudioLanguages(*languages.toTypedArray())
                 .setTunnelingEnabled(tunnelingEnabled)
                 .build()
             return trackSelector
@@ -1312,6 +1347,7 @@ class CS3IPlayer : IPlayer {
                     trackSelector ?: getTrackSelector(
                         context = context,
                         maxVideoHeight = maxVideoHeight,
+                        languages = orderedAudio ?: TrackLanguageOrder.Audio.read(),
                         tunnelingEnabled = tunnelingEnabled
                     )
                 )
@@ -1506,6 +1542,7 @@ class CS3IPlayer : IPlayer {
 
             // ye this has to be a val for whatever reason
             // this makes no sense
+            channelOverride = null
             exoPlayer = buildExoPlayer(
                 context,
                 mediaSlices,

@@ -78,6 +78,11 @@
             android:summary="@string/track_language_order_help"
             android:title="@string/subtitle_language_order"
             app:key="subtitle_language_order" />
+        <Preference
+            android:icon="@drawable/play_arrow_24px"
+            android:summary="@string/playback_options_help"
+            android:title="@string/playback_options"
+            app:key="playback_options" />
         <SwitchPreference
             android:icon="@drawable/ic_baseline_picture_in_picture_alt_24"
             android:summary="@string/picture_in_picture_des"

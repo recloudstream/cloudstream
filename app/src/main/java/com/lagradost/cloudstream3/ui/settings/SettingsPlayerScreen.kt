@@ -119,6 +119,13 @@ object SettingsPlayerScreen : SearchableSettings {
                     ),
 
                     Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.playback_options),
+                        subtitle = stringResource(R.string.playback_options_help),
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                        onClick = { activity?.editPlaybackPreferences() },
+                    ),
+
+                    Preference.PreferenceItem.TextPreference(
                         title = stringResource(R.string.source_priority),
                         subtitle = stringResource(R.string.source_priority_help),
                         icon = painterResource(R.drawable.ic_baseline_people_24),
