@@ -1207,8 +1207,6 @@ data class SubtitleFile private constructor(
 ) {
     /** Raw subtitle text, if supplied instead of a downloadable URL. */
     @Prerelease
-    @get:Prerelease
-    @set:Prerelease
     var data: String? = null
 
     @Deprecated("Use newSubtitleFile method", level = DeprecationLevel.WARNING)
