@@ -1,0 +1,11 @@
+<resources>
+    <style name="MotionDemoTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#8B66D4</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#111114</item>
+        <item name="android:navigationBarColor">#111114</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">#111114</item>
+    </style>
+</resources>

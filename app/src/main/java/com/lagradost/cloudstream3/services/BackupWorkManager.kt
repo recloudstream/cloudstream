@@ -26,6 +26,12 @@ const val BACKUP_NOTIFICATION_ID = 938712898 // Random unique
 class BackupWorkManager(val context: Context, workerParams: WorkerParameters) :
     CoroutineWorker(context, workerParams) {
     companion object {
+        /** Cancels any periodic backup, used now that the backup frequency setting is gone. */
+        fun shutdown(context: Context?) {
+            if (context == null) return
+            WorkManager.getInstance(context).cancelUniqueWork(BACKUP_WORK_NAME)
+        }
+
         fun enqueuePeriodicWork(context: Context?, intervalHours: Long) {
             if (context == null) return
 
@@ -75,7 +81,7 @@ class BackupWorkManager(val context: Context, workerParams: WorkerParameters) :
             .setContentTitle(context.getString(R.string.pref_category_backup))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setColor(context.colorFromAttribute(R.attr.colorPrimary))
-            .setSmallIcon(R.drawable.ic_cloudstream_monochrome_big)
+            .setSmallIcon(R.drawable.ic_stat_netflix)
 
     override suspend fun doWork(): Result {
         context.createNotificationChannel(

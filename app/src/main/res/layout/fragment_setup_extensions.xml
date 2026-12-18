@@ -5,44 +5,41 @@
     android:id="@+id/setup_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:background="?attr/primaryBlackBackground">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:paddingHorizontal="16dp">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:gravity="center"
+        android:layout_marginTop="24dp"
+        android:textStyle="bold"
+        android:textColor="?attr/textColor"
         android:text="@string/extensions"
-        android:textSize="18sp" />
+        android:textSize="23sp" />
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
+        android:layout_marginTop="6dp"
+        android:textColor="?attr/grayTextColor"
         android:text="@string/setup_extensions_subtext" />
 
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="14dp">
     <LinearLayout
         android:id="@+id/blank_repo_screen"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_margin="20dp"
+        android:layout_margin="8dp"
+        android:background="@drawable/home_rounded_section"
         android:gravity="center"
         android:orientation="vertical"
         tools:visibility="gone">
-
-        <ImageView
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:layout_margin="10dp"
-            android:src="@drawable/ic_baseline_extension_24" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            android:gravity="center"
-            android:text="@string/blank_repo_message"
-            android:textSize="16sp" />
 
 <!--        <com.google.android.material.button.MaterialButton-->
 <!--            android:id="@+id/list_repositories"-->
@@ -60,13 +57,15 @@
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
         tools:listitem="@layout/repository_item"
         tools:visibility="visible" />
+    </FrameLayout>
 
     <LinearLayout
         android:id="@+id/apply_btt_holder"
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:layout_marginTop="-60dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="16dp"
         android:gravity="bottom|end"
         android:orientation="horizontal">
 
@@ -92,5 +91,5 @@
             android:text="@string/previous" />
     </LinearLayout>
 
-
+    </LinearLayout>
 </LinearLayout>

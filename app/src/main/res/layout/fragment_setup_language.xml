@@ -1,68 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:id="@+id/setup_root"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center">
-
-        <ImageView
-            android:id="@+id/app_icon_image"
-            android:layout_width="50dp"
-            android:layout_height="50dp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_margin="20dp"
-            android:gravity="center"
-            android:text="@string/app_language"
-            android:textSize="18sp" />
+    android:id="@+id/setup_root" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical"
+    android:background="?attr/primaryBlackBackground">
+    <!-- Keep the same 16dp content margin as Home inside the system-bar insets. -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:paddingHorizontal="16dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:id="@+id/app_icon_image" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/ic_netflix_logo" android:contentDescription="@string/app_identity_netflix_name" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:text="@string/setup_welcome" android:textColor="?attr/textColor" android:textSize="18sp" android:textStyle="bold" />
     </LinearLayout>
-
-    <ListView
-        android:id="@+id/listview1"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_rowWeight="1"
-        android:layout_marginBottom="60dp"
-        android:nextFocusLeft="@id/skip_btt"
-        android:nextFocusRight="@id/next_btt"
-        android:paddingTop="10dp"
-        android:requiresFadingEdge="vertical"
-        tools:listitem="@layout/sort_bottom_single_choice" />
-
-    <LinearLayout
-        android:id="@+id/apply_btt_holder"
-        android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:layout_gravity="bottom"
-        android:layout_marginTop="-60dp"
-        android:gravity="bottom|end"
-        android:orientation="horizontal">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/next_btt"
-            style="@style/WhiteButton"
-            android:layout_width="wrap_content"
-            android:layout_gravity="center_vertical|end"
-            android:text="@string/next" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/skip_btt"
-            style="@style/BlackButton"
-            android:layout_width="wrap_content"
-            android:layout_gravity="center_vertical|end"
-            android:text="@string/skip_setup">
-
-            <requestFocus />
-        </com.google.android.material.button.MaterialButton>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:orientation="horizontal">
+            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_active" />
+            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_inactive" />
+            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_inactive" />
+            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_inactive" />
     </LinearLayout>
-
-
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="@string/setup_step_1" android:textColor="?attr/grayTextColor" android:textSize="12sp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/app_language" android:textColor="?attr/textColor" android:textStyle="bold" android:textSize="23sp" />
+    <ListView android:id="@+id/listview1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="14dp" android:divider="@android:color/transparent" android:dividerHeight="8dp" android:clipToPadding="false" android:nextFocusLeft="@id/skip_btt" android:nextFocusRight="@id/next_btt" tools:listitem="@layout/setup_single_choice" />
+    <LinearLayout android:id="@+id/apply_btt_holder" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="16dp" android:orientation="vertical" android:gravity="center">
+        <com.google.android.material.button.MaterialButton android:id="@+id/next_btt" style="@style/WhiteButton" android:layout_width="match_parent" android:text="@string/next" android:textColor="@android:color/white" app:backgroundTint="?attr/colorPrimary" app:cornerRadius="30dp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/skip_btt" style="@style/BlackButton" android:layout_width="wrap_content" android:text="@string/skip_setup" app:cornerRadius="30dp" />
+    </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

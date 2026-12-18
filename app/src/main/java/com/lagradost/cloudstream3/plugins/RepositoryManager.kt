@@ -123,7 +123,14 @@ object RepositoryManager {
 
     /* Convert raw.githubusercontent.com urls to cdn.jsdelivr.net if enabled in settings */
     fun convertRawGitUrl(url: String): String {
-        if (getKey<Boolean>(context!!.getString(R.string.jsdelivr_proxy_key)) != true) return url
+        val ctx = context ?: return url
+        val key = ctx.getString(R.string.jsdelivr_proxy_key)
+        val preferences = androidx.preference.PreferenceManager.getDefaultSharedPreferences(ctx)
+        // The Compose switch uses default preferences. Older versions stored this
+        // value in DataStore, so retain that value until it is migrated.
+        val enabled = if (preferences.contains(key)) preferences.getBoolean(key, false)
+            else getKey<Boolean>(key) == true
+        if (!enabled) return url
         val match = GH_REGEX.find(url) ?: return url
         val (user, repo, rest) = match.destructured
         return "https://cdn.jsdelivr.net/gh/$user/$repo@$rest"

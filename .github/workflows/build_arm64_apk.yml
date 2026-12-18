@@ -1,0 +1,85 @@
+name: Arm64 APK build
+
+on:
+  push:
+    branches:
+      - arena/0fe88b86-cloudcache
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arm64-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build arm64-v8a prerelease APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Grant execute permission for Gradle wrapper
+        run: chmod +x gradlew
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build APK
+        id: build_apk
+        run: |
+          set -o pipefail
+          ./gradlew :app:assemblePrereleaseDebug --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"
+
+      - name: Publish Gradle failure details
+        if: failure() && steps.build_apk.outcome == 'failure'
+        env:
+          GRADLE_LOG: ${{ runner.temp }}/gradle-build.log
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          log_path = Path(os.environ["GRADLE_LOG"])
+          lines = log_path.read_text(errors="replace").splitlines() if log_path.exists() else []
+          markers = re.compile(
+              r"FAILURE: Build failed|What went wrong:|Execution failed for task|"
+              r"Could not (?:resolve|find)|e: |error:|Caused by:|Compilation error|"
+              r"Unresolved reference|BUILD FAILED",
+              re.IGNORECASE,
+          )
+          selected = set(range(max(0, len(lines) - 80), len(lines)))
+          for index, line in enumerate(lines):
+              if markers.search(line):
+                  selected.update(range(max(0, index - 2), min(len(lines), index + 5)))
+          details = "\n".join(lines[index] for index in sorted(selected)).strip()
+          if not details:
+              details = "Gradle failed, but no build log was captured."
+          details = details[-14000:]
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as summary:
+                  summary.write("## Gradle build failure details\n\n```text\n")
+                  summary.write(details + "\n```\n")
+
+          escaped = details.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print(f"::error title=Gradle build failure details::{escaped}")
+          PY
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: cloudstream-arm64-prerelease-debug
+          path: app/build/outputs/apk/prerelease/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

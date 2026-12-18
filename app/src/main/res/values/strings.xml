@@ -27,14 +27,28 @@
     <string name="new_update_format" formatted="true">New update found!\n%1$s -&gt; %2$s</string>
     <string name="filler" formatted="true">Filler</string>
     <string name="duration_format" formatted="true">%d min</string>
-    <string name="app_name">CloudStream</string>
-    <string name="play_with_app_name">Play with CloudStream</string>
+    <string name="app_name">Netflix</string>
+    <string name="play_with_app_name">Play with Netflix</string>
+    <string name="app_identity_netflix_name">Netflix</string>
     <string name="title_home">Home</string>
     <string name="title_search">Search</string>
     <string name="title_downloads">Downloads</string>
     <string name="download_queue">Download queue</string>
+    <string name="downloads_section_in_progress">In progress</string>
+    <string name="downloads_section_completed">Completed</string>
     <string name="title_settings">Settings</string>
     <string name="search_hint">Search…</string>
+    <string name="library_heading">Your library</string>
+    <string name="library_saved_subtitle">All your saved titles</string>
+    <string name="library_search_hint">Search in Library</string>
+    <string name="library_item_count">%1$d titles</string>
+    <string name="library_search_no_results">No titles found in this tab.</string>
+    <string name="library_empty_tab">No titles in this tab.</string>
+    <string name="setup_welcome">Welcome</string>
+    <string name="setup_step_1">Step 1 of 4</string>
+    <string name="setup_step_2">Step 2 of 4</string>
+    <string name="setup_step_3">Step 3 of 4</string>
+    <string name="setup_step_4">Step 4 of 4</string>
     <string name="search_hint_site" formatted="true">Search %s…</string>
     <string name="speech_recognition_unavailable">Speech recognition is not available</string>
     <string name="begin_speaking">Begin Speaking…</string>
@@ -62,6 +76,7 @@
     <string name="pick_source">Sources</string>
     <string name="pick_subtitle">Subtitles</string>
     <string name="reload_error">Retry connection…</string>
+    <string name="retry_compact">Retry</string>
     <string name="go_back">Go Back</string>
     <string name="play_episode">Play Episode</string>
     <!--<string name="need_storage">Allow to download episodes</string>-->
@@ -154,8 +169,6 @@
     <string name="player_subtitles_settings_des">Player subtitles settings</string>
     <string name="chromecast_subtitles_settings">Chromecast Subtitles</string>
     <string name="chromecast_subtitles_settings_des">Chromecast subtitles settings</string>
-    <string name="libass_subtitles_settings">Improved subtitle rendering (ASS/SSA)</string>
-    <string name="libass_subtitles_settings_des">Shows styled subtitles (common in anime) as they were made, with their own fonts, colors, positions and effects. Your subtitle style settings will not apply to them.</string>
     <string name="eigengraumode_settings">Playback speed</string>
     <string name="speed_setting_summary">Adds a speed option in the player</string>
     <string name="swipe_to_seek_settings">Swipe to seek</string>
@@ -197,7 +210,7 @@
     <string name="search">Search</string>
     <string name="library">Library</string>
     <string name="category_account">Accounts and Security</string>
-    <string name="category_updates">Updates and Backup</string>
+    <string name="category_updates">Backup</string>
     <string name="settings_info">Info</string>
     <string name="advanced_search">Advanced Search</string>
     <string name="advanced_search_des">Gives you the search results separated by provider</string>
@@ -209,6 +222,10 @@
     <string name="show_trailers_settings">Show trailers</string>
     <string name="kitsu_settings">Show posters from Kitsu</string>
     <string name="show_cast_in_details">Show cast panel</string>
+    <string name="show_detail_share_button">Show Share button in details</string>
+    <string name="show_detail_cast_button">Show Chromecast button in details</string>
+    <string name="show_detail_favorite_button">Show Favourite button in details</string>
+    <string name="show_detail_tags">Show all tags in movie and series details</string>
     <string name="pref_filter_search_quality">Hide selected video quality in search results</string>
     <string name="automatic_plugin_updates">Automatic plugin updates</string>
     <string name="automatic_plugin_download">Automatically download plugins</string>
@@ -344,6 +361,8 @@
     <string name="update">Update</string>
     <string name="watch_quality_pref">Preferred watch quality (WiFi)</string>
     <string name="watch_quality_pref_data">Preferred watch quality (Mobile Data)</string>
+    <string name="preferred_audio_language">Preferred audio language</string>
+    <string name="preferred_audio_language_desc">Use this audio language when a matching track is available. Auto keeps the source or player default.</string>
     <string name="limit_title">Video player title max chars</string>
     <string name="limit_title_rez">Show player information</string>
     <string name="video_buffer_size_settings">Video buffer size</string>
@@ -358,6 +377,11 @@
     <string name="video_disk_description">Causes problems if set too high on devices with low storage space, such as Android TV.</string>
     <string name="dns_pref">DNS over HTTPS</string>
     <string name="dns_pref_summary">Useful for bypassing ISP blocks</string>
+    <string name="dns_custom">Custom</string>
+    <string name="dns_custom_url_title">Custom DNS</string>
+    <string name="dns_custom_url_hint">https://dns.example/dns-query</string>
+    <string name="dns_custom_url_invalid">Enter a valid HTTPS URL for a DNS-over-HTTPS endpoint.</string>
+    <string name="dns_custom_url_help">Enter the HTTPS address of your DNS resolver.</string>
     <string name="jsdelivr_proxy">GitHub Proxy</string>
     <string name="jsdelivr_enabled">Could not reach GitHub. Turning on jsDelivr proxy…</string>
     <string name="jsdelivr_proxy_summary">Bypass blocking of raw github URLs using jsDelivr. May cause updates to be delayed by few days.</string>
@@ -367,6 +391,8 @@
     <string name="download_path_pref">Download path</string>
     <string name="nginx_url_pref">NGINX server URL</string>
     <string name="display_subbed_dubbed_settings">Display Dubbed/Subbed Anime</string>
+    <string name="settings_dubbed_anime">Dubbed</string>
+    <string name="settings_subbed_anime">Subbed</string>
     <string name="resize_fit">Fit to screen</string>
     <string name="resize_fill">Stretch</string>
     <string name="resize_zoom">Zoom</string>
@@ -387,6 +413,17 @@
     <string name="pref_category_player_layout">Layout</string>
     <string name="pref_category_defaults">Defaults</string>
     <string name="pref_category_looks">Looks</string>
+    <string name="bottom_navigation_live_drag">Bottom-tab sliding and live drag</string>
+    <string name="bottom_navigation_live_drag_description">Turn off to remove sliding transitions and live dragging for Home, Library, Search, and Settings. Motion effects above remain controlled by the animation style.</string>
+    <string name="bottom_navigation_live_drag_warning">Keeping screens ready for live dragging may increase memory and battery use. The app will reopen if you continue.</string>
+    <string name="bottom_navigation_live_drag_confirm">Enable and reopen</string>
+    <string name="bottom_navigation_animation">Interface animation</string>
+    <string name="bottom_navigation_animation_description">Choose motion for bottom navigation and Settings pages</string>
+    <string name="bottom_navigation_animation_spring">Strong Bounce</string>
+    <string name="bottom_navigation_animation_elastic">Elastic Settle</string>
+    <string name="bottom_navigation_animation_soft">Gentle Bounce</string>
+    <string name="bottom_navigation_animation_smooth">Smooth slide</string>
+    <string name="bottom_navigation_animation_off">Off</string>
     <string name="pref_category_ui_features">Features</string>
     <string name="category_general">General</string>
     <string name="tv_layout_clock_settings">Show real time clock</string>
@@ -515,6 +552,7 @@
     <string name="setup_done">Done</string>
     <string name="extensions">Extensions</string>
     <string name="add_repository">Add repository</string>
+    <string name="repository_suggestions">Suggestions</string>
     <string name="repository_name_hint">Repository name (Optional)</string>
     <string name="repository_url_hint">Repository URL or Shortcode</string>
     <string name="plugin_loaded">Plugin Loaded</string>
@@ -534,17 +572,17 @@
     <string name="delete_repository">Delete repository</string>
     <string name="delete_plugin">Delete plugin</string>
     <string name="setup_extensions_subtext">Download the list of sites you want to use</string>
+    <string name="extension_summary_downloaded">Downloaded</string>
+    <string name="extension_summary_disabled">Disabled</string>
+    <string name="extension_summary_not_downloaded">Not downloaded</string>
     <string name="plugins_downloaded" formatted="true">Downloaded: %d</string>
     <string name="plugins_disabled" formatted="true">Disabled: %d</string>
     <string name="plugins_not_downloaded" formatted="true">Not downloaded: %d</string>
     <string name="plugins_updated" formatted="true">Updated %d plugins</string>
-    <string name="blank_repo_message">CloudStream has no sites installed by default. You need to install the sites from repositories.
-\n
-\nJoin our Discord or search online.</string>
     <string name="view_public_repositories_button">View community repositories</string>
     <string name="view_public_repositories_button_short">Public list</string>
     <string name="uppercase_all_subtitles">Uppercase all subtitles</string>
-    <string name="download_all_plugins_from_repo">Warning: CloudStream does not take any responsibility for using third-party extensions and does not provide any support for them!</string>
+    <string name="download_all_plugins_from_repo">Warning: Netflix does not take any responsibility for using third-party extensions and does not provide any support for them!</string>
     <string name="single_plugin_disabled" formatted="true">%s (Disabled)</string>
     <string name="tracks">Tracks</string>
     <string name="compressor">Compressor</string>
@@ -569,6 +607,7 @@
     <string name="safe_mode_description">All extensions were turned off due to a crash to help you find the one causing trouble.</string>
     <string name="safe_mode_crash_info">View crash info</string>
     <string name="extension_rating" formatted="true">Rating: %s</string>
+    <string name="extension_settings_open_failed">Could not open extension settings</string>
     <string name="extension_description">Description</string>
     <string name="extension_version">Version</string>
     <string name="extension_status">Status</string>
@@ -583,6 +622,8 @@
     <string name="player_settings_always_ask">Always ask</string>
     <string name="player_settings_select_cast_device">Select cast device</string>
     <string name="app_not_found_error">App not found</string>
+    <string name="subtitles_enabled_by_default">Subtitles on by default</string>
+    <string name="subtitles_enabled_by_default_desc">Off = videos start without subtitles. You can still turn them on anytime from the player, and your last choice is remembered.</string>
     <string name="all_languages_preference">All Languages</string>
     <string name="skip_type_format" formatted="true">Skip %s</string>
     <string name="skip_type_op">Opening</string>
@@ -610,11 +651,11 @@
     <string name="open_downloaded_repo">Open repository</string>
     <string name="battery_dialog_title">Disable Battery optimization</string>
     <string name="battery_dialog_message">To ensure uninterrupted downloads and notifications for subscribed
-        TV shows, CloudStream needs permission to run in background. By pressing "OK", you\'ll be shown a request dialog.
+        TV shows, Netflix needs permission to run in background. By pressing "OK", you\'ll be shown a request dialog.
         Please press \'Allow\'.\n\nPlease note, this permission does not mean CS3 will drain your battery. It will only operate in the background when necessary, such as
         when receiving notifications or downloading videos from official extensions.</string>
     <string name="app_unrestricted_toast">App battery usage is already set to unrestricted</string>
-    <string name="app_info_intent_error">Unable to open CloudStream\'s App info.</string>
+    <string name="app_info_intent_error">Unable to open Netflix\'s App info.</string>
     <string name="update_notification_downloading">Downloading app update…</string>
     <string name="update_notification_installing">Installing app update…</string>
     <string name="update_notification_failed">Could not install the new version of the app</string>
@@ -643,6 +684,7 @@
     <string name="empty_library_no_accounts_message">Your library is empty :(
 \nLog in on a library account or add shows to your local library.</string>
     <string name="empty_library_logged_in_message">This list is empty. Try switching to another one.</string>
+    <string name="empty_library_phone_message">Your library is empty :(</string>
     <string name="safe_mode_file">Safe mode file found!\nNot loading any extensions on startup until file is removed.</string>
     <string name="revert">Revert</string>
     <string name="subscription_in_progress_notification">Updating subscribed shows</string>
@@ -724,15 +766,15 @@
     <string name="favorite">Favorite</string>
     <string name="unfavorite">Unfavorite</string>
     <!-- For Biometrics -->
-    <string name="biometric_authentication_title">Unlock CloudStream</string>
+    <string name="biometric_authentication_title">Unlock Netflix</string>
     <string name="biometric_setting">Lock with Biometrics</string>
     <string name="password_pin_authentication_title">Password/PIN Authentication</string>
     <string name="biometric_unsupported">Biometric authentication is not supported on this device</string>
     <string name="biometric_setting_summary">Unlock the app with Fingerprint, Face ID, PIN, Pattern and Password.</string>
     <string name="biometric_prompt_description">After a few failed attempts, the prompt will close. Simply restart the app to try again.</string>
-    <string name="biometric_warning">Your CloudStream data has been backed up now. Although the possibility of this is very low, all devices can behave differently. In the rare case, that you get locked out from accessing the app, clear the app data completely and restore from a backup. We are very sorry for any inconvenience arising from this.</string>
+    <string name="biometric_warning">Your Netflix data has been backed up now. Although the possibility of this is very low, all devices can behave differently. In the rare case, that you get locked out from accessing the app, clear the app data completely and restore from a backup. We are very sorry for any inconvenience arising from this.</string>
     <string name="reset_btn">Reset</string>
-    <string name="cs3wiki">CloudStream Wiki</string>
+
     <string name="device_pin_url_message">Visit <b>%s</b> on your smartphone or computer and enter the above code</string>
     <string name="device_pin_error_message">Can\'t get the device PIN code, try local authentication</string>
     <string name="device_pin_expired_message">PIN code is now expired !</string>
@@ -833,4 +875,13 @@
     <string name="installed_plugins">Installed plugins</string>
     <string name="tunneled_playback">Tunneled playback</string>
     <string name="tunneled_playback_desc">Tunneled playback may improve stuttering on 4k videos, but may also cause playback issues on unsupported devices</string>
+
+    <string name="download_waiting">Waiting</string>
+    <string name="download_in_progress">Downloading</string>
+    <string name="cancel_download_keep_file">Cancel this download? Any partial file will be kept until you delete it.</string>
+    <string name="cancel_download_title">Cancel download?</string>
+    <string name="cancel_download_partial_message">Any partial file will be kept until you delete it.</string>
+    <string name="download_active_heading">Active downloads</string>
+    <string name="search_choose_providers">Choose providers</string>
+    <string name="search_select_one_provider">Please select at least one provider.</string>
 </resources>

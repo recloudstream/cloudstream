@@ -52,7 +52,7 @@
             android:textAllCaps="false"
             android:textColor="@color/textColor"
             android:visibility="gone"
-            app:cornerRadius="4dp"
+            app:cornerRadius="24dp"
             app:icon="@drawable/ic_baseline_skip_next_24"
             app:iconTint="@color/textColor"
             app:rippleColor="?attr/colorPrimary"

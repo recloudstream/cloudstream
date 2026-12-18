@@ -37,9 +37,9 @@ class SearchSuggestionAdapter(
     }
     
     override fun onCreateContent(parent: ViewGroup): ViewHolderState<Any> {
-        return ViewHolderState(
-            SearchSuggestionItemBinding.inflate(LayoutInflater.from(parent.context), parent, false),
-        )
+        val binding = SearchSuggestionItemBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        PhoneSearchListStyle.row(binding.root)
+        return ViewHolderState(binding)
     }
 
     override fun onBindContent(
@@ -64,9 +64,9 @@ class SearchSuggestionAdapter(
     }
     
     override fun onCreateFooter(parent: ViewGroup): ViewHolderState<Any> {
-        return ViewHolderState(
-            SearchSuggestionFooterBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-        )
+        val binding = SearchSuggestionFooterBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        PhoneSearchListStyle.footer(binding.root)
+        return ViewHolderState(binding)
     }
     
     override fun onBindFooter(holder: ViewHolderState<Any>) {

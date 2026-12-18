@@ -2,7 +2,6 @@ package com.lagradost.cloudstream3.ui.library
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
@@ -12,19 +11,24 @@ import android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
 import android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
 import android.view.animation.AlphaAnimation
 import android.widget.TextView
+import android.widget.HorizontalScrollView
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.annotation.StringRes
-import androidx.appcompat.widget.SearchView
 import androidx.core.view.allViews
-import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
-import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.ViewPager2
 import com.fasterxml.jackson.annotation.JsonProperty
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import com.lagradost.cloudstream3.APIHolder
-import com.lagradost.cloudstream3.APIHolder.allProviders
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKey
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.openBrowser
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
@@ -40,17 +44,20 @@ import com.lagradost.cloudstream3.syncproviders.SyncIdName
 import com.lagradost.cloudstream3.ui.AutofitRecyclerView
 import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
 import com.lagradost.cloudstream3.utils.txt
+import com.lagradost.cloudstream3.utils.PhoneRoundedDesign
 import com.lagradost.cloudstream3.ui.BaseFragment
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_LOAD
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_SHOW_METADATA
 import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
 import com.lagradost.cloudstream3.ui.settings.Globals.isLandscape
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
+import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen
+import com.lagradost.cloudstream4.compose.CloudStreamThemeAppSettings
 import com.lagradost.cloudstream3.utils.AppContextUtils.loadResult
 import com.lagradost.cloudstream3.utils.AppContextUtils.loadSearchResult
 import com.lagradost.cloudstream3.utils.AppContextUtils.reduceDragSensitivity
 import com.lagradost.cloudstream3.utils.DataStoreHelper.currentAccount
-import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showBottomDialog
+import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showLibrarySortDialog
 import com.lagradost.cloudstream3.utils.UIHelper.fixSystemBarsPadding
 import com.lagradost.cloudstream3.utils.UIHelper.getSpanCount
 import kotlinx.serialization.SerialName
@@ -93,32 +100,40 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
     }
 
     private val libraryViewModel: LibraryViewModel by activityViewModels()
+    private var wrapsPhoneLibraryPages = false
+    private var phoneLibraryPageCount = 0
 
-    private var toggleRandomButton = false
+    private fun logicalLibraryPage(adapterPosition: Int): Int {
+        val count = phoneLibraryPageCount
+        if (!wrapsPhoneLibraryPages || count <= 1) return adapterPosition.coerceIn(0, (count - 1).coerceAtLeast(0))
+        return when (adapterPosition) {
+            0 -> count - 1
+            count + 1 -> 0
+            else -> (adapterPosition - 1).coerceIn(0, count - 1)
+        }
+    }
+
+    private fun libraryAdapterPosition(logicalPosition: Int): Int =
+        logicalPosition.coerceIn(0, (phoneLibraryPageCount - 1).coerceAtLeast(0)) +
+            if (wrapsPhoneLibraryPages && phoneLibraryPageCount > 1) 1 else 0
+
+    private fun normalizeLibrarySentinel(adapterPosition: Int): Int? {
+        if (!wrapsPhoneLibraryPages || phoneLibraryPageCount <= 1) return null
+        return when (adapterPosition) {
+            0 -> phoneLibraryPageCount
+            phoneLibraryPageCount + 1 -> 1
+            else -> null
+        }
+    }
 
     override fun pickLayout(): Int? =
         if (isLayout(PHONE)) R.layout.fragment_library else R.layout.fragment_library_tv
 
     override fun onSaveInstanceState(outState: Bundle) {
         binding?.viewpager?.currentItem?.let { currentItem ->
-            outState.putInt(VIEWPAGER_ITEM_KEY, currentItem)
+            outState.putInt(VIEWPAGER_ITEM_KEY, logicalLibraryPage(currentItem))
         }
         super.onSaveInstanceState(outState)
-    }
-
-    private fun updateRandomVisibility(binding: FragmentLibraryBinding) {
-        if (!toggleRandomButton) {
-            binding.libraryRandom.isGone = true
-            binding.libraryRandomButtonTv.isGone = true
-            return
-        }
-        val position = libraryViewModel.currentPage.value ?: 0
-        val pages = (libraryViewModel.pages.value as? Resource.Success)?.value ?: return
-        val hasItems = pages[position].items.isNotEmpty()
-        val isPhone = isLayout(PHONE)
-
-        binding.libraryRandom.isVisible = isPhone && hasItems
-        binding.libraryRandomButtonTv.isVisible = !isPhone && hasItems
     }
 
     override fun fixLayout(view: View) {
@@ -134,159 +149,284 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
         binding: FragmentLibraryBinding,
         savedInstanceState: Bundle?
     ) {
-        binding.sortFab.setOnClickListener(sortChangeClickListener)
-        binding.librarySort.setOnClickListener(sortChangeClickListener)
-
-        binding.libraryRoot.findViewById<TextView>(androidx.appcompat.R.id.search_src_text)
-            ?.apply {
-                tag = "tv_no_focus_tag"
-                // Expand the Appbar when search bar is focused, fixing scroll up issue
-                setOnFocusChangeListener { _, _ ->
-                    binding.searchBar.setExpanded(true)
-                }
-            }
-
-        val searchCallback = Runnable {
-            val newText = binding.mainSearch.query.toString()
-            libraryViewModel.sort(ListSorting.Query, newText)
+        // Match the Settings page background around the search field and tabs.
+        // The content panel already uses home_rounded_section, the same themed
+        // surface and outline as the Search result cards.
+        if (isLayout(PHONE) && !isLayout(
+                com.lagradost.cloudstream3.ui.settings.Globals.TV or
+                    com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
+            )
+        ) {
+            val background = com.google.android.material.color.MaterialColors.getColor(
+                binding.root, R.attr.primaryBlackBackground
+            )
+            binding.root.setBackgroundColor(background)
+            binding.root.findViewById<View>(R.id.search_bar)?.setBackgroundColor(background)
+            binding.root.findViewById<View>(R.id.library_tab_layout)?.setBackgroundColor(background)
         }
-
-        binding.mainSearch.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean {
-                libraryViewModel.sort(ListSorting.Query, query)
-                return true
+        binding.sortFab.setOnClickListener(sortChangeClickListener)
+        val phoneLibrary = isLayout(PHONE) && !isLayout(
+            com.lagradost.cloudstream3.ui.settings.Globals.TV or
+                com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
+        )
+        wrapsPhoneLibraryPages = phoneLibrary
+        val phoneChipScroll = binding.root.findViewById<HorizontalScrollView>(R.id.phone_library_filter_chips)
+        val phoneChipGroup = binding.root.findViewById<ChipGroup>(R.id.library_chip_group)
+        fun phoneMotionMode(): String {
+            val enabled = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O ||
+                android.animation.ValueAnimator.areAnimatorsEnabled()
+            return if (enabled) androidx.preference.PreferenceManager.getDefaultSharedPreferences(binding.root.context)
+                .getString("bottom_navigation_animation", "spring") ?: "spring" else "off"
+        }
+        var pageMotion: android.animation.ValueAnimator? = null
+        fun stopPhonePageMotion() {
+            pageMotion?.cancel()
+            pageMotion = null
+            if (binding.viewpager.isFakeDragging) binding.viewpager.endFakeDrag()
+        }
+        fun movePhonePage(target: Int) {
+            val pager = binding.viewpager
+            stopPhonePageMotion()
+            val current = pager.currentItem
+            val currentLogical = logicalLibraryPage(current)
+            val targetLogical = target.coerceIn(0, (phoneLibraryPageCount - 1).coerceAtLeast(0))
+            if (targetLogical == currentLogical) return
+            val targetAdapter = when {
+                phoneLibrary && phoneLibraryPageCount > 1 && currentLogical == phoneLibraryPageCount - 1 && targetLogical == 0 ->
+                    phoneLibraryPageCount + 1
+                phoneLibrary && phoneLibraryPageCount > 1 && currentLogical == 0 && targetLogical == phoneLibraryPageCount - 1 -> 0
+                else -> libraryAdapterPosition(targetLogical)
             }
-
-            // This is required to prevent the first text change
-            // When this is attached it'll immediately send a onQueryTextChange("")
-            // Which we do not want
-            var hasInitialized = false
-            override fun onQueryTextChange(newText: String?): Boolean {
-                if (!hasInitialized) {
-                    hasInitialized = true
-                    return true
+            val mode = phoneMotionMode()
+            val width = pager.width
+            if (mode == "off" || width <= 0 || !pager.beginFakeDrag()) {
+                pager.setCurrentItem(targetAdapter, false)
+                normalizeLibrarySentinel(targetAdapter)?.let { normalized ->
+                    pager.post { if (pager.currentItem == targetAdapter) pager.setCurrentItem(normalized, false) }
                 }
-
-                binding.mainSearch.removeCallbacks(searchCallback)
-
-                // Delay the execution of the search operation by 1 second (adjust as needed)
-                // this prevents running search when the user is typing
-                binding.mainSearch.postDelayed(searchCallback, 1000)
-
-                return true
+                return
             }
+            val interpolator = when (mode) {
+                "elastic" -> R.interpolator.bottom_nav_elastic_spring
+                "spring" -> R.interpolator.bottom_nav_spring
+                "soft" -> R.interpolator.bottom_nav_soft
+                else -> android.R.interpolator.decelerate_quad
+            }
+            val durationMs = when (mode) { "elastic" -> 500L; "spring" -> 420L; "soft" -> 380L; else -> 300L }
+            val rtl = pager.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            val distance = (targetAdapter - current).toFloat() * width * if (rtl) 1f else -1f
+            var previous = 0f
+            var cancelled = false
+            pageMotion = android.animation.ValueAnimator.ofFloat(0f, distance).apply {
+                duration = durationMs
+                this.interpolator = android.view.animation.AnimationUtils.loadInterpolator(pager.context, interpolator)
+                addUpdateListener {
+                    val value = it.animatedValue as Float
+                    if (pager.isFakeDragging) pager.fakeDragBy(value - previous)
+                    previous = value
+                }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationCancel(animation: android.animation.Animator) { cancelled = true }
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (pager.isFakeDragging) pager.endFakeDrag()
+                        if (!cancelled && logicalLibraryPage(pager.currentItem) != targetLogical) {
+                            pager.setCurrentItem(targetAdapter, false)
+                        }
+                        if (pageMotion === animation) pageMotion = null
+                    }
+                })
+                start()
+            }
+        }
+        if (phoneLibrary) binding.viewpager.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) { stopPhonePageMotion() }
         })
+        if (phoneLibrary) {
+            binding.libraryTabLayout.isVisible = false
+            phoneChipScroll?.isVisible = true
+            binding.root.findViewById<View>(R.id.library_heading)?.isVisible = true
+            binding.root.findViewById<Chip>(R.id.library_header_sort)?.apply {
+                PhoneRoundedDesign.applyRoundedChip(this)
+                isVisible = true
+                setOnClickListener(sortChangeClickListener)
+            }
+            binding.sortFab.isVisible = false
+            binding.root.findViewById<TextView>(R.id.library_page_count)?.text =
+                binding.root.context.getString(R.string.library_item_count, 0)
+        }
+        // Filter copies for display only: saved library entries and sort order are untouched.
+        val librarySearch = binding.root.findViewById<ComposeView>(R.id.library_search)
+        var libraryQuery = ""
+        fun updateLibraryHeader(pages: List<SyncAPI.Page>, position: Int) {
+            val page = pages.getOrNull(position)
+            val query = libraryQuery.trim()
+            val count = page?.items?.count { query.isEmpty() || it.name.contains(query, ignoreCase = true) } ?: 0
+            binding.root.findViewById<TextView>(R.id.library_page_title)?.text =
+                page?.title?.asStringNull(binding.root.context).orEmpty()
+            binding.root.findViewById<TextView>(R.id.library_page_count)?.text =
+                binding.root.context.getString(R.string.library_item_count, count)
+            binding.root.findViewById<TextView>(R.id.library_filter_empty)?.apply {
+                isVisible = page != null && count == 0 && pages.any { it.items.isNotEmpty() }
+                setText(if (query.isEmpty()) R.string.library_empty_tab else R.string.library_search_no_results)
+            }
+        }
+        fun submitFilteredPages(pages: List<SyncAPI.Page>) {
+            val query = libraryQuery.trim()
+            val filtered = pages.map { page ->
+                page.copy(items = CopyOnWriteArrayList(
+                    if (query.isEmpty()) page.items else page.items.filter {
+                        it.name.contains(query, ignoreCase = true)
+                    }
+                ))
+            }
+            phoneLibraryPageCount = pages.size
+            val adapterPages = if (phoneLibrary && filtered.size > 1) {
+                listOf(filtered.last()) + filtered + filtered.first()
+            } else filtered
+            (binding.viewpager.adapter as? ViewpagerAdapter)?.submitList(adapterPages)
+            updateLibraryHeader(pages, logicalLibraryPage(binding.viewpager.currentItem))
+        }
+        librarySearch?.apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                CloudStreamThemeAppSettings {
+                    val searchState = rememberTextFieldState()
+                    LaunchedEffect(searchState) {
+                        snapshotFlow { searchState.text.toString() }.collect { query ->
+                            libraryQuery = query
+                            (libraryViewModel.pages.value as? Resource.Success)?.value?.let(::submitFilteredPages)
+                        }
+                    }
+                    SettingsFragmentScreen.SettingsSearch(searchState)
+                }
+            }
+        }
 
         libraryViewModel.reloadPages(false)
 
-        binding.listSelector.setOnClickListener {
-            val items = libraryViewModel.availableApiNames
-            val currentItem = libraryViewModel.currentApiName.value
+        // The legacy padding/parallax transformer is independent of the selected
+        // phone motion mode, so keep it for TV/other layouts only.
+        binding.viewpager.setPageTransformer(if (phoneLibrary) null else LibraryScrollTransformer())
 
-            activity?.showBottomDialog(
-                items,
-                items.indexOf(currentItem),
-                txt(R.string.select_library).asString(it.context),
-                false,
-                {}) { index ->
-                val selectedItem = items.getOrNull(index) ?: return@showBottomDialog
-                libraryViewModel.switchList(selectedItem)
+        if (phoneLibrary) {
+            var chipScrollAnimator: android.animation.ValueAnimator? = null
+            fun centerPhoneFilterChip(chip: Chip, animate: Boolean = true) {
+                val scroll = phoneChipScroll ?: return
+                val targetX = (chip.left - (scroll.width - chip.width) / 2).coerceAtLeast(0)
+                val mode = phoneMotionMode()
+                if (!animate || mode == "off") {
+                    scroll.scrollTo(targetX, 0)
+                    return
+                }
+                val motion = when (mode) {
+                    "elastic" -> R.interpolator.bottom_nav_elastic_spring to 500L
+                    "spring" -> R.interpolator.bottom_nav_spring to 420L
+                    "soft" -> R.interpolator.bottom_nav_soft to 380L
+                    else -> android.R.interpolator.decelerate_quad to 300L
+                }
+                chipScrollAnimator?.cancel()
+                chipScrollAnimator = android.animation.ValueAnimator.ofInt(scroll.scrollX, targetX).apply {
+                    duration = motion.second
+                    interpolator = android.view.animation.AnimationUtils.loadInterpolator(scroll.context, motion.first)
+                    addUpdateListener { scroll.scrollTo(it.animatedValue as Int, 0) }
+                    addListener(object : android.animation.AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: android.animation.Animator) {
+                            if (chipScrollAnimator === animation) chipScrollAnimator = null
+                        }
+                        override fun onAnimationCancel(animation: android.animation.Animator) {
+                            if (chipScrollAnimator === animation) chipScrollAnimator = null
+                        }
+                    })
+                    start()
+                }
             }
-        }
-
-        //Load value for toggling Random button. Hide at startup
-        context?.let {
-            val settingsManager = PreferenceManager.getDefaultSharedPreferences(it)
-            toggleRandomButton =
-                settingsManager.getBoolean(
-                    getString(R.string.random_button_key),
-                    false
-                )
-            binding.libraryRandom.visibility = View.GONE
-            binding.libraryRandomButtonTv.visibility = View.GONE
-        }
-
-        /**
-         * Shows a plugin selection dialogue and saves the response
-         **/
-        fun Activity.showPluginSelectionDialog(
-            key: String,
-            syncId: SyncIdName,
-            apiName: String? = null,
-        ) {
-            val availableProviders = allProviders.filter {
-                it.supportedSyncNames.contains(syncId)
-            }.map { it.name } +
-                // Add the api if it exists
-                (APIHolder.getApiFromNameNull(apiName)?.let { listOf(it.name) }
-                    ?: emptyList())
-
-            val baseOptions = listOf(
-                LibraryOpenerType.Default,
-                LibraryOpenerType.None,
-                LibraryOpenerType.Browser,
-                LibraryOpenerType.Search
-            )
-
-            val items = baseOptions.map { txt(it.stringRes).asString(this) } + availableProviders
-
-            val savedSelection = getKey<LibraryOpener>("$currentAccount/$LIBRARY_FOLDER", key)
-            val selectedIndex =
-                when {
-                    savedSelection == null -> 0
-                    // If provider
-                    savedSelection.openType == LibraryOpenerType.Provider
-                            && savedSelection.providerData?.apiName != null -> {
-                        availableProviders.indexOf(savedSelection.providerData.apiName)
-                            .takeIf { it != -1 }
-                            ?.plus(baseOptions.size) ?: 0
+            var dragTransition = false
+            var settledPage = binding.viewpager.currentItem
+            var pageSettleAnimator: android.animation.ValueAnimator? = null
+            fun animatePageSettle(target: Int, wrapDirection: Int? = null) {
+                val mode = phoneMotionMode()
+                val settings = when (mode) {
+                    "elastic" -> R.interpolator.bottom_nav_elastic_spring to 500L
+                    "spring" -> R.interpolator.bottom_nav_spring to 420L
+                    "soft" -> R.interpolator.bottom_nav_soft to 380L
+                    else -> return // Smooth/off already use the pager's native settle.
+                }
+                val direction = (wrapDirection ?: (target - settledPage).compareTo(0)).compareTo(0).toFloat()
+                if (direction == 0f) return
+                val pagerRecycler = binding.viewpager.getChildAt(0) as? RecyclerView ?: return
+                val page = pagerRecycler.findViewHolderForAdapterPosition(target)?.itemView ?: run {
+                    binding.viewpager.post { animatePageSettle(target, wrapDirection) }
+                    return
+                }
+                val distance = 8f * resources.displayMetrics.density * direction
+                pageSettleAnimator?.cancel()
+                page.translationX = distance
+                pageSettleAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = settings.second
+                    interpolator = android.view.animation.AnimationUtils.loadInterpolator(
+                        page.context, settings.first
+                    )
+                    addUpdateListener { animator ->
+                        page.translationX = distance * (1f - (animator.animatedValue as Float))
                     }
-                    // Else base option
-                    else -> baseOptions.indexOf(savedSelection.openType)
+                    addListener(object : android.animation.AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: android.animation.Animator) {
+                            page.translationX = 0f
+                            if (pageSettleAnimator === animation) pageSettleAnimator = null
+                        }
+                        override fun onAnimationCancel(animation: android.animation.Animator) {
+                            page.translationX = 0f
+                            if (pageSettleAnimator === animation) pageSettleAnimator = null
+                        }
+                    })
+                    start()
                 }
-
-            this.showBottomDialog(
-                items,
-                selectedIndex,
-                txt(R.string.open_with).asString(this),
-                false,
-                {},
-            ) {
-                val savedData = if (it < baseOptions.size) {
-                    LibraryOpener(
-                        baseOptions[it],
-                        null
-                    )
-                } else {
-                    LibraryOpener(
-                        LibraryOpenerType.Provider,
-                        ProviderLibraryData(items[it])
-                    )
-                }
-
-                setKey(
-                    "$currentAccount/$LIBRARY_FOLDER",
-                    key,
-                    savedData,
-                )
             }
-        }
+            binding.viewpager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+                override fun onPageScrollStateChanged(state: Int) {
+                    if (state == ViewPager2.SCROLL_STATE_DRAGGING) dragTransition = true
+                    if (state == ViewPager2.SCROLL_STATE_IDLE) {
+                        val pager = binding.viewpager
+                        val adapterPosition = pager.currentItem
+                        val normalized = normalizeLibrarySentinel(adapterPosition)
+                        if (normalized != null) {
+                            // Sentinel pages duplicate the opposite end. Jump to the
+                            // matching real page without a visible discontinuity.
+                            pager.setCurrentItem(normalized, false)
+                            if (dragTransition) {
+                                animatePageSettle(normalized, if (adapterPosition == 0) -1 else 1)
+                            }
+                            settledPage = normalized
+                        } else {
+                            if (dragTransition) animatePageSettle(adapterPosition)
+                            settledPage = adapterPosition
+                        }
+                        dragTransition = false
+                    }
+                }
 
-        binding.providerSelector.setOnClickListener {
-            val syncName = libraryViewModel.currentSyncApi?.syncIdName ?: return@setOnClickListener
-            activity?.showPluginSelectionDialog(syncName.name, syncName)
+                override fun onPageSelected(position: Int) {
+                    if (!dragTransition && binding.viewpager.scrollState == ViewPager2.SCROLL_STATE_IDLE) {
+                        settledPage = position
+                    }
+                    val logicalPosition = logicalLibraryPage(position)
+                    libraryViewModel.switchPage(logicalPosition)
+                    val chip = phoneChipGroup?.getChildAt(logicalPosition) as? Chip ?: return
+                    if (!chip.isChecked) phoneChipGroup.check(chip.id)
+                    chip.post { centerPhoneFilterChip(chip) }
+                }
+            })
         }
-
-        binding.viewpager.setPageTransformer(LibraryScrollTransformer())
 
         binding.viewpager.adapter = ViewpagerAdapter(
             { isScrollingDown: Boolean ->
-                if (isScrollingDown) {
-                    binding.sortFab.shrink()
-                    binding.libraryRandom.shrink()
-                } else {
-                    binding.sortFab.extend()
-                    binding.libraryRandom.extend()
+                if (!phoneLibrary) {
+                    if (isScrollingDown) {
+                        binding.sortFab.shrink()
+                    } else {
+                        binding.sortFab.extend()
+                    }
                 }
             }) callback@{ searchClickCallback ->
             // To prevent future accidents
@@ -322,7 +462,6 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
         binding.apply {
             viewpager.offscreenPageLimit = 2
             viewpager.reduceDragSensitivity()
-            searchBar.setExpanded(true)
         }
 
         val startLoading = Runnable {
@@ -351,23 +490,26 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
                 is Resource.Success -> {
                     handler.removeCallbacks(startLoading)
                     val pages = resource.value
+                    if (phoneLibrary) stopPhonePageMotion()
                     val showNotice = pages.all { it.items.isEmpty() }
 
                     binding.apply {
                         emptyListTextview.isVisible = showNotice
                         if (showNotice) {
-                            if (libraryViewModel.availableApiNames.size > 1) {
+                            if (isLayout(PHONE) && !isLayout(
+                                    com.lagradost.cloudstream3.ui.settings.Globals.TV or
+                                        com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
+                                )
+                            ) {
+                                emptyListTextview.setText(R.string.empty_library_phone_message)
+                            } else if (libraryViewModel.availableApiNames.size > 1) {
                                 emptyListTextview.setText(R.string.empty_library_logged_in_message)
                             } else {
                                 emptyListTextview.setText(R.string.empty_library_no_accounts_message)
                             }
                         }
 
-                        (viewpager.adapter as? ViewpagerAdapter)?.submitList(pages.map {
-                            it.copy(
-                                items = CopyOnWriteArrayList(it.items)
-                            )
-                        })
+                        submitFilteredPages(pages)
                         //fix focus on the viewpager itself
                         (viewpager.getChildAt(0) as RecyclerView).apply {
                             tag = "tv_no_focus_tag"
@@ -381,23 +523,8 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
                         )*/
 
                         libraryViewModel.currentPage.value?.let { page ->
-                            binding.viewpager.setCurrentItem(page, false)
-                            binding.searchBar.setExpanded(true)
+                            binding.viewpager.setCurrentItem(libraryAdapterPosition(page), false)
                         }
-
-                        // Set up random button click listener
-                        if (toggleRandomButton) {
-                            val randomClickListener = View.OnClickListener {
-                                val position = libraryViewModel.currentPage.value ?: 0
-                                val syncIdName = libraryViewModel.currentSyncApi?.syncIdName ?: return@OnClickListener
-                                pages[position].items.randomOrNull()?.let { item ->
-                                    loadLibraryItem(syncIdName, item.syncId, item)
-                                }
-                            }
-                            libraryRandom.setOnClickListener(randomClickListener)
-                            libraryRandomButtonTv.setOnClickListener(randomClickListener)
-                        }
-                        updateRandomVisibility(binding)
 
                         // Only stop loading after 300ms to hide the fade effect the viewpager produces when updating
                         // Without this there would be a flashing effect:
@@ -406,7 +533,7 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
 
                         savedInstanceState?.getInt(VIEWPAGER_ITEM_KEY)?.let { currentPos ->
                             if (currentPos < 0) return@let
-                            viewpager.setCurrentItem(currentPos, false)
+                            viewpager.setCurrentItem(libraryAdapterPosition(currentPos), false)
                             // Using remove() sets the key to 0 instead of removing it
                             savedInstanceState.putInt(VIEWPAGER_ITEM_KEY, -1)
                         }
@@ -429,36 +556,79 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
                             viewpager.startAnimation(showAnimation)
                         }
 
-                        TabLayoutMediator(
-                            libraryTabLayout,
-                            viewpager,
-                        ) { tab, position ->
-                            tab.text = pages.getOrNull(position)?.title?.asStringNull(context)
-                            tab.view.tag = "tv_no_focus_tag"
-                            tab.view.nextFocusDownId = R.id.search_result_root
-
-                            tab.view.setOnClickListener {
-                                val currentItem = binding.viewpager.currentItem
-                                val distance = abs(position - currentItem)
-                                hideViewpager(distance)
-                            }
-                            //Expand the appBar on tab focus
-                            tab.view.setOnFocusChangeListener { _, _ ->
-                                binding.searchBar.setExpanded(true)
-                            }
-                        }.attach()
-
-                        binding.libraryTabLayout.addOnTabSelectedListener(object :
-                            TabLayout.OnTabSelectedListener {
-                            override fun onTabSelected(tab: TabLayout.Tab?) {
-                                binding.libraryTabLayout.selectedTabPosition.let { page ->
-                                    libraryViewModel.switchPage(page)
+                        if (phoneLibrary && phoneChipGroup != null) {
+                            phoneChipGroup.removeAllViews()
+                            pages.forEachIndexed { position, page ->
+                                val chip = layoutInflater.inflate(
+                                    R.layout.phone_library_filter_chip, phoneChipGroup, false
+                                ) as Chip
+                                chip.id = View.generateViewId()
+                                chip.text = page.title.asStringNull(context)
+                                PhoneRoundedDesign.applyRoundedChip(chip)
+                                phoneChipGroup.addView(chip)
+                                chip.setOnClickListener {
+                                    if (logicalLibraryPage(viewpager.currentItem) != position) {
+                                        movePhonePage(position)
+                                    }
                                 }
                             }
+                            val selected = logicalLibraryPage(viewpager.currentItem)
+                            (phoneChipGroup.getChildAt(selected) as? Chip)?.let { chip ->
+                                phoneChipGroup.check(chip.id)
+                                phoneChipScroll?.post {
+                                    val targetX = (chip.left - (phoneChipScroll.width - chip.width) / 2).coerceAtLeast(0)
+                                    phoneChipScroll.scrollTo(targetX, 0)
+                                }
+                            }
+                            if (pages.isNotEmpty()) libraryViewModel.switchPage(selected)
+                        } else {
+                            TabLayoutMediator(
+                                libraryTabLayout,
+                                viewpager,
+                            ) { tab, position ->
+                                val title = pages.getOrNull(position)?.title?.asStringNull(context)
+                                tab.text = title
+                                if (isLayout(PHONE)) {
+                                    val chip = layoutInflater.inflate(
+                                        R.layout.phone_library_tab_chip, libraryTabLayout, false
+                                    ) as com.google.android.material.chip.Chip
+                                    chip.text = title
+                                    // Keep the Home media-filter chip's complete ChipFilled
+                                    // appearance, including its shape and stateful outline.
+                                    tab.customView = chip
+                                }
+                                tab.view.tag = "tv_no_focus_tag"
+                                tab.view.nextFocusDownId = R.id.search_result_root
 
-                            override fun onTabUnselected(tab: TabLayout.Tab?) = Unit
-                            override fun onTabReselected(tab: TabLayout.Tab?) = Unit
-                        })
+                                tab.view.setOnClickListener {
+                                    val currentItem = binding.viewpager.currentItem
+                                    val distance = abs(position - currentItem)
+                                    hideViewpager(distance)
+                                }
+
+                            }.attach()
+
+                            if (isLayout(PHONE)) {
+                                for (index in 0 until libraryTabLayout.tabCount) {
+                                    val tab = libraryTabLayout.getTabAt(index)
+                                    (tab?.customView as? com.google.android.material.chip.Chip)?.isChecked = tab?.isSelected == true
+                                }
+                            }
+                            binding.libraryTabLayout.addOnTabSelectedListener(object :
+                                TabLayout.OnTabSelectedListener {
+                                override fun onTabSelected(tab: TabLayout.Tab?) {
+                                    (tab?.customView as? com.google.android.material.chip.Chip)?.isChecked = true
+                                    binding.libraryTabLayout.selectedTabPosition.let { page ->
+                                        libraryViewModel.switchPage(page)
+                                    }
+                                }
+
+                                override fun onTabUnselected(tab: TabLayout.Tab?) {
+                                    (tab?.customView as? com.google.android.material.chip.Chip)?.isChecked = false
+                                }
+                                override fun onTabReselected(tab: TabLayout.Tab?) = Unit
+                            })
+                        }
                     }
                 }
 
@@ -476,7 +646,9 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
         }
 
         observe(libraryViewModel.currentPage) { position ->
-            updateRandomVisibility(binding)
+            (libraryViewModel.pages.value as? Resource.Success)?.value?.let { pages ->
+                updateLibraryHeader(pages, position)
+            }
             val all = binding.viewpager.allViews.toList()
                 .filterIsInstance<AutofitRecyclerView>()
 
@@ -559,17 +731,12 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
             txt(it.stringRes).asString(view.context)
         }
 
-        activity?.showBottomDialog(
+        activity?.showLibrarySortDialog(
             methods,
             libraryViewModel.sortingMethods.indexOf(libraryViewModel.currentSortingMethod),
-            txt(R.string.sort_by).asString(view.context),
-            false,
-            {},
-            {
-                val method = libraryViewModel.sortingMethods[it]
-                libraryViewModel.sort(method)
-            })
+            txt(R.string.sort_by).asString(view.context)
+        ) { index ->
+            libraryViewModel.sort(libraryViewModel.sortingMethods[index])
+        }
     }
 }
-
-class MenuSearchView(context: Context) : SearchView(context)

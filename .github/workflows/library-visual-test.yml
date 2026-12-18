@@ -1,0 +1,36 @@
+name: Library visual test APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build library-only APK
+        run: |
+          set -o pipefail
+          ./gradlew -p library-visual-test :app:assembleRelease --stacktrace 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Show errors
+        if: failure()
+        run: |
+          grep -E 'error:|FAILURE:|What went wrong:|Execution failed|Caused by:' "$RUNNER_TEMP/build.log" | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with: {name: library-visual-test, path: library-visual-test/app/build/outputs/apk/release/*.apk, if-no-files-found: error, retention-days: 7}
+      - name: Transfer APK via git blob
+        env: {GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}'}
+        run: |
+          APK=$(find library-visual-test/app/build/outputs/apk/release -name '*.apk' -print -quit)
+          sha256sum "$APK"
+          python3 - "$APK" "$RUNNER_TEMP/blob.json" <<'PY'
+          import base64,json,sys
+          with open(sys.argv[1], 'rb') as f, open(sys.argv[2], 'w') as out: json.dump({'content':base64.b64encode(f.read()).decode(),'encoding':'base64'},out)
+          PY
+          sha=$(gh api -X POST "repos/$GH_REPO/git/blobs" --input "$RUNNER_TEMP/blob.json" --jq .sha)
+          echo "::notice title=APK blob::$sha"

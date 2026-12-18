@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Library tab background: filled capsule when selected, outlined capsule otherwise.
+     ?attr/colorPrimary keeps it in sync with the theme (e.g. Fire theme = red). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/tab_capsule_selected" android:state_selected="true" />
+    <item android:drawable="@drawable/tab_capsule_unselected" />
+</selector>

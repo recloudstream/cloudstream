@@ -33,6 +33,7 @@ import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.mvvm.launchSafe
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.safe
+import com.lagradost.cloudstream3.services.DownloadQueueService
 import com.lagradost.cloudstream3.services.VideoDownloadService
 import com.lagradost.cloudstream3.sortUrls
 import com.lagradost.cloudstream3.ui.download.DOWNLOAD_NAVIGATE_TO
@@ -110,6 +111,22 @@ const val DOWNLOAD_CHANNEL_NAME = "Downloads"
 const val DOWNLOAD_CHANNEL_DESCRIPT = "The download notification channel"
 
 object VideoDownloadManager {
+    // Only the Downloads screen's cancel action preserves partial files; other
+    // stop/delete callers keep their existing behavior.
+    private val keepPartialOnCancel = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+    private val deletePartialOnCancel = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+
+    fun cancelAndDeletePartial(context: Context, id: Int) {
+        deletePartialOnCancel.add(id)
+        DownloadQueueManager.cancelDownload(id)
+    }
+
+    fun cancelKeepingPartial(context: Context, id: Int) {
+        val isActive = DownloadQueueService.downloadInstances.value.any { it.downloadQueueWrapper.id == id }
+        if (isActive && getDownloadFileInfo(context, id) != null) keepPartialOnCancel.add(id)
+        DownloadQueueManager.cancelDownload(id)
+    }
+
     fun maxConcurrentDownloads(context: Context): Int =
         PreferenceManager.getDefaultSharedPreferences(context)
             ?.getInt(context.getString(R.string.download_parallel_key), 3) ?: 3
@@ -698,6 +715,8 @@ object VideoDownloadManager {
                 notify()
             }
 
+        fun retainCancelledFile(): Boolean = id != null && keepPartialOnCancel.contains(id)
+
         fun onDelete() {
             bytesDownloaded = 0
             hlsWrittenProgress = 0
@@ -1254,8 +1273,10 @@ object VideoDownloadManager {
             if (metadata.type == DownloadType.IsStopped) {
                 // we need to close before delete
                 fileStream.closeQuietly()
-                metadata.onDelete()
-                stream.delete()
+                if (!metadata.retainCancelledFile()) {
+                    metadata.onDelete()
+                    stream.delete()
+                }
                 return@withContext DownloadStatus.Stopped
             }
 
@@ -1481,8 +1502,10 @@ object VideoDownloadManager {
             if (metadata.type == DownloadType.IsStopped) {
                 // we need to close before delete
                 fileStream.closeQuietly()
-                metadata.onDelete()
-                stream.delete()
+                if (!metadata.retainCancelledFile()) {
+                    metadata.onDelete()
+                    stream.delete()
+                }
                 return@withContext DownloadStatus.Stopped
             }
 
@@ -1742,13 +1765,23 @@ object VideoDownloadManager {
             val id = downloadQueueWrapper.id
 
             // Delete subtitles on cancel
-            safe {
+            if (id !in keepPartialOnCancel) safe {
                 val info = context.getKey<DownloadedFileInfo>(KEY_DOWNLOAD_INFO, id.toString())
                 if (info != null) {
                     deleteMatchingSubtitles(context, info)
                 }
             }
 
+            if (status == DownloadType.IsStopped && deletePartialOnCancel.remove(id)) {
+                safe {
+                    val info = context.getKey<DownloadedFileInfo>(KEY_DOWNLOAD_INFO, id.toString())
+                    if (info != null) {
+                        info.toFile(context)?.delete()
+                        deleteMatchingSubtitles(context, info)
+                        context.removeKey(KEY_DOWNLOAD_INFO, id.toString())
+                    }
+                }
+            }
             downloadStatusEvent.invoke(Pair(id, status))
             downloadStatus[id] = status
             downloadEvent.invoke(Pair(id, DownloadActionType.Stop))
@@ -1886,6 +1919,7 @@ object VideoDownloadManager {
                 logError(e)
             } finally {
                 isFailed = !isCompleted
+                keepPartialOnCancel.remove(id)
                 _currentDownloads.update { downloads ->
                     downloads - id
                 }

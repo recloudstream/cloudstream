@@ -16,11 +16,17 @@ import androidx.compose.ui.res.stringResource
 import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.actions.VideoClickActionHolder
+import com.lagradost.cloudstream3.ui.player.CS3IPlayer
+import com.lagradost.cloudstream3.ui.player.PREFERRED_AUDIO_LANGUAGE_KEY
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityProfileDialog
 import com.lagradost.cloudstream3.ui.settings.SettingsFragment.Companion.getFolderSize
-import com.lagradost.cloudstream3.ui.subtitles.ChromecastSubtitlesFragment
 import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragment
+import com.lagradost.cloudstream3.utils.AppUtils.parseJson
+import com.lagradost.cloudstream3.utils.AppUtils.toJsonLiteral
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
+import com.lagradost.cloudstream3.utils.DataStoreHelper.currentAccount
+import com.lagradost.cloudstream3.utils.Qualities
+import com.lagradost.cloudstream3.utils.SubtitleHelper.languages
 import com.lagradost.cloudstream3.utils.videoskip.SkipType
 import com.lagradost.cloudstream3.utils.videoskip.res
 import com.lagradost.cloudstream4.SoftwareDecoding
@@ -29,6 +35,7 @@ import com.lagradost.cloudstream4.compose.PHONE
 import com.lagradost.cloudstream4.compose.TV
 import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.rememberAppSettings
+import com.mihon.common.preference.DataPreferenceStore
 import com.mihon.presentation.settings.Preference
 import com.mihon.presentation.settings.SearchableSettings
 import com.mihon.presentation.settings.collectAsState
@@ -66,6 +73,34 @@ object SettingsPlayerScreen : SearchableSettings {
         }
 
         val autoSkipEnabled by settings.player.autoSkipEnabled.collectAsState()
+        val preferredAudioLanguage = remember(context, currentAccount) {
+            DataPreferenceStore(context).getObjectFromString(
+                key = "$currentAccount/$PREFERRED_AUDIO_LANGUAGE_KEY",
+                defaultValue = "",
+                serializer = { it.toJsonLiteral() },
+                deserializer = { parseJson<String>(it) },
+            )
+        }
+        // Only Hindi and English are offered; everything else is intentionally removed.
+        val supportedAudioLanguages = remember {
+            languages.filter { language ->
+                val primary = language.IETF_tag.substringBefore('-').lowercase()
+                primary == "en" || primary == "hi"
+            }.sortedBy { it.IETF_tag }
+        }
+        val audioLanguageEntries = persistentMapOf(
+            "" to stringResource(R.string.automatic)
+        ) + supportedAudioLanguages.associate { language ->
+            language.IETF_tag to language.nameNextToFlagEmoji()
+        }
+        val videoQualityEntries = persistentMapOf(
+            Int.MAX_VALUE to stringResource(R.string.automatic),
+            0 to stringResource(R.string.automatic), // Older releases stored Auto as zero.
+        ) + Qualities.entries
+            .filter { it != Qualities.Unknown }
+            .associate { quality ->
+                quality.value to Qualities.getStringByInt(quality.value)
+            }
 
         return persistentListOf(
             Preference.PreferenceGroup(
@@ -78,18 +113,41 @@ object SettingsPlayerScreen : SearchableSettings {
                         onClick = {
                             SubtitlesFragment.push(activity, false)
                         }),
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(R.string.chromecast_subtitles_settings),
-                        subtitle = stringResource(R.string.chromecast_subtitles_settings_des),
-                        icon = painterResource(R.drawable.cast),
-                        onClick = {
-                            ChromecastSubtitlesFragment.push(activity, false)
-                        }),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(R.string.pref_category_defaults),
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.ListPreference(
+                        title = stringResource(R.string.preferred_audio_language),
+                        subtitle = stringResource(R.string.preferred_audio_language_desc),
+                        icon = painterResource(R.drawable.audio_capture_24px),
+                        preference = preferredAudioLanguage,
+                        entries = audioLanguageEntries,
+                        onValueChanged = { value ->
+                            preferredAudioLanguage.set(value)
+                            // Keep the player-side cache in sync with the persisted preference.
+                            CS3IPlayer.preferredAudioTrackLanguage = value
+                            return@ListPreference false
+                        },
+                    ),
                     Preference.PreferenceItem.SwitchPreference(
-                        preference = settings.player.libassEnabled,
-                        title = stringResource(R.string.libass_subtitles_settings),
-                        subtitle = stringResource(R.string.libass_subtitles_settings_des),
-                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                        title = stringResource(R.string.subtitles_enabled_by_default),
+                        subtitle = stringResource(R.string.subtitles_enabled_by_default_desc),
+                        icon = painterResource(R.drawable.ic_baseline_subtitles_24),
+                        preference = settings.player.subtitlesEnabledByDefault,
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        title = stringResource(R.string.watch_quality_pref),
+                        icon = painterResource(R.drawable.ic_baseline_hd_24),
+                        preference = settings.player.videoQualityWifi,
+                        entries = videoQualityEntries,
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        title = stringResource(R.string.watch_quality_pref_data),
+                        icon = painterResource(R.drawable.ic_baseline_hd_24),
+                        preference = settings.player.videoQualityMobile,
+                        entries = videoQualityEntries,
                     ),
                 ),
             ),

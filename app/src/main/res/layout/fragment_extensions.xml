@@ -69,20 +69,6 @@
         android:orientation="vertical"
         tools:visibility="gone">
 
-        <ImageView
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:layout_margin="10dp"
-            android:src="@drawable/ic_baseline_extension_24" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_margin="20dp"
-            android:gravity="center"
-            android:text="@string/blank_repo_message"
-            android:textSize="16sp" />
-
         <!--        <com.google.android.material.button.MaterialButton-->
         <!--            android:id="@+id/list_repositories"-->
         <!--            style="@style/WhiteButton"-->
@@ -96,7 +82,9 @@
         android:layout_width="match_parent"
         android:layout_height="80dp"
         android:layout_gravity="bottom"
-        android:background="?attr/primaryGrayBackground"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/home_rounded_section"
         android:baselineAligned="false"
         android:focusable="true"
         android:foreground="@drawable/outline_drawable"

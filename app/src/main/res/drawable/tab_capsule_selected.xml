@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Selected library tab: filled capsule using the theme accent color.
+     Insets keep a gap between neighbouring pills. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetBottom="5dp"
+    android:insetLeft="4dp"
+    android:insetRight="4dp"
+    android:insetTop="5dp">
+    <shape android:shape="rectangle">
+        <solid android:color="?attr/colorPrimary" />
+        <corners android:radius="50dp" />
+    </shape>
+</inset>

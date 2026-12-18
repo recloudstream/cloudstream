@@ -8,11 +8,11 @@
     android:layout_marginStart="10dp"
     android:layout_marginTop="10dp"
     android:layout_marginEnd="10dp"
-    android:foreground="@drawable/outline_drawable"
+    android:foreground="@drawable/rounded_card_foreground_30"
     android:focusable="true"
     android:nextFocusRight="@id/download_button"
     app:cardBackgroundColor="?attr/boxItemBackground"
-    app:cardCornerRadius="@dimen/rounded_image_radius">
+    app:cardCornerRadius="30dp">
 
 <!--    <androidx.core.widget.ContentLoadingProgressBar-->
 <!--        android:id="@+id/download_header_episode_progress"-->
@@ -32,8 +32,10 @@
         android:orientation="horizontal">
         <!--app:cardCornerRadius="@dimen/roundedImageRadius"-->
         <androidx.cardview.widget.CardView
-            android:layout_width="70dp"
-            android:layout_height="104dp">
+            android:layout_width="56dp"
+            android:layout_height="76dp"
+            android:layout_margin="10dp"
+            app:cardCornerRadius="16dp">
 
             <ImageView
                 android:id="@+id/download_header_poster"

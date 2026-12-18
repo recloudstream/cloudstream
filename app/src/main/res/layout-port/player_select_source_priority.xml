@@ -104,6 +104,8 @@
         android:paddingHorizontal="?android:attr/listPreferredItemPaddingStart">
 
         <EditText
+            android:background="@drawable/search_pill_background"
+            android:minHeight="48dp"
             android:id="@+id/profile_text_editable"
             android:layout_width="0dp"
             android:layout_height="wrap_content"

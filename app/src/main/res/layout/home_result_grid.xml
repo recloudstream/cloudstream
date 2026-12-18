@@ -13,7 +13,7 @@
     android:elevation="10dp"
     android:foreground="@drawable/outline_drawable"
     app:cardBackgroundColor="?attr/primaryGrayBackground"
-    app:cardCornerRadius="@dimen/rounded_image_radius">
+    app:cardCornerRadius="22dp">
 
     <ImageView
         android:id="@+id/imageView"

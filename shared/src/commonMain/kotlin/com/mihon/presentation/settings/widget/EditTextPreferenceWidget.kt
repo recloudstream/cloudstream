@@ -1,9 +1,13 @@
 package com.mihon.presentation.settings.widget
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,6 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.window.DialogProperties
+import com.lagradost.cloudstream4.compose.LocalSettingsDialogSurface
+import com.lagradost.cloudstream4.compose.LocalPhoneCardColor
+import com.lagradost.cloudstream4.compose.phoneCardBorder
+import com.lagradost.cloudstream4.compose.LocalPhoneRoundedDesign
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.cancel
 import com.lagradost.cloudstream4.generated.resources.error
@@ -50,11 +58,15 @@ fun EditTextPreferenceWidget(
             mutableStateOf(TextFieldValue(value))
         }
         AlertDialog(
+            shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else AlertDialogDefaults.shape,
+            modifier = phoneCardBorder(),
+            containerColor = if (LocalPhoneRoundedDesign.current) LocalSettingsDialogSurface.current ?: LocalPhoneCardColor.current ?: AlertDialogDefaults.containerColor else AlertDialogDefaults.containerColor,
             onDismissRequest = onDismissRequest,
             title = { Text(text = title) },
             text = {
                 OutlinedTextField(
                     value = textFieldValue,
+                    shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else MaterialTheme.shapes.extraSmall,
                     onValueChange = { textFieldValue = it },
                     trailingIcon = {
                         if (textFieldValue.text.isBlank()) {
@@ -74,6 +86,7 @@ fun EditTextPreferenceWidget(
                 usePlatformDefaultWidth = true,
             ),
             confirmButton = {
+                if (LocalSettingsDialogSurface.current != null) com.lagradost.cloudstream4.compose.LocalSettingsDialogWindow.current()
                 TextButton(
                     enabled = textFieldValue.text != value && textFieldValue.text.isNotBlank(),
                     onClick = {

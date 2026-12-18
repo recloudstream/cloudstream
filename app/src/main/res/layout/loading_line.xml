@@ -2,9 +2,9 @@
 <androidx.cardview.widget.CardView xmlns:tools="http://schemas.android.com/tools"
         xmlns:android="http://schemas.android.com/apk/res/android"
         xmlns:app="http://schemas.android.com/apk/res-auto"
-        app:cardCornerRadius="@dimen/loading_radius"
+        app:cardCornerRadius="?attr/loadingLineRadius"
         android:layout_width="match_parent"
         android:layout_height="@dimen/loading_line_height"
         android:layout_marginBottom="@dimen/loading_margin"
-        android:background="@color/grayShimmer"
+        android:background="?attr/loadingLineBackground"
         tools:ignore="ContentDescription" />

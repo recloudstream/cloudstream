@@ -46,7 +46,7 @@ class BackupPreferences(preferences: PreferenceStore) {
     val visualPath = preferences.getString("backup_dir_key")
 }
 class UpdatePreferences(preferences: PreferenceStore) {
-    val apkInstaller = preferences.getInt("apk_installer_key",1)
+    val apkInstaller = preferences.getInt("apk_installer_key", 1)
     val showAppUpdates = preferences.getBoolean("auto_update", true)
     // Node id for this update
     val skipUpdate = preferences.getString("skip_update_key", "")
@@ -66,11 +66,14 @@ class UIPreferences(preferences: PreferenceStore) {
         "primary_color_key", "Normal"
     )
     val theme = preferences.getString(
-        "app_theme_key", "AmoledLight"
+        "app_theme_key", "System"
     )
     val layout = preferences.getInt(
         "app_layout_key", -1
     )
+    // Applies only to explicit phone bottom-navigation tab changes.
+    val bottomNavigationAnimation = preferences.getString("bottom_navigation_animation", "spring")
+    val bottomNavigationLiveDrag = preferences.getBoolean("bottom_navigation_live_drag", false)
     val bottomTitle = preferences.getBoolean(
         "bottom_title_key", true
     )
@@ -89,6 +92,10 @@ class UIPreferences(preferences: PreferenceStore) {
     val castEnabled = preferences.getBoolean(
         "show_cast_in_details_key", true
     )
+    val detailShareButton = preferences.getBoolean("detail_share_button_enabled", true)
+    val detailCastButton = preferences.getBoolean("detail_cast_button_enabled", true)
+    val detailFavoriteButton = preferences.getBoolean("detail_favorite_button_enabled", true)
+    val detailTags = preferences.getBoolean("detail_tags_enabled", true)
     val fillersEnabled = preferences.getBoolean(
         "show_fillers_key", false
     )
@@ -122,11 +129,6 @@ class UIPreferences(preferences: PreferenceStore) {
     val showClock = preferences.getBoolean(
         "tv_layout_clock_key", false
     )
-
-    val randomButtonEnabled = preferences.getBoolean(
-        "random_button_key", false
-    )
-
     val confirmExit = preferences.getInt(
         "confirm_exit_key", -1
     )
@@ -139,8 +141,11 @@ class UIPreferences(preferences: PreferenceStore) {
 
 class ProviderPreferences(preferences: PreferenceStore) {
     companion object {
-        private val defaultPreferredMedia =
-            TvType.entries.filter { it != TvType.NSFW }.map { it.ordinal.toString() }.toSet()
+        private val defaultPreferredMedia = setOf(
+            TvType.Movie,
+            TvType.TvSeries,
+            TvType.Live,
+        ).map { it.ordinal.toString() }.toSet()
         private val defaultDub = DubStatus.entries.map { it.name }.toSet()
     }
 
@@ -170,6 +175,8 @@ enum class SoftwareDecoding {
 
 class PlayerPreferences(preferences: PreferenceStore) {
     val episodeSync = preferences.getBoolean("episode_sync_enabled_key", true)
+    val videoQualityWifi = preferences.getInt("quality_pref_key", Int.MAX_VALUE)
+    val videoQualityMobile = preferences.getInt("quality_pref_mobile_data_key", Int.MAX_VALUE)
     val defaultPlayer = preferences.getString("player_default_key", "")
     val limitPlayerTitle = preferences.getInt("prefer_limit_title_key", 0)
     val hidePlayerControlNames = preferences.getBoolean("hide_player_control_names_key", false)
@@ -194,8 +201,6 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val videoSoftwareDecoding = preferences.getEnum("software_decoding_video_key", SoftwareDecoding.Automatic)
     val audioSoftwareDecoding = preferences.getEnum("software_decoding_audio_key", SoftwareDecoding.Automatic)
     val extraBrightnessEnabled = preferences.getBoolean("extra_brightness_key", false)
-    /** Full ASS/SSA rendering with libass, same key as R.string.libass_subtitles_key */
-    val libassEnabled = preferences.getBoolean("libass_subtitles_key", false)
     val swipeHorizontalEnabled = preferences.getBoolean("swipe_enabled_key", true)
     val swipeVerticalEnabled = preferences.getBoolean("swipe_vertical_enabled_key", true)
     val doubleTapToSeekEnabled = preferences.getBoolean("double_tap_enabled_key", false)
@@ -207,10 +212,17 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val tvSeekOnTime = preferences.getInt("android_tv_interface_on_seek_key", 10)
     val tvSeekOffTime = preferences.getInt("android_tv_interface_off_seek_key", 10)
     val tunneledPlayback = preferences.getBoolean("player_tunneled_playback", false)
+
+    /**
+     * When false, a freshly started video does not auto-select any subtitle track.
+     * Subtitles can still be turned on manually from the player; the last manual
+     * choice is remembered for the next videos.
+     */
+    val subtitlesEnabledByDefault = preferences.getBoolean("subtitles_enabled_by_default_key", false)
 }
 
 class GeneralPreferences(preferences: PreferenceStore) {
-    val locale = preferences.getString("app_locale", "")
+    val locale = preferences.getString("app_locale", "en")
     val bananas = preferences.getInt("benene_count", 0)
     val parallelDownloads = preferences.getInt("download_parallel_key", 3)
     val concurrentConnections = preferences.getInt("download_concurrent_key", 3)

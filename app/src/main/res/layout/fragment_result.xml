@@ -269,7 +269,9 @@
                 <FrameLayout
                     android:id="@+id/result_top_holder"
                     android:layout_width="match_parent"
-                    android:layout_height="200dp">
+                    android:layout_height="240dp"
+                    android:background="@drawable/home_rounded_hero"
+                    android:clipToOutline="true">
 
                     <FrameLayout
                         android:id="@+id/result_smallscreen_holder"
@@ -330,6 +332,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:layout_marginBottom="15dp"
+                        android:background="@drawable/home_rounded_section"
+                        android:padding="16dp"
                         android:orientation="horizontal"
                         android:visibility="visible">
 
@@ -469,6 +473,13 @@
                                                 tools:visibility="visible" />
                     -->
 
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:orientation="vertical"
+                        android:background="@drawable/home_rounded_section"
+                        android:padding="12dp">
                     <TextView
                         android:id="@+id/result_cast_text"
                         android:layout_width="wrap_content"
@@ -498,6 +509,8 @@
                         tools:itemCount="2"
                         tools:listitem="@layout/cast_item"
                         tools:visibility="visible" />
+
+                    </LinearLayout>
 
                     <TextView
                         android:id="@+id/result_vpn"
@@ -692,6 +705,9 @@
                             android:id="@+id/result_movie_parent"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginVertical="6dp"
+                            android:background="@drawable/home_rounded_section"
+                            android:padding="12dp"
                             android:orientation="vertical"
                             tools:visibility="visible">
 
@@ -704,6 +720,10 @@
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/result_play_movie"
                                     style="@style/WhiteButton"
+                                    android:textColor="@android:color/white"
+                                    app:backgroundTint="?attr/colorPrimary"
+                                    app:iconTint="@android:color/white"
+                                    app:cornerRadius="25dp"
                                     android:layout_width="match_parent"
                                     android:layout_gravity="center_vertical"
                                     android:layout_marginStart="0dp"
@@ -783,6 +803,7 @@
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/result_season_button"
                                     style="@style/MultiSelectButton"
+                                    app:cornerRadius="24dp"
                                     android:layout_gravity="center_vertical"
                                     android:layout_marginTop="10dp"
                                     android:layout_marginBottom="10dp"
@@ -800,6 +821,7 @@
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/result_episode_select"
                                     style="@style/MultiSelectButton"
+                                    app:cornerRadius="24dp"
                                     android:layout_gravity="center_vertical"
                                     android:layout_marginTop="10dp"
                                     android:layout_marginBottom="10dp"
@@ -817,6 +839,7 @@
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/result_dub_select"
                                     style="@style/MultiSelectButton"
+                                    app:cornerRadius="24dp"
                                     android:layout_gravity="center_vertical"
                                     android:layout_marginTop="10dp"
                                     android:layout_marginBottom="10dp"
@@ -835,6 +858,7 @@
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/result_sort_button"
                                     style="@style/MultiSelectButton"
+                                    app:cornerRadius="24dp"
                                     android:layout_gravity="center_vertical"
                                     android:layout_marginTop="10dp"
                                     android:layout_marginBottom="10dp"

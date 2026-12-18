@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.check
 import org.jetbrains.compose.resources.painterResource
@@ -24,18 +25,22 @@ fun WhiteFilterChip(
     label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    shape: Shape? = null,
+    outlineColor: Color? = null,
+    phoneColors: androidx.compose.material3.SelectableChipColors? = null,
     onClick: () -> Unit,
 ) {
     var hasFocus by remember { mutableStateOf(false) }
     val canHaveFocus = LocalFocusOutlineDefault.current
     FilterChip(
+        shape = shape ?: FilterChipDefaults.shape,
         border = FilterChipDefaults.filterChipBorder(
             enabled = enabled,
             selected = selected,
             borderColor = if (hasFocus) {
                 MaterialTheme.colorScheme.onBackground
             } else {
-                MaterialTheme.colorScheme.surfaceVariant
+                outlineColor ?: MaterialTheme.colorScheme.surfaceVariant
             },
             disabledBorderColor = MaterialTheme.colorScheme.surfaceVariant,
             selectedBorderColor = Color.Transparent,
@@ -45,7 +50,7 @@ fun WhiteFilterChip(
             hasFocus = canHaveFocus && newFocus.hasFocus
         },
         selected = selected,
-        colors = if (hasFocus) {
+        colors = phoneColors ?: if (hasFocus) {
             Colors.whiteChipFocused
         } else {
             Colors.whiteChip

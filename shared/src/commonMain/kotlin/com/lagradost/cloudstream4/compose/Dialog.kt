@@ -1,6 +1,10 @@
 package com.lagradost.cloudstream4.compose
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +22,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusRequester.Companion.FocusRequesterFactory.component1
 import androidx.compose.ui.focus.FocusRequester.Companion.FocusRequesterFactory.component2
@@ -32,6 +39,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,7 +62,9 @@ fun ActionDialog(
     confirm: () -> Unit
 ) {
     AlertDialog(
-        containerColor = MaterialTheme.colorScheme.background,
+        shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else AlertDialogDefaults.shape,
+        containerColor = if (LocalPhoneRoundedDesign.current) LocalSettingsDialogSurface.current ?: LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.background,
+        modifier = phoneCardBorder(),
         onDismissRequest = dismiss,
         title = {
             if (icon == null) {
@@ -71,10 +81,18 @@ fun ActionDialog(
             Text(text = text, modifier = Modifier.verticalScroll(rememberScrollState()))
         },
         confirmButton = {
+            if (LocalSettingsDialogSurface.current != null) LocalSettingsDialogWindow.current()
             WhiteButton(text = confirmText, onClick = confirm)
         },
         dismissButton = {
-            BlackButton(text = dismissText, onClick = dismiss)
+            if (LocalPhoneRoundedDesign.current && LocalSettingsDialogSurface.current != null) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = dismiss,
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant),
+                    colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onBackground)
+                ) { Text(dismissText) }
+            } else BlackButton(text = dismissText, onClick = dismiss)
         }
     )
 }
@@ -145,15 +163,16 @@ fun <T> SingleSelectDialog(
     AlertDialog(
         properties = properties,
         tonalElevation = tonalElevation,
-        modifier = modifier,
+        modifier = modifier.then(phoneCardBorder()),
         icon = icon,
-        shape = shape,
+        shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else shape,
         iconContentColor = iconContentColor,
-        containerColor = containerColor,
+        containerColor = if (LocalPhoneRoundedDesign.current) LocalSettingsDialogSurface.current ?: LocalPhoneCardColor.current ?: containerColor else containerColor,
         onDismissRequest = dismiss,
         title = title?.let { { Text(text = it) } },
         text = {
-            LazyColumn {
+            LazyColumn(modifier = if (LocalPhoneRoundedDesign.current && LocalSettingsDialogSurface.current != null)
+                Modifier.heightIn(max = 360.dp) else Modifier) {
                 entries.forEach { (key, value) ->
                     item(key = key) {
                         val isSelected = selected == key
@@ -178,6 +197,7 @@ fun <T> SingleSelectDialog(
             }
         },
         confirmButton = {
+            if (LocalSettingsDialogSurface.current != null) LocalSettingsDialogWindow.current()
             if (confirmText != null) {
                 WhiteButton(
                     text = confirmText,
@@ -188,11 +208,25 @@ fun <T> SingleSelectDialog(
         },
         dismissButton = {
             if (dismissText != null) {
-                BlackButton(
-                    text = dismissText,
-                    onClick = dismiss,
-                    modifier = Modifier.focusRequester(dismissFocus)
-                )
+                if (LocalPhoneRoundedDesign.current) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = dismiss,
+                        modifier = Modifier.focusRequester(dismissFocus),
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp, LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onBackground
+                        )
+                    ) { Text(dismissText) }
+                } else {
+                    BlackButton(
+                        text = dismissText,
+                        onClick = dismiss,
+                        modifier = Modifier.focusRequester(dismissFocus)
+                    )
+                }
             }
         }
     )
@@ -225,15 +259,16 @@ fun <T> SinglePairSelectDialog(
     AlertDialog(
         properties = properties,
         tonalElevation = tonalElevation,
-        modifier = modifier,
+        modifier = modifier.then(phoneCardBorder()),
         icon = icon,
-        shape = shape,
+        shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else shape,
         iconContentColor = iconContentColor,
-        containerColor = containerColor,
+        containerColor = if (LocalPhoneRoundedDesign.current) LocalSettingsDialogSurface.current ?: LocalPhoneCardColor.current ?: containerColor else containerColor,
         onDismissRequest = dismiss,
         title = title?.let { { Text(text = it) } },
         text = {
-            LazyColumn {
+            LazyColumn(modifier = if (LocalPhoneRoundedDesign.current && LocalSettingsDialogSurface.current != null)
+                Modifier.heightIn(max = 360.dp) else Modifier) {
                 entries.forEach { (keyPair, value) ->
                     item(key = keyPair) {
                         val (a, b) = keyPair
@@ -266,6 +301,7 @@ fun <T> SinglePairSelectDialog(
             }
         },
         confirmButton = {
+            if (LocalSettingsDialogSurface.current != null) LocalSettingsDialogWindow.current()
             if (confirmText != null) {
                 Button(
                     onClick = {
@@ -295,38 +331,94 @@ fun <T> SingleSelectionItem(
     selectedPainter: Painter,
     onClick: () -> Unit,
 ) {
+    val phone = LocalPhoneRoundedDesign.current
+    val rowShape = RoundedCornerShape(30.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .rounded()
+            .then(if (phone) Modifier.padding(vertical = 4.dp).clip(rowShape)
+                .background(LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.surface)
+                .border(1.dp, LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant, rowShape)
+                .sizeIn(minHeight = 54.dp) else Modifier.rounded())
             .clickable(
                 onClick = onClick,
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (isSelected) {
-            Icon(
-                painter = selectedPainter,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onBackground
-            )
+        if (phone && LocalSettingsDialogSurface.current != null) {
+            // Only Settings phone dialogs use the trailing check; shared dialogs
+            // elsewhere and TV retain their existing indicator placement.
+            Spacer(modifier = Modifier.size(16.dp))
             iconProvider?.invoke(key, text)
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(15.dp)
+                color = if (isSelected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f).padding(vertical = 15.dp, horizontal = 8.dp)
+            )
+            if (isSelected) {
+                Icon(
+                    painter = selectedPainter,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.onBackground
+                )
+            } else {
+                Spacer(modifier = Modifier.size(24.dp))
+            }
+            Spacer(modifier = Modifier.size(16.dp))
+        } else {
+            if (isSelected) {
+                Icon(
+                    painter = selectedPainter,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.onBackground
+                )
+                iconProvider?.invoke(key, text)
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(15.dp)
+                )
+            } else {
+                Spacer(modifier = Modifier.size(24.dp))
+                iconProvider?.invoke(key, text)
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(15.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhoneMultiSelectionItem(text: String, selected: Boolean, onToggle: () -> Unit) {
+    val shape = RoundedCornerShape(30.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(shape)
+            .background(LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.surface)
+            .border(1.dp, LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant, shape)
+            .sizeIn(minHeight = 54.dp)
+            .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggle() })
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = text, modifier = Modifier.weight(1f).padding(vertical = 15.dp),
+            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
+        if (selected) {
+            Icon(
+                painter = painterResource(Res.drawable.check),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.onBackground,
             )
         } else {
             Spacer(modifier = Modifier.size(24.dp))
-            iconProvider?.invoke(key, text)
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(15.dp)
-            )
         }
     }
 }
@@ -350,6 +442,7 @@ fun <T> MultiSelectDialog(
     dismissText: String? = null,
     dismiss: () -> Unit,
     confirm: (Set<T>) -> Unit,
+    phoneTrailingIndicator: Boolean = false,
     iconProvider: (@Composable (key: T, value: String) -> Unit)? = null
 ) {
     val selected = remember {
@@ -364,11 +457,11 @@ fun <T> MultiSelectDialog(
     AlertDialog(
         properties = properties,
         tonalElevation = tonalElevation,
-        modifier = modifier,
+        modifier = modifier.then(phoneCardBorder()),
         icon = icon,
-        shape = shape,
+        shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else shape,
         iconContentColor = iconContentColor,
-        containerColor = containerColor,
+        containerColor = if (LocalPhoneRoundedDesign.current) LocalSettingsDialogSurface.current ?: LocalPhoneCardColor.current ?: containerColor else containerColor,
         onDismissRequest = {
             if (confirmText == null) {
                 confirm(selected.toSet())
@@ -378,32 +471,41 @@ fun <T> MultiSelectDialog(
         },
         title = title?.let { { Text(text = it) } },
         text = {
-            LazyColumn {
+            LazyColumn(modifier = if (LocalPhoneRoundedDesign.current && LocalSettingsDialogSurface.current != null)
+                Modifier.heightIn(max = 360.dp) else Modifier) {
                 entries.forEach { (key, value) ->
                     item(key = key) {
                         val isSelected = selected.contains(key)
-                        SingleSelectionItem(
-                            isSelected = isSelected,
-                            key = key,
-                            text = value,
-                            iconProvider = iconProvider,
-                            selectedPainter = selectedPainter,
-                            modifier = Modifier.focusProperties {
-                                start = dismissFocus
-                                end = confirmFocus
-                            }
-                        ) {
-                            if (isSelected) {
-                                selected.remove(key)
-                            } else {
-                                selected.add(key)
-                            }
+                        val toggle = {
+                            if (isSelected) selected.remove(key) else selected.add(key)
+                            Unit
+                        }
+                        if (phoneTrailingIndicator && LocalPhoneRoundedDesign.current) {
+                            PhoneMultiSelectionItem(
+                                text = value,
+                                selected = isSelected,
+                                onToggle = toggle,
+                            )
+                        } else {
+                            SingleSelectionItem(
+                                isSelected = isSelected,
+                                key = key,
+                                text = value,
+                                iconProvider = iconProvider,
+                                selectedPainter = selectedPainter,
+                                modifier = Modifier.focusProperties {
+                                    start = dismissFocus
+                                    end = confirmFocus
+                                },
+                                onClick = toggle,
+                            )
                         }
                     }
                 }
             }
         },
         confirmButton = {
+            if (LocalSettingsDialogSurface.current != null) LocalSettingsDialogWindow.current()
             if (confirmText != null) {
                 WhiteButton(
                     onClick = {
@@ -416,11 +518,17 @@ fun <T> MultiSelectDialog(
         },
         dismissButton = {
             if (dismissText != null) {
-                BlackButton(
-                    onClick = dismiss,
-                    text = dismissText,
-                    modifier = Modifier.focusRequester(dismissFocus)
-                )
+                if (LocalPhoneRoundedDesign.current && LocalSettingsDialogSurface.current != null) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = dismiss,
+                        modifier = Modifier.focusRequester(dismissFocus),
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant),
+                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onBackground)
+                    ) { Text(dismissText) }
+                } else {
+                    BlackButton(onClick = dismiss, text = dismissText, modifier = Modifier.focusRequester(dismissFocus))
+                }
             }
         }
     )

@@ -109,6 +109,9 @@ object SingleSelectionHelper {
     ) {
         if (this == null) return
 
+
+        PhoneRoundedDesign.applyActions(binding.root)
+        if (dialog is AlertDialog) PhoneRoundedDesign.applyDialogWindow(dialog)
         val realShowApply = showApply || isMultiSelect
         val listView = binding.listview1
         val textView = binding.text1
@@ -131,7 +134,26 @@ object SingleSelectionHelper {
         textView.text = name
         textView.isGone = name.isBlank()
 
-        val arrayAdapter = ArrayAdapter<String>(this, itemLayout)
+        val phoneInstantActions = isLayout(PHONE) && !isLayout(TV or EMULATOR) &&
+            itemLayout == R.layout.sort_bottom_single_choice_no_checkmark
+        if (phoneInstantActions) {
+            val mask = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 30f * resources.displayMetrics.density
+                setColor(android.graphics.Color.WHITE)
+            }
+            listView.selector = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x337f7f7f), null, mask
+            )
+            listView.setDrawSelectorOnTop(true)
+        }
+        val arrayAdapter = object : ArrayAdapter<String>(this, itemLayout) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                return super.getView(position, convertView, parent).also { row ->
+                    if (phoneInstantActions) row.foreground = null
+                }
+            }
+        }
         arrayAdapter.addAll(items)
 
         listView.adapter = arrayAdapter
@@ -180,6 +202,26 @@ object SingleSelectionHelper {
                 dialog.dismissSafe(this)
             }
         }
+
+        // AlertDialogCustom is fullscreen for legacy layouts. Phone selection
+        // dialogs should size to their content, capped for long provider lists.
+        if (dialog is AlertDialog && isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            val density = resources.displayMetrics.density
+            val maxHeight = (resources.displayMetrics.heightPixels * 0.68f).toInt()
+            val titleHeight = if (name.isBlank()) 0 else (64f * density).toInt()
+            val rowsHeight = items.size * (62f * density).toInt()
+            val listPadding = (42f * density).toInt()
+            val actionHeight = if (realShowApply) (60f * density).toInt() else 0
+            val popupHeight = (titleHeight + rowsHeight + listPadding + actionHeight + (16f * density).toInt())
+                .coerceAtMost(maxHeight).coerceAtLeast((160f * density).toInt())
+            val horizontalMargin = (16f * density).toInt()
+            val popupWidth = (resources.displayMetrics.widthPixels - horizontalMargin * 2).coerceAtLeast(1)
+            binding.root.layoutParams = binding.root.layoutParams.apply { height = popupHeight }
+            dialog.window?.apply {
+                clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                setLayout(popupWidth, popupHeight)
+            }
+        }
     }
 
     private fun Activity?.showInputDialog(
@@ -193,6 +235,8 @@ object SingleSelectionHelper {
     ) {
         if (this == null) return
 
+        PhoneRoundedDesign.applyActions(binding.root)
+        PhoneRoundedDesign.applyFields(binding.root)
         val inputView = binding.nginxTextInput
         val textView = binding.text1
         val applyButton = binding.applyBtt
@@ -255,11 +299,22 @@ object SingleSelectionHelper {
     }
 
     fun Activity?.showDialog(
+        items: List<String>, selectedIndex: Int, name: String, showApply: Boolean,
+        dismissCallback: () -> Unit, callback: (Int) -> Unit,
+    ) = showStyledSelection(items, selectedIndex, name, showApply, dismissCallback, false, callback)
+
+    fun Activity?.showPhoneCloneDialog(
+        items: List<String>, selectedIndex: Int, name: String, showApply: Boolean,
+        dismissCallback: () -> Unit, callback: (Int) -> Unit,
+    ) = showStyledSelection(items, selectedIndex, name, showApply, dismissCallback, true, callback)
+
+    private fun Activity?.showStyledSelection(
         items: List<String>,
         selectedIndex: Int,
         name: String,
         showApply: Boolean,
         dismissCallback: () -> Unit,
+        phoneCloneStyle: Boolean,
         callback: (Int) -> Unit,
     ) {
         if (this == null) return
@@ -286,6 +341,52 @@ object SingleSelectionHelper {
             { if (it.isNotEmpty()) callback.invoke(it.first()) },
             dismissCallback
         )
+        if (phoneCloneStyle && isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            val metrics = resources.displayMetrics
+            val popupHeight = (metrics.heightPixels * 0.65f).toInt().coerceAtLeast(1)
+            val horizontalMargin = (16f * metrics.density).toInt()
+            val popupWidth = (metrics.widthPixels - horizontalMargin * 2).coerceAtLeast(1)
+            binding.root.layoutParams = binding.root.layoutParams.apply {
+                height = popupHeight
+            }
+            dialog.window?.apply {
+                // AlertDialogCustom is fullscreen for legacy layouts. This selection
+                // should instead be a centered, bounded phone popup like our other cards.
+                clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                setBackgroundDrawableResource(R.drawable.phone_search_provider_dialog_background)
+                setLayout(popupWidth, popupHeight)
+                com.lagradost.cloudstream4.compose.PhoneDialogBlur.apply(this, this@showStyledSelection)
+            }
+            binding.cancelBtt.apply {
+                backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
+                strokeWidth = resources.displayMetrics.density.toInt().coerceAtLeast(1)
+                strokeColor = android.content.res.ColorStateList.valueOf(
+                    com.google.android.material.color.MaterialColors.getColor(this, R.attr.roundedSurfaceOutline)
+                )
+            }
+        }
+    }
+
+    /** Result-page choices use a contrasting surface behind the rounded rows. */
+    fun Activity?.showPhoneResultDialog(
+        items: List<String>,
+        selectedIndex: Int,
+        name: String,
+        showApply: Boolean,
+        dismissCallback: () -> Unit,
+        callback: (Int) -> Unit,
+    ) {
+        if (this == null) return
+        val binding = BottomSelectionDialogBinding.inflate(LayoutInflater.from(this))
+        val dialog = AlertDialog.Builder(this, R.style.AlertDialogCustom).setView(binding.root).create()
+        dialog.show()
+        val phone = isLayout(PHONE) && !isLayout(TV or EMULATOR)
+        showDialog(binding, dialog, items, listOf(selectedIndex), name, showApply, false,
+            { if (it.isNotEmpty()) callback(it.first()) }, dismissCallback,
+            itemLayout = if (phone) R.layout.phone_selection_right_check else R.layout.sort_bottom_single_choice)
+        if (phone) {
+            dialog.window?.setBackgroundDrawableResource(R.drawable.phone_search_provider_dialog_background)
+        }
     }
 
     /** Only for a low amount of items */
@@ -318,6 +419,82 @@ object SingleSelectionHelper {
             false,
             { if (it.isNotEmpty()) callback.invoke(it.first()) },
             dismissCallback
+        )
+    }
+
+    /** Existing episode-sort sheet remains separate from Library's phone dialog. */
+    fun Activity?.showEpisodeSortDialog(
+        items: List<String>, selectedIndex: Int, name: String, callback: (Int) -> Unit
+    ) {
+        if (this == null) return
+        if (!isLayout(PHONE) || isLayout(TV or EMULATOR)) {
+            showBottomDialog(items, selectedIndex, name, false, {}, callback)
+            return
+        }
+        val binding = BottomSelectionDialogBinding.inflate(LayoutInflater.from(this))
+        val dialog = BottomSheetDialog(this)
+        dialog.setContentView(binding.root)
+        // Only Library Sort gets this subtle spring-like entrance; other dialogs stay unchanged.
+        dialog.window?.setWindowAnimations(R.style.Animation_LibrarySortSheet)
+        dialog.show()
+        showDialog(binding, dialog, items, listOf(selectedIndex), name, false, false,
+            { if (it.isNotEmpty()) callback(it.first()) }, {},
+            itemLayout = R.layout.phone_library_sort_choice)
+    }
+
+    /** Centered Library Sort popup, matching the phone Search provider dialog. */
+    fun Activity?.showLibrarySortDialog(
+        items: List<String>, selectedIndex: Int, name: String, callback: (Int) -> Unit
+    ) {
+        if (this == null) return
+        if (!isLayout(PHONE) || isLayout(TV or EMULATOR)) {
+            showBottomDialog(items, selectedIndex, name, false, {}, callback)
+            return
+        }
+        val content = LayoutInflater.from(this).inflate(R.layout.phone_library_sort_dialog, null)
+        val title = content.findViewById<TextView>(R.id.library_sort_title)
+        title.text = name
+        val maxHeight = (resources.displayMetrics.heightPixels * 0.65f).toInt()
+        val width = (resources.displayMetrics.widthPixels * 0.9f).toInt()
+        val innerWidth = (width - content.paddingLeft - content.paddingRight).coerceAtLeast(1)
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(innerWidth, View.MeasureSpec.EXACTLY)
+        val unbounded = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        title.measure(widthSpec, unbounded)
+        val list = content.findViewById<android.widget.ListView>(R.id.library_sort_list)
+        list.divider = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
+        list.dividerHeight = (8 * resources.displayMetrics.density).toInt()
+        list.choiceMode = AbsListView.CHOICE_MODE_SINGLE
+        val adapter = ArrayAdapter(this, R.layout.search_provider_choice_phone, items)
+        list.adapter = adapter
+        // Measure the actual rows (including scaled/wrapped text), then cap the
+        // list so longer content still scrolls instead of filling the screen.
+        var rowsHeight = list.paddingTop + list.paddingBottom
+        var reusable: View? = null
+        for (index in items.indices) {
+            reusable = adapter.getView(index, reusable, list)
+            reusable.measure(widthSpec, unbounded)
+            rowsHeight += reusable.measuredHeight
+        }
+        rowsHeight += list.dividerHeight * (items.size - 1).coerceAtLeast(0)
+        val listParams = list.layoutParams as android.widget.LinearLayout.LayoutParams
+        val available = (maxHeight - content.paddingTop - content.paddingBottom - title.measuredHeight - listParams.topMargin).coerceAtLeast(1)
+        listParams.height = rowsHeight.coerceAtMost(available)
+        listParams.weight = 0f
+        list.layoutParams = listParams
+        list.setItemChecked(selectedIndex, true)
+        val dialog = AlertDialog.Builder(this).setView(content).create()
+        list.setOnItemClickListener { _, _, position, _ ->
+            callback(position)
+            dialog.dismissSafe(this)
+        }
+        dialog.show()
+        dialog.window?.apply {
+            com.lagradost.cloudstream4.compose.PhoneDialogBlur.apply(this, this@showLibrarySortDialog)
+        }
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(
+            width,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
         )
     }
 
@@ -385,6 +562,11 @@ object SingleSelectionHelper {
         dismissCallback: () -> Unit
     ) {
         val binding = BottomTextDialogBinding.inflate(layoutInflater)
+        if (isLayout(PHONE)) {
+            binding.dialogText.setBackgroundResource(R.drawable.home_rounded_section)
+            val inset = (16 * resources.displayMetrics.density).toInt()
+            binding.dialogText.setPadding(inset, inset, inset, inset)
+        }
         val dialog = BottomSheetDialog(this)
 
         dialog.setContentView(binding.root)

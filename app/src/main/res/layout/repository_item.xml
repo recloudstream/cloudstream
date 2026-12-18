@@ -5,7 +5,10 @@
     android:id="@+id/repository_item_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/selectableItemBackground"
+    android:layout_marginHorizontal="16dp"
+    android:layout_marginVertical="6dp"
+    android:background="@drawable/home_rounded_section"
+    android:foreground="?attr/selectableItemBackground"
     android:nextFocusRight="@id/action_button"
     android:orientation="horizontal"
     android:padding="12dp">
@@ -115,11 +118,14 @@
 
     <ImageView
         android:id="@+id/action_settings"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:padding="12dp"
         android:layout_gravity="center_vertical"
         android:layout_marginStart="10dp"
         android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:focusable="true"
         android:contentDescription="@string/title_settings"
         android:visibility="gone"
         app:srcCompat="@drawable/ic_baseline_tune_24"

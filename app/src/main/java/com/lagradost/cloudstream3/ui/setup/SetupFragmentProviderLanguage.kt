@@ -26,13 +26,14 @@ class SetupFragmentProviderLanguage : BaseFragment<FragmentSetupProviderLanguage
     }
 
     override fun onBindingCreated(binding: FragmentSetupProviderLanguagesBinding) {
+        styleSetupButtonPair(binding.prevBtt, binding.nextBtt)
         safe {
             val ctx = context ?: return@safe
 
             val settingsManager = PreferenceManager.getDefaultSharedPreferences(ctx)
 
             val arrayAdapter =
-                ArrayAdapter<String>(ctx, R.layout.sort_bottom_single_choice)
+                ArrayAdapter<String>(ctx, setupChoiceLayout(multiple = true))
 
             val currentLangTags = ctx.getApiProviderLangSettings()
 

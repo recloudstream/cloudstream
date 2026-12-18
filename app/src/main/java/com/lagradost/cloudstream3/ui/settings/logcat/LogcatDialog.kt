@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusRequester.Companion.FocusRequesterFactory.component1
 import androidx.compose.ui.focus.FocusRequester.Companion.FocusRequesterFactory.component2
@@ -30,6 +33,9 @@ import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.utils.UIHelper.clipboardHelper
 import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager
 import com.lagradost.cloudstream3.utils.txt
+import com.lagradost.cloudstream4.compose.LocalPhoneCardColor
+import com.lagradost.cloudstream4.compose.phoneCardBorder
+import com.lagradost.cloudstream4.compose.LocalPhoneRoundedDesign
 import com.lagradost.cloudstream4.compose.BlackButton
 import com.lagradost.cloudstream4.compose.LogBoxBlack
 import com.lagradost.cloudstream4.compose.LogBoxWhite
@@ -77,7 +83,9 @@ fun LogcatDialog(dismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     AlertDialog(
-        containerColor = MaterialTheme.colorScheme.background,
+        shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else AlertDialogDefaults.shape,
+        containerColor = if (LocalPhoneRoundedDesign.current) LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.background,
+        modifier = phoneCardBorder(),
         onDismissRequest = dismiss,
         title = {
             Text(text = stringResource(R.string.log_cat))
@@ -105,6 +113,7 @@ fun LogcatDialog(dismiss: () -> Unit) {
             }
         },
         confirmButton = {
+                com.lagradost.cloudstream3.ui.settings.utils.SettingsDialogBlur()
             WhiteButton(
                 text = stringResource(R.string.sort_save),
                 modifier = Modifier.focusRequester(confirmFocus)

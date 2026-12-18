@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.ui.setup
 
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
 import androidx.core.view.isVisible
@@ -12,6 +13,8 @@ import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.plugins.RepositoryManager
 import com.lagradost.cloudstream3.plugins.RepositoryManager.PREBUILT_REPOSITORIES
 import com.lagradost.cloudstream3.ui.BaseFragment
+import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
+import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import com.lagradost.cloudstream3.ui.settings.extensions.PluginsViewModel
 import com.lagradost.cloudstream3.ui.settings.extensions.RepoAdapter
 import com.lagradost.cloudstream3.utils.Coroutines.main
@@ -70,6 +73,19 @@ class SetupFragmentExtensions : BaseFragment<FragmentSetupExtensionsBinding>(
 
     override fun onBindingCreated(binding: FragmentSetupExtensionsBinding) {
         val isSetup = arguments?.getBoolean(SETUP_EXTENSION_BUNDLE_IS_SETUP) ?: false
+        styleSetupButtonPair(binding.prevBtt, binding.nextBtt)
+
+        if (isLayout(PHONE)) {
+            val radius = (30 * resources.displayMetrics.density).toInt()
+            binding.prevBtt.cornerRadius = radius
+            binding.nextBtt.cornerRadius = radius
+            binding.nextBtt.backgroundTintList = ColorStateList.valueOf(
+                com.google.android.material.color.MaterialColors.getColor(binding.nextBtt, R.attr.colorPrimary)
+            )
+            binding.nextBtt.setTextColor(
+                com.google.android.material.color.MaterialColors.getColor(binding.nextBtt, com.google.android.material.R.attr.colorOnPrimary)
+            )
+        }
 
         safe {
             setRepositories()

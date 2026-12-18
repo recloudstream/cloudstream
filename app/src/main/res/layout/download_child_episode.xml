@@ -5,13 +5,13 @@
     android:id="@+id/download_child_episode_holder"
     android:layout_width="match_parent"
     android:layout_height="50dp"
-    android:layout_marginBottom="5dp"
-    android:foreground="@drawable/outline_drawable"
+    android:layout_marginBottom="8dp"
+    android:foreground="@drawable/rounded_card_foreground_22"
     android:focusable="true"
     android:nextFocusLeft="@id/nav_rail_view"
     android:nextFocusRight="@id/download_button"
-    app:cardBackgroundColor="@color/transparent"
-    app:cardCornerRadius="@dimen/rounded_image_radius"
+    app:cardBackgroundColor="?attr/boxItemBackground"
+    app:cardCornerRadius="22dp"
     app:cardElevation="0dp">
 
 <!--    <androidx.core.widget.ContentLoadingProgressBar-->

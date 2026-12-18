@@ -45,6 +45,9 @@
                     app:tint="?attr/textColor" />
 
                 <EditText
+                    android:background="@drawable/search_pill_background"
+                    android:paddingHorizontal="12dp"
+                    android:minHeight="48dp"
                     android:id="@+id/result_sync_current_episodes"
                     style="@style/AppEditStyle"
                     android:layout_width="wrap_content"

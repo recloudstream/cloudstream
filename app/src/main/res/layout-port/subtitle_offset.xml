@@ -84,6 +84,9 @@
                 tools:ignore="ContentDescription" />
 
             <EditText
+                    android:background="@drawable/search_pill_background"
+                    android:paddingHorizontal="12dp"
+                    android:minHeight="48dp"
                 android:id="@+id/subtitle_offset_input"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"

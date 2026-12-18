@@ -1,0 +1,46 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="52dp"
+    android:background="@drawable/home_rounded_section">
+    <TextView
+        android:id="@+id/text1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="52dp"
+        android:paddingEnd="112dp"
+        style="@style/CheckLabel"
+        android:textStyle="normal"
+        android:layout_gravity="center"
+        tools:text="hello" />
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/action_settings"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="center_vertical"
+            android:layout_marginEnd="8dp"
+            android:padding="12dp"
+            android:background="@drawable/phone_provider_settings_ripple"
+            android:src="@drawable/ic_baseline_tune_24"
+            android:visibility="gone"
+            tools:visibility="visible"
+            android:contentDescription="@string/title_settings" />
+
+        <ImageView
+            android:id="@+id/pinicon"
+            android:layout_width="50dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center_vertical"
+            android:src="@drawable/pin_ic"
+            android:visibility="gone"
+            tools:visibility="visible"
+            tools:ignore="RtlHardcoded" />
+    </LinearLayout>
+</FrameLayout>

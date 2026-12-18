@@ -5,11 +5,25 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
@@ -35,6 +49,13 @@ import com.lagradost.cloudstream3.utils.SubtitleHelper.fromTagToLanguageName
 import com.lagradost.cloudstream3.utils.SubtitleHelper.getNameNextToFlagEmoji
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.compose.ActionDialog
+import com.lagradost.cloudstream4.compose.BlackTextField
+import com.lagradost.cloudstream4.compose.LocalPhoneRoundedDesign
+import com.lagradost.cloudstream4.compose.LocalPhoneCardStrokeColor
+import com.lagradost.cloudstream4.compose.LocalSettingsDialogSurface
+import com.lagradost.cloudstream4.compose.LocalSettingsDialogWindow
+import com.lagradost.cloudstream4.compose.WhiteButton
+import com.lagradost.cloudstream4.compose.phoneCardBorder
 import com.lagradost.cloudstream4.compose.PHONE
 import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.rememberAppSettings
@@ -45,6 +66,7 @@ import com.mihon.presentation.settings.SearchableSettings
 import com.mihon.presentation.settings.collectAsState
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentMap
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 object SettingsGeneralScreen : SearchableSettings {
     @Composable
@@ -54,42 +76,108 @@ object SettingsGeneralScreen : SearchableSettings {
     override fun getPreferences(): List<Preference> {
         val settings = rememberAppSettings()
 
-        // TODO Refactor entirely to use a different file path selector ect like QuickNovel
-        val selectFileSelector =
-            rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-                // It lies, it can be null if file manager quits.
-                if (uri == null) return@rememberLauncherForActivityResult
-                val context = CloudStreamApp.context ?: return@rememberLauncherForActivityResult
-
-                try {
-                    val settings = AppSettings(context)
-                    // RW perms for the path
-                    val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-
-                    context.contentResolver.takePersistableUriPermission(uri, flags)
-
-                    val filePath = SafeFile.fromUri(context, uri)?.filePath()
-                    println("Selected URI path: $uri - Full path: $filePath")
-
-                    // store the actual URI instead of the path due to permissions.
-                    // filePath should only be used for cosmetic purposes.
-                    val visual = filePath ?: uri.toString()
-                    settings.general.downloadPath.set(uri.toString())
-                    settings.general.downloadPathVisual.set(visual)
-                } catch (t: Throwable) {
-                    logError(t)
-                }
-            }
-
-        val bananas by settings.general.bananas.collectAsState()
-        val downloadPathVisual by settings.general.downloadPathVisual.collectAsState()
-        //val downloadPath by settings.general.downloadPath.collectAsState()
-
-        var isBatteryShown by remember { mutableStateOf(false) }
         val context = LocalContext.current
+        val downloadPathVisual by settings.general.downloadPathVisual.collectAsState()
+        var isBatteryShown by remember { mutableStateOf(false) }
+        var showCustomDnsDialog by remember { mutableStateOf(false) }
+        var customDnsUrl by remember {
+            mutableStateOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+                .getString("custom_dns_over_https_url", "") ?: "")
+        }
+        var customDnsError by remember { mutableStateOf(false) }
+
+        fun applyDnsSelection(value: Int) {
+            settings.general.dns.set(value)
+            CloudStreamApp.context?.let { ctx ->
+                app.initClient(ctx, ignoreSSL = false)
+                @OptIn(UnsafeSSL::class)
+                insecureApp.initClient(ctx, ignoreSSL = true)
+            }
+        }
+
+        if (showCustomDnsDialog) {
+            AlertDialog(
+                shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else AlertDialogDefaults.shape,
+                containerColor = if (LocalPhoneRoundedDesign.current) {
+                    LocalSettingsDialogSurface.current ?: MaterialTheme.colorScheme.background
+                } else MaterialTheme.colorScheme.background,
+                modifier = phoneCardBorder(),
+                onDismissRequest = { showCustomDnsDialog = false },
+                title = { Text(stringResource(R.string.dns_custom_url_title)) },
+                text = {
+                    androidx.compose.foundation.layout.Column {
+                        Text(stringResource(R.string.dns_custom_url_help))
+                        BlackTextField(
+                            value = customDnsUrl,
+                            onValueChange = { customDnsUrl = it; customDnsError = false },
+                            placeHolder = stringResource(R.string.dns_custom_url_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                            singleLine = true,
+                        )
+                        if (customDnsError) Text(
+                            stringResource(R.string.dns_custom_url_invalid),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.error
+                        )
+                    }
+                },
+                confirmButton = {
+                    if (LocalSettingsDialogSurface.current != null) LocalSettingsDialogWindow.current()
+                    WhiteButton(text = stringResource(R.string.ok), onClick = {
+                        val parsed = runCatching { customDnsUrl.trim().toHttpUrl() }.getOrNull()
+                        if (parsed == null || parsed.scheme != "https") {
+                            customDnsError = true
+                        } else {
+                            customDnsUrl = parsed.toString()
+                            androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+                                .edit().putString("custom_dns_over_https_url", customDnsUrl).apply()
+                            applyDnsSelection(9)
+                            showCustomDnsDialog = false
+                        }
+                    })
+                },
+                dismissButton = {
+                    val dismissAction = { showCustomDnsDialog = false }
+                    if (LocalPhoneRoundedDesign.current && LocalSettingsDialogSurface.current != null) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = dismissAction,
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onBackground)
+                        ) { Text(stringResource(R.string.cancel)) }
+                    } else {
+                        TextButton(onClick = dismissAction) { Text(stringResource(R.string.cancel)) }
+                    }
+                }
+            )
+        }
+
+        val selectFileSelector = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocumentTree()
+        ) { uri ->
+            // It lies, it can be null if file manager quits.
+            if (uri == null) return@rememberLauncherForActivityResult
+            val appContext = CloudStreamApp.context ?: return@rememberLauncherForActivityResult
+
+            try {
+                val appSettings = AppSettings(appContext)
+                val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                appContext.contentResolver.takePersistableUriPermission(uri, flags)
+
+                val filePath = SafeFile.fromUri(appContext, uri)?.filePath()
+                val visual = filePath ?: uri.toString()
+                appSettings.general.downloadPath.set(uri.toString())
+                appSettings.general.downloadPathVisual.set(visual)
+            } catch (t: Throwable) {
+                logError(t)
+            }
+        }
 
         if (isBatteryShown) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.lagradost.cloudstream4.compose.LocalSettingsDialogSurface provides androidx.compose.material3.MaterialTheme.colorScheme.background
+            ) {
             ActionDialog(
                 icon = painterResource(R.drawable.battery_alert_24px),
                 title = stringResource(R.string.battery_dialog_title),
@@ -102,11 +190,10 @@ object SettingsGeneralScreen : SearchableSettings {
                 },
                 confirm = {
                     isBatteryShown = false
-                    // The og impl never modified it to true?
-                    // settings.general.batterOptimization.set(true)
                     context.showRequestIgnoreBatteryOptDialog()
                 }
             )
+            }
         }
 
         val default = AllLanguagesName to stringResource(R.string.all_languages_preference)
@@ -170,9 +257,7 @@ object SettingsGeneralScreen : SearchableSettings {
                         subtitle = downloadPathVisual,
                         title = stringResource(R.string.download_path_pref),
                         onClick = {
-                            // This is not a ListPreference because the old selection system is
-                            // broken af. This needs to be refactored to QuickNovels download path
-                            // system.
+                            // Old selection system can lie, the visual path is cosmetic only.
                             selectFileSelector.launchSafe(Uri.EMPTY)
                         },
                     ),
@@ -230,12 +315,11 @@ object SettingsGeneralScreen : SearchableSettings {
                             stringArrayResource(R.array.dns_pref)
                         ).toMap(),
                         onValueChanged = { newValue ->
-                            settings.general.dns.set(newValue) // Must set the value before initClient is called
-                            (CloudStreamApp.context)?.let { ctx ->
-                                app.initClient(ctx, ignoreSSL = false)
-                                @OptIn(UnsafeSSL::class)
-                                insecureApp.initClient(ctx, ignoreSSL = true)
+                            if (newValue == 9) {
+                                showCustomDnsDialog = true
+                                return@ListPreference false
                             }
+                            applyDnsSelection(newValue)
                             return@ListPreference true
                         },
                     ),
@@ -243,61 +327,16 @@ object SettingsGeneralScreen : SearchableSettings {
                         title = stringResource(R.string.jsdelivr_proxy),
                         subtitle = stringResource(R.string.jsdelivr_proxy_summary),
                         icon = painterResource(R.drawable.wifi_proxy_24px),
-                        preference = settings.general.jsdelivrProxy
+                        preference = settings.general.jsdelivrProxy,
+                        onValueChanged = { enabled ->
+                            // Keep legacy DataStore readers in sync with the switch.
+                            CloudStreamApp.setKey(context.getString(R.string.jsdelivr_proxy_key), enabled)
+                            true
+                        }
                     )
                 )
             ),
 
-            Preference.PreferenceGroup(
-                title = stringResource(R.string.pref_category_links),
-                preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(R.string.github),
-                        subtitle = "https://github.com/recloudstream/cloudstream",
-                        icon = painterResource(R.drawable.ic_github_logo),
-                        onClick = {
-                            CloudStreamApp.openBrowser("https://github.com/recloudstream/cloudstream")
-                        }
-                    ),
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(R.string.lightnovel),
-                        subtitle = "https://github.com/LagradOst/QuickNovel",
-                        icon = painterResource(R.drawable.quick_novel_icon),
-                        onClick = {
-                            CloudStreamApp.openBrowser("https://github.com/LagradOst/QuickNovel")
-                        }
-                    ),
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(R.string.discord),
-                        subtitle = "https://discord.gg/5Hus6fM",
-                        icon = painterResource(R.drawable.ic_baseline_discord_24),
-                        onClick = {
-                            CloudStreamApp.openBrowser("https://discord.gg/5Hus6fM")
-                        }
-                    ),
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(R.string.cs3wiki),
-                        subtitle = "https://cloudstream.miraheze.org/",
-                        icon = painterResource(R.drawable.description_24px),
-                        onClick = {
-                            CloudStreamApp.openBrowser("https://cloudstream.miraheze.org/")
-                        }
-                    ),
-                )
-            ),
-            Preference.PreferenceItem.TextPreference(
-                title = stringResource(R.string.benene),
-                subtitle = if (bananas == 0) {
-                    stringResource(R.string.benene_count_text_none)
-                } else {
-                    stringResource(R.string.benene_count_text, bananas)
-                },
-                onClick = {
-                    settings.general.bananas.set(bananas + 1)
-                },
-                icon = painterResource(R.drawable.benene),
-            ),
-            Preference.PreferenceItem.InfoPreference(title = stringResource(R.string.legal_notice_text)),
         )
     }
 }

@@ -241,8 +241,8 @@
                     android:layout_height="26dp"
                     android:layout_margin="@dimen/result_padding"
                     android:layout_marginBottom="@dimen/loading_margin"
-                    android:background="@color/grayShimmer"
-                    app:cardCornerRadius="@dimen/loading_radius"
+                    android:background="?attr/loadingLineBackground"
+                    app:cardCornerRadius="?attr/loadingLineRadius"
                     tools:ignore="ContentDescription" />
             </LinearLayout>
         </com.facebook.shimmer.ShimmerFrameLayout>

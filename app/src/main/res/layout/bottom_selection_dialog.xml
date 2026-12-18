@@ -31,16 +31,18 @@
 
     <ListView
         android:id="@+id/listview1"
+        android:layout_marginHorizontal="16dp"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:paddingTop="10dp"
-        android:dividerHeight="1dp"
+        android:dividerHeight="8dp"
         android:requiresFadingEdge="vertical"
         android:paddingBottom="32dp"
         android:nextFocusRight="@id/cancel_btt"
         android:nextFocusLeft="@id/apply_btt"
-        tools:listitem="@layout/sort_bottom_single_choice" />
+        tools:listitem="@layout/sort_bottom_single_choice"
+        android:divider="@android:color/transparent" />
 
     <LinearLayout
         android:id="@+id/apply_btt_holder"

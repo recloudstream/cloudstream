@@ -98,7 +98,7 @@
 
     <!--Other Colors -->
     <color name="colorPrimaryBlue">#5664B7</color>
-    <color name="colorPrimaryRed">#D50000</color>
+    <color name="colorPrimaryRed">#E50914</color>
     <color name="colorPrimaryPurple">#6200EA</color> <!-- Burple-->
     <color name="colorPrimaryGreen">#00BFA5</color>
     <color name="colorPrimaryGreenApple">#48E484</color>
@@ -122,4 +122,6 @@
     <color name="colorTestFail">#ea596e</color>
     <color name="colorTestWarning">#FF9800</color>
     <color name="playIconBackground">#B3000000</color>
+    <!-- Library tab capsule outline (unselected state) -->
+    <color name="tab_outline">#4A4A4A</color>
 </resources>

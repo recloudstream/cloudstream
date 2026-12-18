@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unselected library tab: transparent capsule with a thin outline.
+     Insets keep a gap between neighbouring pills. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetBottom="5dp"
+    android:insetLeft="4dp"
+    android:insetRight="4dp"
+    android:insetTop="5dp">
+    <shape android:shape="rectangle">
+        <solid android:color="@android:color/transparent" />
+        <stroke
+            android:width="1dp"
+            android:color="@color/tab_outline" />
+        <corners android:radius="50dp" />
+    </shape>
+</inset>

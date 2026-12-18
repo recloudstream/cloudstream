@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="10dp" android:insetRight="10dp"
+    android:insetTop="12dp" android:insetBottom="12dp">
+    <!-- Every pressed/focused state is drawn as the same rounded pill. -->
+    <selector>
+        <item android:state_checked="true" android:state_pressed="true">
+            <shape android:shape="rectangle">
+                <solid android:color="?attr/colorPrimary" />
+                <stroke android:width="1dp" android:color="?attr/colorOnPrimary" />
+                <corners android:radius="30dp" />
+            </shape>
+        </item>
+        <item android:state_checked="true" android:state_focused="true">
+            <shape android:shape="rectangle">
+                <solid android:color="?attr/colorPrimary" />
+                <stroke android:width="1dp" android:color="?attr/colorOnPrimary" />
+                <corners android:radius="30dp" />
+            </shape>
+        </item>
+        <item android:state_checked="true">
+            <shape android:shape="rectangle">
+                <solid android:color="?attr/colorPrimary" />
+                <corners android:radius="30dp" />
+            </shape>
+        </item>
+        <item android:state_pressed="true">
+            <shape android:shape="rectangle">
+                <solid android:color="?attr/iconGrayBackground" />
+                <stroke android:width="1dp" android:color="?attr/roundedSurfaceOutline" />
+                <corners android:radius="30dp" />
+            </shape>
+        </item>
+        <item android:state_focused="true">
+            <shape android:shape="rectangle">
+                <solid android:color="?attr/iconGrayBackground" />
+                <stroke android:width="1dp" android:color="?attr/roundedSurfaceOutline" />
+                <corners android:radius="30dp" />
+            </shape>
+        </item>
+        <item>
+            <shape android:shape="rectangle">
+                <solid android:color="?attr/iconGrayBackground" />
+                <stroke android:width="1dp" android:color="?attr/primaryGrayBackground" />
+                <corners android:radius="30dp" />
+            </shape>
+        </item>
+    </selector>
+</inset>

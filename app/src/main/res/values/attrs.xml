@@ -63,6 +63,14 @@
         <attr name="primaryGrayBackground" format="color" />
         <attr name="primaryBlackBackground" format="color" />
         <attr name="iconGrayBackground" format="color" />
+        <attr name="loadingPosterBackground" format="reference|color" />
+        <attr name="loadingLineBackground" format="reference|color" />
+        <attr name="loadingPlaceholderColor" format="color" />
+        <attr name="loadingPosterRadius" format="dimension" />
+        <attr name="loadingLineRadius" format="dimension" />
+        <attr name="roundedSurfaceOutline" format="color" />
+        <attr name="roundedInputOutline" format="color" />
+        <attr name="roundedCardOverlay" format="color" />
         <attr name="boxItemBackground" format="color" />
 
         <attr name="textColor" format="color" />

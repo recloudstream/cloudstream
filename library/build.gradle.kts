@@ -73,7 +73,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
 
-        val jvmCommonMain = create("jvmCommonMain") {
+        val jvmCommonMain by creating {
             dependsOn(commonMain.get())
             dependencies {
                 implementation(libs.kotlin.reflect)

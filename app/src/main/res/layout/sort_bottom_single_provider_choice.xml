@@ -2,11 +2,14 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-     >
+    android:minHeight="54dp"
+    android:background="@drawable/home_rounded_section">
     <TextView
         android:id="@+id/text1"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:minHeight="54dp"
+        android:paddingEnd="92dp"
         style="@style/CheckLabel"
         android:layout_gravity="center"
         tools:text="hello" />

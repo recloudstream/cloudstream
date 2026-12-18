@@ -250,6 +250,60 @@ class QuickSearchFragment : BaseFragment<QuickSearchBinding>(
         val searchExitIcon =
             binding.quickSearch.findViewById<ImageView>(androidx.appcompat.R.id.search_close_btn)
 
+        fun submitSearch() {
+            val query = binding.quickSearch.query.toString().trim()
+            if (query.isNotEmpty()) binding.quickSearch.setQuery(query, true)
+        }
+        binding.quickSearchSubmit.setOnClickListener { submitSearch() }
+        binding.quickSearchSubmitText.setOnClickListener { submitSearch() }
+
+        if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            val surface = com.google.android.material.color.MaterialColors.getColor(binding.quickSearchRoot, R.attr.primaryBlackBackground)
+            val pageColor = if (androidx.core.graphics.ColorUtils.calculateLuminance(surface) > 0.5)
+                android.graphics.Color.WHITE else android.graphics.Color.BLACK
+            binding.quickSearchRoot.setBackgroundColor(pageColor)
+            binding.quickSearchMasterRecycler.setBackgroundColor(pageColor)
+            binding.quickSearchAutofitResults.setBackgroundColor(pageColor)
+            binding.quickSearchPill.setBackgroundResource(R.drawable.phone_search_experiment_field)
+            val density = resources.displayMetrics.density
+            fun dp(value: Int) = (value * density + 0.5f).toInt()
+            binding.quickSearchPill.layoutParams = binding.quickSearchPill.layoutParams.apply { height = dp(56) }
+            binding.quickSearch.layoutParams = (binding.quickSearch.layoutParams as android.widget.FrameLayout.LayoutParams).apply {
+                marginEnd = dp(80)
+            }
+            binding.quickSearchSubmit.isGone = true
+            binding.quickSearchSubmitText.isVisible = true
+            binding.quickSearchBack.imageTintList = android.content.res.ColorStateList.valueOf(
+                com.google.android.material.color.MaterialColors.getColor(binding.quickSearchRoot, R.attr.textColor)
+            )
+            binding.quickSearch.findViewById<android.widget.TextView>(androidx.appcompat.R.id.search_src_text)?.apply {
+                setTextColor(com.google.android.material.color.MaterialColors.getColor(binding.quickSearchRoot, R.attr.textColor))
+                setHintTextColor(com.google.android.material.color.MaterialColors.getColor(binding.quickSearchRoot, R.attr.grayTextColor))
+            }
+            var focusAnimator: android.animation.ValueAnimator? = null
+            binding.quickSearch.setOnQueryTextFocusChangeListener { _, focused ->
+                val header = binding.quickSearchHeader
+                val params = header.layoutParams as android.widget.LinearLayout.LayoutParams
+                val start = params.marginStart
+                val end = params.marginEnd
+                val target = dp(if (focused) 4 else 16)
+                focusAnimator?.cancel()
+                fun update(fraction: Float) {
+                    params.marginStart = (start + (target - start) * fraction).toInt()
+                    params.marginEnd = (end + (target - end) * fraction).toInt()
+                    header.layoutParams = params
+                }
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+                    !android.animation.ValueAnimator.areAnimatorsEnabled()) update(1f)
+                else focusAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 220L
+                    interpolator = android.view.animation.DecelerateInterpolator()
+                    addUpdateListener { update(it.animatedValue as Float) }
+                    start()
+                }
+            }
+        }
+
         binding.quickSearch.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String): Boolean {
                 if (search(context, query, false))

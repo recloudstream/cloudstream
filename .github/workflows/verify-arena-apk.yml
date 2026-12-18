@@ -1,0 +1,54 @@
+name: Verify Arena APK
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: APK build run ID
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cloudstream-test-apk
+          path: apk
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify and transfer APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          trap 'echo "::error title=Verification failed::line $LINENO exit $?"' ERR
+          APK=$(find apk -name '*.apk' -print -quit)
+          test -n "$APK"
+          echo "::notice title=APK found::$(du -b "$APK" | cut -f1) bytes"
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          echo "::notice title=Build tools::$BUILD_TOOLS"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/signature.txt" 2>&1 || { sed 's/^/::error title=Signature::/' "$RUNNER_TEMP/signature.txt"; exit 1; }
+          cat "$RUNNER_TEMP/signature.txt"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | sed -n '1,25p'
+          python3 - "$APK" <<'PYCODE'
+          import sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              bad=apk.testzip()
+              if bad: raise SystemExit(f'Corrupt zip member: {bad}')
+              abis=sorted({p.split('/')[1] for p in apk.namelist() if p.startswith('lib/') and p.count('/')>=2})
+              print('Native ABIs:',abis)
+              if abis and abis != ['arm64-v8a']: raise SystemExit('Unexpected native ABI')
+          PYCODE
+          HASH=$(sha256sum "$APK" | cut -d ' ' -f1)
+          echo "::notice title=APK SHA256::$HASH"
+          python3 - "$APK" "$RUNNER_TEMP/blob.json" <<'PYCODE'
+          import base64,json,sys
+          with open(sys.argv[1],'rb') as f,open(sys.argv[2],'w') as out:
+              json.dump({'content':base64.b64encode(f.read()).decode(),'encoding':'base64'},out)
+          PYCODE
+          sha=$(gh api -X POST "repos/$GH_REPO/git/blobs" --input "$RUNNER_TEMP/blob.json" --jq .sha)
+          echo "::notice title=APK blob::$sha"

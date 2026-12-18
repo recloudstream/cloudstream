@@ -126,7 +126,8 @@ class PluginAdapter(
                 binding.actionSettings.isVisible = true
                 binding.actionSettings.setOnClickListener {
                     try {
-                        plugin.openSettings?.invoke(itemView.context)
+                        // Extensions may require a real Activity rather than a themed wrapper.
+                        plugin.openSettings?.invoke(itemView.context.getActivity() ?: itemView.context)
                     } catch (e: Throwable) {
                         Log.e(
                             "PluginAdapter",
@@ -134,6 +135,7 @@ class PluginAdapter(
                                 Log.getStackTraceString(e)
                             }"
                         )
+                        android.widget.Toast.makeText(itemView.context, R.string.extension_settings_open_failed, android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
             } else {

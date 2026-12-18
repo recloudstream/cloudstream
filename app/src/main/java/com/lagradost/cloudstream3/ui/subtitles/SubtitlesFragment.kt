@@ -361,7 +361,7 @@ class SubtitlesFragment : BaseDialogFragment<SubtitleSettingsBinding>(
         }
 
         fun getAutoSelectLanguageTagIETF(): String {
-            return getKey<String>(SUBTITLE_AUTO_SELECT_KEY) ?: "en"
+            return getKey<String>(SUBTITLE_AUTO_SELECT_KEY) ?: "None"
         }
     }
 
@@ -796,7 +796,7 @@ class SubtitlesFragment : BaseDialogFragment<SubtitleSettingsBinding>(
             }
 
             subsAutoSelectLanguage.setOnLongClickListener {
-                setKey(SUBTITLE_AUTO_SELECT_KEY, "en")
+                setKey(SUBTITLE_AUTO_SELECT_KEY, "None")
                 showToast(activity, R.string.subs_default_reset_toast, Toast.LENGTH_SHORT)
                 return@setOnLongClickListener true
             }

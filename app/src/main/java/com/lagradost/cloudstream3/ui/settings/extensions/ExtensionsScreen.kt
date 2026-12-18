@@ -7,9 +7,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
@@ -34,6 +37,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,6 +45,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -71,13 +76,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusRequester.Companion.FocusRequesterFactory.component1
 import androidx.compose.ui.focus.FocusRequester.Companion.FocusRequesterFactory.component2
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -91,6 +97,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.findNavController
@@ -98,6 +105,7 @@ import coil3.compose.AsyncImage
 import com.fasterxml.jackson.core.JacksonException
 import com.lagradost.cloudstream3.BuildConfig
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.openBrowser
+import com.lagradost.cloudstream3.CloudStreamApp.Companion.getActivity
 import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.PROVIDER_STATUS_DOWN
 import com.lagradost.cloudstream3.R
@@ -109,6 +117,10 @@ import com.lagradost.cloudstream3.ui.settings.extensions.RepoAdapter.Companion.S
 import com.lagradost.cloudstream3.utils.SubtitleHelper.fromTagToLanguageName
 import com.lagradost.cloudstream3.utils.SubtitleHelper.getNameNextToFlagEmoji
 import com.lagradost.cloudstream3.utils.UIHelper.navigate
+import com.lagradost.cloudstream4.compose.LocalSettingsDialogSurface
+import com.lagradost.cloudstream4.compose.LocalPhoneCardColor
+import com.lagradost.cloudstream4.compose.LocalPhoneCardStrokeColor
+import com.lagradost.cloudstream4.compose.phoneCardBorder
 import com.lagradost.cloudstream4.compose.ActionDialog
 import com.lagradost.cloudstream4.compose.BlackButton
 import com.lagradost.cloudstream4.compose.BlackTextField
@@ -117,6 +129,7 @@ import com.lagradost.cloudstream4.compose.LogBoxBlack
 import com.lagradost.cloudstream4.compose.LogBoxWhite
 import com.lagradost.cloudstream4.compose.LogText
 import com.lagradost.cloudstream4.compose.MultiSelectDialog
+import com.lagradost.cloudstream4.compose.EMULATOR
 import com.lagradost.cloudstream4.compose.PHONE
 import com.lagradost.cloudstream4.compose.RoundedShape
 import com.lagradost.cloudstream4.compose.Screen
@@ -129,7 +142,6 @@ import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.compose.rounded
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.no_results_found
-import com.lagradost.cloudstream4.getPlainText
 import com.lagradost.cloudstream4.rememberAppSettings
 import com.lagradost.cloudstream4.setPlainText
 import com.lagradost.cloudstream4.state.LogLevel
@@ -306,7 +318,12 @@ object ExtensionsScreen : Screen {
                 )
             },
             bottomBar = {
-                BottomBar(state = state, onAction = onAction)
+                val phone = isLayout(PHONE) && !isLayout(TV or EMULATOR)
+                // On phones the summary belongs only on the repositories front page,
+                // not inside a repository or the extension search list.
+                if (!phone || (!state.searchPlugins && state.pluginFilter.repository == null)) {
+                    BottomBar(state = state, onAction = onAction)
+                }
             },
             floatingActionButton = {
                 if (isLayout(PHONE) && !state.searchPlugins) {
@@ -329,17 +346,12 @@ object ExtensionsScreen : Screen {
 
     @Composable
     fun TopActionRow(state: ExtensionsState, onAction: (ExtensionsAction) -> Unit) {
-        val scope = rememberCoroutineScope()
-        val clipboard = LocalClipboard.current
-
         var extraDialog by remember { mutableStateOf(false) }
         if (!state.searchPlugins) {
             if (isLayout(TV)) {
                 WhiteIconButton(
                     onClick = {
-                        scope.launch {
-                            openRepositoryDialog(clipboard = clipboard, onAction = onAction)
-                        }
+                        openRepositoryDialog(onAction)
                     }) {
                     Icon(
                         tint = MaterialTheme.colorScheme.onBackground,
@@ -363,14 +375,12 @@ object ExtensionsScreen : Screen {
 
         DropdownMenu(expanded = extraDialog, onDismissRequest = {
             extraDialog = false
-        }, shape = RoundedShape()) {
+        }, modifier = phoneCardBorder(), shape = if (isLayout(PHONE)) RoundedCornerShape(30.dp) else RoundedShape()) {
             DropdownMenuItem(text = {
                 Text(text = stringResource(R.string.add_repository))
             }, onClick = {
-                scope.launch {
-                    openRepositoryDialog(clipboard = clipboard, onAction = onAction)
-                    extraDialog = false
-                }
+                openRepositoryDialog(onAction)
+                extraDialog = false
             })
             DropdownMenuItem(text = {
                 Text(text = stringResource(R.string.category_provider_test))
@@ -435,62 +445,71 @@ object ExtensionsScreen : Screen {
             }
         }
 
-        if (deleteDialog && activeRepository != null) {
-            ActionDialog(
-                title = stringResource(R.string.delete_files),
-                text = stringResource(R.string.delete_repository_plugins),
-                icon = painterResource(R.drawable.delete_sweep_24px),
-                dismiss = {
-                    deleteDialog = false
-                },
-                confirm = {
-                    onAction(ExtensionsAction.DeletePluginsInRepository(activeRepository))
-                    deleteDialog = false
-                },
-                confirmText = stringResource(R.string.delete),
-                dismissText = stringResource(R.string.cancel),
-            )
-        }
+        // Keep the popup surface distinct from its existing grey selection rows.
+        val phoneDialogSurface = if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            Color(com.google.android.material.color.MaterialColors.getColor(
+                LocalContext.current, R.attr.primaryBlackBackground, android.graphics.Color.TRANSPARENT
+            ))
+        } else null
+        CompositionLocalProvider(LocalSettingsDialogSurface provides phoneDialogSurface) {
+            if (deleteDialog && activeRepository != null) {
+                ActionDialog(
+                    title = stringResource(R.string.delete_files),
+                    text = stringResource(R.string.delete_repository_plugins),
+                    icon = painterResource(R.drawable.delete_sweep_24px),
+                    dismiss = {
+                        deleteDialog = false
+                    },
+                    confirm = {
+                        onAction(ExtensionsAction.DeletePluginsInRepository(activeRepository))
+                        deleteDialog = false
+                    },
+                    confirmText = stringResource(R.string.delete),
+                    dismissText = stringResource(R.string.cancel),
+                )
+            }
 
-        if (languageDialog) {
-            val entries =
-                derivedRepositoryState.languageCount.keys.sortedBy { lang ->
-                    fromTagToLanguageName(lang) ?: lang
-                }
-
-            MultiSelectDialog(
-                title = stringResource(R.string.extension_language),
-                entries = entries.associateWith { lang ->
-                    if (lang == "") {
-                        stringResource(R.string.no_data)
-                    } else {
-                        (getNameNextToFlagEmoji(
-                            lang
-                        ) ?: lang)
+            if (languageDialog) {
+                val entries =
+                    derivedRepositoryState.languageCount.keys.sortedBy { lang ->
+                        fromTagToLanguageName(lang) ?: lang
                     }
-                },
-                properties = DialogProperties(
-                    usePlatformDefaultWidth = true,
-                ),
-                confirmText = stringResource(R.string.ok),
-                confirm = { selection ->
-                    val removed =
-                        derivedRepositoryState.languageCount.keys.subtract(selection)
-                    onAction(
-                        FilterByInverseLanguages(
-                            removed.toPersistentSet()
+
+                MultiSelectDialog(
+                    title = stringResource(R.string.extension_language),
+                    phoneTrailingIndicator = isLayout(PHONE) && !isLayout(TV or EMULATOR),
+                    entries = entries.associateWith { lang ->
+                        if (lang == "") {
+                            stringResource(R.string.no_data)
+                        } else {
+                            (getNameNextToFlagEmoji(
+                                lang
+                            ) ?: lang)
+                        }
+                    },
+                    properties = DialogProperties(
+                        usePlatformDefaultWidth = true,
+                    ),
+                    confirmText = stringResource(R.string.ok),
+                    confirm = { selection ->
+                        val removed =
+                            derivedRepositoryState.languageCount.keys.subtract(selection)
+                        onAction(
+                            FilterByInverseLanguages(
+                                removed.toPersistentSet()
+                            )
                         )
-                    )
-                    languageDialog = false
-                },
-                dismissText = stringResource(R.string.cancel),
-                dismiss = {
-                    languageDialog = false
-                },
-                selectedKeys = derivedRepositoryState.languageCount.keys.subtract(
-                    state.pluginFilter.removeLanguages
-                ),
-            )
+                        languageDialog = false
+                    },
+                    dismissText = stringResource(R.string.cancel),
+                    dismiss = {
+                        languageDialog = false
+                    },
+                    selectedKeys = derivedRepositoryState.languageCount.keys.subtract(
+                        state.pluginFilter.removeLanguages
+                    ),
+                )
+            }
         }
     }
 
@@ -524,6 +543,9 @@ object ExtensionsScreen : Screen {
             R.id.navigation_settings_extensions_to_navigation_settings_plugins,
             PluginsFragment.newLocalInstance(
                 activity.getString(R.string.extensions),
+            ),
+            com.lagradost.cloudstream3.utils.SettingsPageMotion.options(
+                activity, R.id.navigation_settings_extensions, R.id.navigation_settings_plugins
             )
         )
     }
@@ -712,53 +734,8 @@ object ExtensionsScreen : Screen {
                     }
                 }
             } else {
-                if (state.repositories.sorted.isEmpty()) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.blank_repo_message),
-                            modifier = Modifier
-                                .secondaryItemAlpha()
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                    item {
-                        val scope = rememberCoroutineScope()
-                        val clipboard = LocalClipboard.current
-                        val minHeight = LocalPreferenceMinHeight.current
-                        Row(
-                            modifier = Modifier
-                                .focusOutline()
-                                .sizeIn(minHeight = minHeight)
-                                .combinedClickable(onClick = {
-                                    scope.launch {
-                                        openRepositoryDialog(
-                                            clipboard = clipboard,
-                                            onAction = onAction
-                                        )
-                                    }
-                                })
-                                .fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.add_24px),
-                                tint = MaterialTheme.colorScheme.onBackground,
-                                contentDescription = stringResource(R.string.add_repository)
-                            )
-                            Spacer(modifier = Modifier.width(MaterialTheme.padding.medium))
-                            Text(
-                                text = stringResource(R.string.add_repository),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
-                    }
-                } else {
-                    item(key = "items top padding") {
-                        Spacer(modifier = Modifier.height(MaterialTheme.padding.small))
-                    }
+                item(key = "items top padding") {
+                    Spacer(modifier = Modifier.height(MaterialTheme.padding.small))
                 }
 
                 items(items = state.repositories.sorted, key = { uuid -> uuid }) { uuid ->
@@ -834,7 +811,20 @@ object ExtensionsScreen : Screen {
         val selected =
             filter.tvTypes.contains(types[0])
 
+        val phone = isLayout(PHONE) && !isLayout(TV or EMULATOR)
+        val context = LocalContext.current
+        fun themeColor(attribute: Int, fallback: Color): Color = Color(
+            com.google.android.material.color.MaterialColors.getColor(context, attribute, fallback.toArgb())
+        )
         WhiteFilterChip(
+            shape = if (isLayout(PHONE)) RoundedCornerShape(30.dp) else null,
+            outlineColor = if (phone) LocalPhoneCardStrokeColor.current else null,
+            phoneColors = if (phone) androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                containerColor = themeColor(R.attr.primaryGrayBackground, MaterialTheme.colorScheme.surface),
+                labelColor = themeColor(R.attr.textColor, MaterialTheme.colorScheme.onSurface),
+                selectedContainerColor = themeColor(R.attr.colorPrimary, MaterialTheme.colorScheme.primary),
+                selectedLabelColor = themeColor(com.google.android.material.R.attr.colorOnPrimary, MaterialTheme.colorScheme.onPrimary),
+            ) else null,
             modifier = modifier,
             selected = selected,
             label = stringResource(text),
@@ -856,7 +846,9 @@ object ExtensionsScreen : Screen {
         error: Throwable,
         tag: String,
         confirmButton: @Composable ((Modifier) -> Unit),
-        onDismissRequest: () -> Unit
+        onDismissRequest: () -> Unit,
+        onRepositoryRetry: (() -> Unit)? = null,
+        onRepositoryDelete: (() -> Unit)? = null,
     ) {
         val message = error.toString()
         val stackTrace = error.stackTraceToString()
@@ -878,18 +870,52 @@ object ExtensionsScreen : Screen {
             }
         }
 
+        val compactRepositoryActions = isLayout(PHONE) && !isLayout(TV or EMULATOR) &&
+            onRepositoryRetry != null && onRepositoryDelete != null
         AlertDialog(
-            containerColor = MaterialTheme.colorScheme.background,
+            shape = if (isLayout(PHONE)) RoundedCornerShape(30.dp) else AlertDialogDefaults.shape,
+            modifier = phoneCardBorder(),
+            containerColor = if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                Color(com.google.android.material.color.MaterialColors.getColor(LocalContext.current, R.attr.primaryBlackBackground, android.graphics.Color.TRANSPARENT))
+            } else MaterialTheme.colorScheme.background,
             onDismissRequest = onDismissRequest,
             confirmButton = {
-                confirmButton(Modifier)
+                com.lagradost.cloudstream3.ui.settings.utils.SettingsDialogBlur()
+                if (compactRepositoryActions) {
+                    // Wrap if translated labels or a large font cannot fit on one line.
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        androidx.compose.material3.Button(
+                            onClick = { onRepositoryDelete?.invoke() },
+                            modifier = Modifier.height(40.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onBackground, contentColor = MaterialTheme.colorScheme.surfaceVariant),
+                        ) { Text(stringResource(R.string.delete_repository), fontSize = 12.sp) }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onDismissRequest,
+                            modifier = Modifier.height(40.dp).focusRequester(dismissFocusRequester),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            shape = CircleShape,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant),
+                            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onBackground)
+                        ) { Text(stringResource(R.string.dismiss), fontSize = 12.sp) }
+                        androidx.compose.material3.Button(
+                            onClick = { onRepositoryRetry?.invoke() },
+                            modifier = Modifier.height(40.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onBackground, contentColor = MaterialTheme.colorScheme.surfaceVariant),
+                        ) { Text(stringResource(R.string.retry_compact), fontSize = 12.sp) }
+                    }
+                } else confirmButton(Modifier)
             },
             dismissButton = {
-                BlackButton(
+                if (!compactRepositoryActions) BlackButton(
                     text = stringResource(R.string.dismiss),
                     onClick = onDismissRequest,
-                    modifier = Modifier
-                        .focusRequester(dismissFocusRequester)
+                    modifier = Modifier.focusRequester(dismissFocusRequester)
                 )
             },
             text = {
@@ -897,6 +923,7 @@ object ExtensionsScreen : Screen {
                 val scope = rememberCoroutineScope()
                 Column(
                     modifier = Modifier
+                        .then(if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) Modifier.sizeIn(maxHeight = 300.dp) else Modifier)
                         .verticalScroll(rememberScrollState())
                         .focusRequester(logFocusRequester)
                         .focusProperties {
@@ -953,11 +980,16 @@ object ExtensionsScreen : Screen {
             }
 
             AlertDialog(
-                containerColor = MaterialTheme.colorScheme.background,
+            shape = if (isLayout(PHONE)) RoundedCornerShape(30.dp) else AlertDialogDefaults.shape,
+                modifier = phoneCardBorder(),
+                containerColor = if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                Color(com.google.android.material.color.MaterialColors.getColor(LocalContext.current, R.attr.primaryBlackBackground, android.graphics.Color.TRANSPARENT))
+            } else MaterialTheme.colorScheme.background,
                 onDismissRequest = {
                     extendedDialog = false
                 },
                 confirmButton = {
+                com.lagradost.cloudstream3.ui.settings.utils.SettingsDialogBlur()
                     val repository = plugin.info.repositoryUrl
                     if (repository != null) {
                         /** TODO filter this based on trusted urls? */
@@ -980,13 +1012,18 @@ object ExtensionsScreen : Screen {
                                 color = MaterialTheme.colorScheme.onBackground,
                             )
                         ) {
-                            val roundedBackground =
+                            // Keep metadata labels as plain text on phones, rather
+                            // than drawing a pill around each label. TV is unchanged.
+                            val roundedBackground = if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                                Modifier
+                            } else {
                                 Modifier
                                     .background(
                                         color = MaterialTheme.colorScheme.surfaceVariant,
                                         shape = RoundedShape()
                                     )
                                     .padding(MaterialTheme.padding.extraSmall)
+                            }
 
                             val description = plugin.info.description
                             if (description.isNullOrBlank()) {
@@ -1233,7 +1270,7 @@ object ExtensionsScreen : Screen {
                         },
                     onClick = {
                         try {
-                            settings.invoke(context)
+                            settings.invoke(context.getActivity() ?: context)
                         } catch (e: Throwable) {
                             Log.e(
                                 "PluginAdapter",
@@ -1241,6 +1278,7 @@ object ExtensionsScreen : Screen {
                                     Log.getStackTraceString(e)
                                 }"
                             )
+                            android.widget.Toast.makeText(context, R.string.extension_settings_open_failed, android.widget.Toast.LENGTH_SHORT).show()
                         }
                     }) {
                     Icon(
@@ -1364,14 +1402,26 @@ object ExtensionsScreen : Screen {
         val finished = dialog.progress >= dialog.total
 
         AlertDialog(
-            containerColor = MaterialTheme.colorScheme.background,
+            shape = if (isLayout(PHONE)) RoundedCornerShape(30.dp) else AlertDialogDefaults.shape,
+            modifier = phoneCardBorder(),
+            containerColor = if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                Color(com.google.android.material.color.MaterialColors.getColor(LocalContext.current, R.attr.primaryBlackBackground, android.graphics.Color.TRANSPARENT))
+            } else MaterialTheme.colorScheme.background,
             onDismissRequest = {
                 onAction(CancelPluginsUpdate)
             },
             confirmButton = {
+                com.lagradost.cloudstream3.ui.settings.utils.SettingsDialogBlur()
             },
             dismissButton = {
                 BlackButton(
+                    modifier = if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                        Modifier.border(
+                            1.dp,
+                            LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant,
+                            RoundedCornerShape(50)
+                        )
+                    } else Modifier,
                     text = if (finished) {
                         stringResource(R.string.dismiss)
                     } else {
@@ -1409,6 +1459,9 @@ object ExtensionsScreen : Screen {
             })
     }
 
+    /** Built-in repository shortcodes offered as one-tap suggestions in the add dialog. */
+    private val REPOSITORY_SUGGESTIONS = listOf("864", "cncv")
+
     @Composable
     fun AddDialog(dialog: AddRepositoryDialog?, onAction: (ExtensionsAction) -> Unit) {
         if (dialog == null) {
@@ -1416,13 +1469,25 @@ object ExtensionsScreen : Screen {
         }
 
         val nextFocusRequester = remember { FocusRequester() }
+        val phone = isLayout(PHONE) && !isLayout(TV or EMULATOR)
+        var repositoryFocused by remember { mutableStateOf(false) }
+        val focusProgress by animateFloatAsState(
+            targetValue = if (repositoryFocused) 1f else 0f,
+            animationSpec = tween(durationMillis = 240),
+            label = "repositoryFieldFocus"
+        )
 
         AlertDialog(
-            containerColor = MaterialTheme.colorScheme.background,
+            shape = if (isLayout(PHONE)) RoundedCornerShape(30.dp) else AlertDialogDefaults.shape,
+            modifier = phoneCardBorder(),
+            containerColor = if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                Color(com.google.android.material.color.MaterialColors.getColor(LocalContext.current, R.attr.primaryBlackBackground, android.graphics.Color.TRANSPARENT))
+            } else MaterialTheme.colorScheme.background,
             onDismissRequest = {
                 onAction(SetRepositoryDialog(null))
             },
             confirmButton = {
+                com.lagradost.cloudstream3.ui.settings.utils.SettingsDialogBlur()
                 WhiteButton(text = stringResource(R.string.add_repository), onClick = {
                     onAction(DownloadRepositoryWithDialog(url = dialog.url))
                 }, modifier = Modifier.focusRequester(nextFocusRequester))
@@ -1437,6 +1502,11 @@ object ExtensionsScreen : Screen {
                     BlackTextField(
                         value = dialog.url,
                         placeHolder = stringResource(R.string.repository_url_hint),
+                        modifier = if (phone) Modifier.fillMaxWidth()
+                            .padding(end = (16f * (1f - focusProgress.coerceIn(0f, 1f))).dp)
+                            .onFocusChanged { repositoryFocused = it.hasFocus }
+                        else Modifier,
+                        showFocusOutline = !phone,
                         keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Uri),
                         keyboardActions = KeyboardActions(
                             onDone = {
@@ -1456,6 +1526,41 @@ object ExtensionsScreen : Screen {
                                 )
                             )
                         )
+                    }
+                    /* One-tap repository shortcodes: tapping a suggestion fills the
+                       field and immediately starts the download, no extra confirm tap. */
+                    if (dialog.url.isBlank() && !dialog.loading) {
+                        Spacer(modifier = Modifier.height(MaterialTheme.padding.small))
+                        Text(
+                            text = stringResource(R.string.repository_suggestions),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.secondaryItemAlpha(),
+                        )
+                        Spacer(modifier = Modifier.height(MaterialTheme.padding.extraSmall))
+                        Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)) {
+                            REPOSITORY_SUGGESTIONS.forEach { shortcode ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surfaceVariant)
+                                        .then(if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) Modifier.border(1.dp, LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50)) else Modifier)
+                                        .clickable {
+                                            onAction(
+                                                SetRepositoryDialog(
+                                                    dialog.copy(url = shortcode, error = null)
+                                                )
+                                            )
+                                            onAction(DownloadRepositoryWithDialog(url = shortcode))
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                ) {
+                                    Text(
+                                        text = shortcode,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                            }
+                        }
                     }
                     Crossfade(dialog.loading) { loading ->
                         if (loading) {
@@ -1550,10 +1655,12 @@ object ExtensionsScreen : Screen {
         expanded: MutableState<Boolean>,
         onAction: (ExtensionsAction) -> Unit
     ) {
-        val clipboard = LocalClipboard.current
-        val scope = rememberCoroutineScope()
-
+        val phone = isLayout(PHONE) && !isLayout(TV or EMULATOR)
         ExtendedFloatingActionButton(
+            modifier = if (phone) Modifier.clip(CircleShape).border(
+                1.dp, LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant, CircleShape
+            ) else Modifier,
+            shape = if (phone) CircleShape else RoundedCornerShape(16.dp),
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onBackground,
             elevation = FloatingActionButtonDefaults.elevation(
@@ -1573,39 +1680,12 @@ object ExtensionsScreen : Screen {
                 )
             },
             onClick = {
-                scope.launch {
-                    openRepositoryDialog(clipboard, onAction)
-                }
+                openRepositoryDialog(onAction)
             })
     }
 
-    suspend fun openRepositoryDialog(
-        clipboard: Clipboard,
-        onAction: (ExtensionsAction) -> Unit
-    ) {
-        val copiedText = clipboard.getPlainText()?.trim() ?: ""
-
-        /** text is of format <repository name> : <repository url> */
-        val url = if (copiedText.contains(SHAREABLE_REPO_SEPARATOR)) {
-            val (_, url) = copiedText.split(
-                SHAREABLE_REPO_SEPARATOR,
-                limit = 2
-            )
-            url.trim()
-        }
-        /** Can this realistically be an url? */
-        else if (copiedText.length < 200 && !copiedText.contains("\n")) {
-            copiedText
-        }
-        /** Otherwise we just do a clear */
-        else {
-            ""
-        }
-        onAction(
-            SetRepositoryDialog(
-                AddRepositoryDialog(url = url)
-            )
-        )
+    fun openRepositoryDialog(onAction: (ExtensionsAction) -> Unit) {
+        onAction(SetRepositoryDialog(AddRepositoryDialog(url = "")))
     }
 
     @Composable
@@ -1613,76 +1693,103 @@ object ExtensionsScreen : Screen {
         state: ExtensionsState,
         onAction: (ExtensionsAction) -> Unit
     ) {
+        val phone = isLayout(PHONE) && !isLayout(TV or EMULATOR)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                // Paint the margins as well, so scrolling rows cannot show through
+                // around or below the floating summary card.
+                .then(if (phone) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)
+                .then(if (isLayout(PHONE)) Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.surfaceVariant)
+                    .border(1.dp, LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(30.dp))
+                    else Modifier.background(MaterialTheme.colorScheme.surfaceVariant))
                 .clickable(
                     enabled = isLayout(PHONE),
                     onClick = {
                         openInstalledPlugins()
                     })
-                .padding(MaterialTheme.padding.small)
+                .then(if (phone) Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
+                    else Modifier.padding(MaterialTheme.padding.small))
         ) {
-            Text(stringResource(R.string.extensions))
-            Spacer(modifier = Modifier.height(MaterialTheme.padding.small))
-            val shape = RoundedCornerShape(3.dp)
-            val size = 10.dp
-            Row(modifier = Modifier.clip(shape)) {
-                Box(
-                    modifier = Modifier
-                        .height(size)
-                        .background(color = MaterialTheme.colorScheme.onBackground)
-                        .weight(
-                            maxOf(
-                                state.plugins.state.downloadedAndEnabled.toFloat(),
-                                0.001f
+            Text(stringResource(R.string.extensions), style = if (phone) MaterialTheme.typography.labelLarge else androidx.compose.material3.LocalTextStyle.current)
+            Spacer(modifier = Modifier.height(if (phone) 6.dp else MaterialTheme.padding.small))
+            if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                val rows = listOf(
+                    Triple(stringResource(R.string.extension_summary_downloaded), state.plugins.state.downloadedAndEnabled, MaterialTheme.colorScheme.onBackground),
+                    Triple(stringResource(R.string.extension_summary_disabled), state.plugins.state.downloadedAndDisabled, MaterialTheme.colorScheme.primary),
+                    Triple(stringResource(R.string.extension_summary_not_downloaded), state.plugins.state.notDownloaded, MaterialTheme.colorScheme.onSurfaceVariant)
+                )
+                rows.forEach { (label, count, color) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(color))
+                        Text(label, modifier = Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium)
+                        Text(count.toString(), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            } else {
+                val shape = RoundedCornerShape(3.dp)
+                val size = 10.dp
+                Row(modifier = Modifier.clip(shape)) {
+                    Box(
+                        modifier = Modifier
+                            .height(size)
+                            .background(color = MaterialTheme.colorScheme.onBackground)
+                            .weight(
+                                maxOf(
+                                    state.plugins.state.downloadedAndEnabled.toFloat(),
+                                    0.001f
+                                )
                             )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .height(size)
-                        .background(color = MaterialTheme.colorScheme.primary)
-                        .weight(
-                            maxOf(
-                                state.plugins.state.downloadedAndDisabled.toFloat(),
-                                0.001f
+                    )
+                    Box(
+                        modifier = Modifier
+                            .height(size)
+                            .background(color = MaterialTheme.colorScheme.primary)
+                            .weight(
+                                maxOf(
+                                    state.plugins.state.downloadedAndDisabled.toFloat(),
+                                    0.001f
+                                )
                             )
-                        )
-                )
-                Box(
-                    modifier = Modifier
-                        .height(size)
-                        .background(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        .weight(maxOf(state.plugins.state.notDownloaded.toFloat(), 0.02f))
-                )
-            }
-            Spacer(modifier = Modifier.height(MaterialTheme.padding.small))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(
-                    MaterialTheme.padding.extraSmall
-                )
-            ) {
-                DownloadBox(
-                    text = stringResource(
-                        R.string.plugins_downloaded,
-                        state.plugins.state.downloadedAndEnabled
-                    ), color = MaterialTheme.colorScheme.onBackground
-                )
-                DownloadBox(
-                    text = stringResource(
-                        R.string.plugins_disabled,
-                        state.plugins.state.downloadedAndDisabled
-                    ), color = MaterialTheme.colorScheme.primary
-                )
-                DownloadBox(
-                    text = stringResource(
-                        R.string.plugins_not_downloaded,
-                        state.plugins.state.notDownloaded
-                    ), color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .height(size)
+                            .background(color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            .weight(maxOf(state.plugins.state.notDownloaded.toFloat(), 0.02f))
+                    )
+                }
+                Spacer(modifier = Modifier.height(MaterialTheme.padding.small))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(
+                        MaterialTheme.padding.extraSmall
+                    )
+                ) {
+                    DownloadBox(
+                        text = stringResource(
+                            R.string.plugins_downloaded,
+                            state.plugins.state.downloadedAndEnabled
+                        ), color = MaterialTheme.colorScheme.onBackground
+                    )
+                    DownloadBox(
+                        text = stringResource(
+                            R.string.plugins_disabled,
+                            state.plugins.state.downloadedAndDisabled
+                        ), color = MaterialTheme.colorScheme.primary
+                    )
+                    DownloadBox(
+                        text = stringResource(
+                            R.string.plugins_not_downloaded,
+                            state.plugins.state.notDownloaded
+                        ), color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }
@@ -1851,7 +1958,13 @@ object ExtensionsScreen : Screen {
                                 },
                                 onDismissRequest = {
                                     errorDialog = false
-                                })
+                                },
+                                onRepositoryRetry = {
+                                    onAction(ReloadRepository(repository.uuid))
+                                    errorDialog = false
+                                },
+                                onRepositoryDelete = { deleteDialog = true },
+                            )
                         }
                     }
 

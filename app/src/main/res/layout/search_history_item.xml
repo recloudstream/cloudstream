@@ -5,7 +5,9 @@
     android:id="@+id/home_history_tab"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/outline_drawable_less"
+    android:background="@drawable/home_rounded_section"
+    android:foreground="@drawable/outline_drawable_less"
+    android:layout_marginVertical="4dp"
     android:focusable="true"
     android:nextFocusRight="@id/home_history_remove"
     android:orientation="horizontal">

@@ -253,7 +253,14 @@ object UIHelper {
                     val navHostFragment =
                         supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment
                     Log.i(tag, "Navigating to fragment: $navigationId")
-                    navHostFragment?.navController?.navigate(navigationId, args, navOptions)
+                    navHostFragment?.navController?.let { controller ->
+                        val destination = controller.currentDestination?.getAction(navigationId)?.destinationId
+                            ?: navigationId
+                        val options = navOptions ?: SettingsPageMotion.options(
+                            this, controller.currentDestination?.id, destination
+                        )
+                        controller.navigate(navigationId, args, options)
+                    }
                 }
             } catch (t: Throwable) {
                 logError(t)

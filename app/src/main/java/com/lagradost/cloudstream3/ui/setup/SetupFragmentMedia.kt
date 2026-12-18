@@ -23,15 +23,17 @@ class SetupFragmentMedia : BaseFragment<FragmentSetupMediaBinding>(
     }
 
     override fun onBindingCreated(binding: FragmentSetupMediaBinding) {
+        styleSetupButtonPair(binding.prevBtt, binding.nextBtt)
         safe {
             val ctx = context ?: return@safe
             val settingsManager = PreferenceManager.getDefaultSharedPreferences(ctx)
             val prefKey = getString(R.string.prefer_media_type_key)
 
             val arrayAdapter =
-                ArrayAdapter<String>(ctx, R.layout.sort_bottom_single_choice)
+                ArrayAdapter<String>(ctx, setupChoiceLayout(multiple = true))
 
             val sortedTypes = enumValues<TvType>().sorted()
+            val defaultPreferredMedia = setOf(TvType.Movie, TvType.TvSeries, TvType.Live)
 
             arrayAdapter.addAll(sortedTypes.map { it.name })
             binding.apply {
@@ -41,9 +43,8 @@ class SetupFragmentMedia : BaseFragment<FragmentSetupMediaBinding>(
 
                     val stored = settingsManager.getStringSet(prefKey, null)
                     sortedTypes.forEachIndexed { index, type ->
-                        // All media types except NSFW are checked by default
                         val isChecked = stored?.contains(type.ordinal.toString())
-                            ?: (type != TvType.NSFW)
+                            ?: (type in defaultPreferredMedia)
                         it.setItemChecked(index, isChecked)
                     }
 

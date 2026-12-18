@@ -18,7 +18,7 @@
         android:foreground="?attr/selectableItemBackgroundBorderless"
         android:maxWidth="220dp"
         android:maxHeight="220dp"
-        app:cardCornerRadius="@dimen/rounded_image_radius"
+        app:cardCornerRadius="22dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintDimensionRatio="1"
         app:layout_constraintEnd_toEndOf="parent"

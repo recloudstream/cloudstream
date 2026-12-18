@@ -156,6 +156,11 @@ class SettingsAccount : BasePreferenceFragmentCompat(), BiometricCallback {
         fun showPin(activity: Activity, api: AuthRepo) {
             val binding: DeviceAuthBinding =
                 DeviceAuthBinding.inflate(activity.layoutInflater, null, false)
+            if (isLayout(PHONE)) {
+                binding.devicePinCode.setBackgroundResource(R.drawable.home_rounded_section)
+                val inset = (16 * activity.resources.displayMetrics.density).toInt()
+                binding.devicePinCode.setPadding(inset, inset / 2, inset, inset / 2)
+            }
 
             val builder =
                 AlertDialog.Builder(activity)
@@ -276,10 +281,13 @@ class SettingsAccount : BasePreferenceFragmentCompat(), BiometricCallback {
         fun showAppLogin(activity: Activity, api: AuthRepo) {
             val binding: AddAccountInputBinding =
                 AddAccountInputBinding.inflate(activity.layoutInflater, null, false)
+            com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyActions(binding.root)
+            com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyFields(binding.root)
             val builder =
                 AlertDialog.Builder(activity, R.style.AlertDialogCustom)
                     .setView(binding.root)
             val dialog = builder.show()
+            com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyDialogWindow(dialog)
             val req =
                 api.inAppLoginRequirement ?: throw ErrorLoadingException("Missing LoginRequirement")
             val visibilityMap = listOf(

@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -93,8 +95,10 @@ fun ColorDialog(
     var colorWheel by remember { mutableStateOf(false) }
 
     AlertDialog(
+        shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else AlertDialogDefaults.shape,
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (LocalPhoneRoundedDesign.current) LocalSettingsDialogSurface.current ?: LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.background,
+        modifier = phoneCardBorder(),
         onDismissRequest = dismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {

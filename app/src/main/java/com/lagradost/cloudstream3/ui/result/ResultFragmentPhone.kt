@@ -18,6 +18,7 @@ import android.widget.AbsListView
 import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.doOnDetach
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
@@ -85,7 +86,9 @@ import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ImageLoader.loadImage
 import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showBottomDialog
+import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showEpisodeSortDialog
 import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showBottomDialogInstant
+import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showPhoneResultDialog
 import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showDialog
 import com.lagradost.cloudstream3.utils.UIHelper.clipboardHelper
 import com.lagradost.cloudstream3.utils.UIHelper.colorFromAttribute
@@ -186,6 +189,31 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
 
     protected lateinit var viewModel: ResultViewModel2
     protected lateinit var syncModel: SyncViewModel
+
+    private var detailCastAvailable = false
+
+    private fun detailButtonEnabled(key: String): Boolean {
+        if (!com.lagradost.cloudstream3.ui.settings.Globals.isLayout(com.lagradost.cloudstream3.ui.settings.Globals.PHONE)) return true
+        return context?.let {
+            androidx.preference.PreferenceManager.getDefaultSharedPreferences(it).getBoolean(key, true)
+        } ?: true
+    }
+
+    private fun updateDetailButtonVisibility() {
+        if (!com.lagradost.cloudstream3.ui.settings.Globals.isLayout(com.lagradost.cloudstream3.ui.settings.Globals.PHONE)) return
+        binding?.apply {
+            resultShare.isVisible = detailButtonEnabled("detail_share_button_enabled")
+            resultFavorite.isVisible = detailButtonEnabled("detail_favorite_button_enabled") &&
+                viewModel.favoriteStatus.value != null
+            mediaRouteButton.isVisible = detailCastAvailable && detailButtonEnabled("detail_cast_button_enabled")
+        }
+    }
+
+    private fun updateDetailTagsVisibility() {
+        resultBinding?.resultTag?.let { tags ->
+            tags.isVisible = detailButtonEnabled("detail_tags_enabled") && tags.childCount > 0
+        }
+    }
 
     protected var resultBinding: FragmentResultBinding? = null
     protected var recommendationBinding: ResultRecommendationsBinding? = null
@@ -412,6 +440,8 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
             playerHostView?.setupKeyEventListener()
         }
         super.onResume()
+        updateDetailButtonVisibility()
+        updateDetailTagsVisibility()
         PanelsChildGestureRegionObserver.Provider.get()
             .addGestureRegionsUpdateListener(gestureRegionsListener)
     }
@@ -435,8 +465,77 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
         updateUIEvent += ::updateUI
 
         resultBinding = binding.fragmentResult
+        if (com.lagradost.cloudstream3.ui.settings.Globals.isLayout(com.lagradost.cloudstream3.ui.settings.Globals.PHONE) &&
+            !com.lagradost.cloudstream3.ui.settings.Globals.isLayout(com.lagradost.cloudstream3.ui.settings.Globals.TV or com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR)
+        ) {
+            val result = binding.fragmentResult
+            // Match the toolbar to the details page instead of the gray surface.
+            binding.resultTopBar.setBackgroundColor(
+                com.google.android.material.color.MaterialColors.getColor(result.resultRoot, R.attr.primaryBlackBackground)
+            )
+            // Keep the action container for its existing visibility and download behavior,
+            // but remove its card and padding so the buttons stand independently.
+            result.resultMovieParent.background = null
+            result.resultMovieParent.setPadding(0, 0, 0, 0)
+            val density = resources.displayMetrics.density
+            val actionHeight = (52f * density + 0.5f).toInt()
+            result.resultPlayMovie.layoutParams = result.resultPlayMovie.layoutParams.apply { height = actionHeight }
+            result.downloadButton.findViewById<MaterialButton>(R.id.download_movie_button)?.let { button ->
+                button.layoutParams = button.layoutParams.apply { height = actionHeight }
+            }
+            // Overlay only the two upper corners of the backdrop, underneath its badge.
+            val backdrop = result.resultPosterBackgroundHolder
+            listOf(false, true).forEachIndexed { index, right ->
+                val shade = android.graphics.drawable.GradientDrawable().apply {
+                    gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT
+                    colors = intArrayOf(0x44000000, android.graphics.Color.TRANSPARENT)
+                    gradientRadius = 90f * density
+                    setGradientCenter(if (right) 1f else 0f, 0f)
+                }
+                val overlay = View(backdrop.context).apply {
+                    background = shade
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+                val params = android.widget.FrameLayout.LayoutParams(
+                    (90f * density + 0.5f).toInt(), (65f * density + 0.5f).toInt(),
+                    android.view.Gravity.TOP or if (right) android.view.Gravity.RIGHT else android.view.Gravity.LEFT
+                )
+                backdrop.addView(overlay, 1 + index, params)
+            }
+        }
+
+        if (com.lagradost.cloudstream3.ui.settings.Globals.isLayout(com.lagradost.cloudstream3.ui.settings.Globals.PHONE) &&
+            !com.lagradost.cloudstream3.ui.settings.Globals.isLayout(com.lagradost.cloudstream3.ui.settings.Globals.TV or com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR)
+        ) {
+            // Keep the existing download action and progress overlay, but give
+            // its button the same rounded, thin-outlined phone treatment.
+            binding.fragmentResult.downloadButton.findViewById<MaterialButton>(R.id.download_movie_button)?.apply {
+                cornerRadius = (30f * resources.displayMetrics.density).toInt()
+                strokeWidth = resources.displayMetrics.density.toInt().coerceAtLeast(1)
+                strokeColor = ColorStateList.valueOf(
+                    com.google.android.material.color.MaterialColors.getColor(this, R.attr.roundedSurfaceOutline)
+                )
+            }
+            binding.fragmentResult.resultResumeSeriesButton.apply {
+                cornerRadius = (30f * resources.displayMetrics.density).toInt()
+                strokeWidth = resources.displayMetrics.density.toInt().coerceAtLeast(1)
+                strokeColor = ColorStateList.valueOf(
+                    com.google.android.material.color.MaterialColors.getColor(this, R.attr.roundedSurfaceOutline)
+                )
+            }
+        }
+        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyErrorActions(
+            binding.fragmentResult.resultLoadingError, binding.fragmentResult.resultReloadConnectionOpenInBrowser
+        )
         recommendationBinding = binding.resultRecommendations
         syncBinding = binding.resultSync
+        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyActions(binding.resultSync.root)
+        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyFields(binding.resultSync.root)
+        listOf(
+            binding.fragmentResult.resultPlayMovie, binding.fragmentResult.resultSeasonButton,
+            binding.fragmentResult.resultEpisodeSelect, binding.fragmentResult.resultDubSelect,
+            binding.fragmentResult.resultSortButton
+        ).forEach(com.lagradost.cloudstream3.utils.PhoneRoundedDesign::applyActions)
 
         // Set up trailer player
         val ctx = context ?: return
@@ -559,7 +658,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                                 r to (text.asStringNull(ctx) ?: return@mapNotNull null)
                             }
 
-                        activity?.showDialog(
+                        activity?.showPhoneResultDialog(
                             names.map { it.second },
                             viewModel.selectedSortingIndex.value ?: -1,
                             ctx.getString(R.string.sort_by),
@@ -678,7 +777,8 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                             CastContext.getSharedInstance(act.applicationContext) {
                                 it.run()
                             }.addOnCompleteListener {
-                                isGone = !it.isSuccessful
+                                detailCastAvailable = it.isSuccessful
+                                isGone = !detailCastAvailable || !detailButtonEnabled("detail_cast_button_enabled")
                             }
                             // this shit leaks for some reason
                             //castContext.addCastStateListener { state ->
@@ -733,20 +833,21 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                     resultResumeProgressHolder.isVisible = false
                     return@observeNullable
                 }
-                resultResumeParent.isVisible = true
+                val resumeTitle = if (resume.isMovie) null else context?.getNameFull(
+                    resume.result.name,
+                    resume.result.episode,
+                    resume.result.season
+                )
+                resultResumeParent.isVisible = !resume.isMovie
                 resume.progress?.let { progress ->
                     resultNextSeriesButton.isVisible = false
                     resultResumeSeriesTitle.apply {
-                        isVisible = !resume.isMovie
-                        text =
-                            if (resume.isMovie) null else context?.getNameFull(
-                                resume.result.name,
-                                resume.result.episode,
-                                resume.result.season
-                            )
+                        isVisible = !resumeTitle.isNullOrBlank()
+                        text = resumeTitle
                     }
                     if (resume.isMovie) {
-                        resultPlayParent.isGone = true
+                        // Keep Play Movie available after playback creates a resume marker;
+                        // hiding it leaves phone users without a primary action.
                         resultResumeSeriesProgressText.isVisible = true
                         resultResumeSeriesProgressText.setText(progress.progressLeft)
                     }
@@ -755,7 +856,8 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                         this.max = progress.maxProgress
                         this.progress = progress.progress
                     }
-                    resultResumeProgressHolder.isVisible = true
+                    // Render the outlined resume pill only when it has a real episode label.
+                    resultResumeProgressHolder.isVisible = !resume.isMovie && !resumeTitle.isNullOrBlank()
                 } ?: run {
                     resultResumeProgressHolder.isVisible = false
                     if (!resume.isMovie) {
@@ -794,7 +896,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
         }
 
         observeNullable(viewModel.favoriteStatus) { isFavorite ->
-            binding.resultFavorite.isVisible = isFavorite != null
+            binding.resultFavorite.isVisible = isFavorite != null && detailButtonEnabled("detail_favorite_button_enabled")
             if (isFavorite == null) return@observeNullable
 
             val drawable = if (isFavorite) {
@@ -855,13 +957,65 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                             episodeRange
                         ).asString(view.context)
 
-                        AlertDialog.Builder(view.context, R.style.AlertDialogCustom)
+                        val confirmDialog = AlertDialog.Builder(view.context, R.style.AlertDialogCustom)
                             .setTitle(R.string.download_all)
                             .setMessage(rangeMessage)
                             .setPositiveButton(R.string.yes) { _, _ ->
                                 requirePathForActions(episodes.value.map { ACTION_DOWNLOAD_EPISODE to it })
                             }
-                            .setNegativeButton(R.string.cancel) { _, _ -> }.show()
+                            .setNegativeButton(R.string.cancel) { _, _ -> }.create()
+
+                        confirmDialog.show()
+                        if (com.lagradost.cloudstream3.ui.settings.Globals.isLayout(com.lagradost.cloudstream3.ui.settings.Globals.PHONE) &&
+                            !com.lagradost.cloudstream3.ui.settings.Globals.isLayout(com.lagradost.cloudstream3.ui.settings.Globals.TV or com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR)
+                        ) {
+                            val density = view.resources.displayMetrics.density
+                            val popupWidth = (view.resources.displayMetrics.widthPixels - 32f * density).toInt().coerceAtLeast(1)
+                            confirmDialog.window?.apply {
+                                // Use a centered, content-height phone popup rather than the
+                                // legacy fullscreen AlertDialogCustom window.
+                                clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                                setBackgroundDrawableResource(R.drawable.phone_search_provider_dialog_background)
+                                setLayout(popupWidth, android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+                            }
+                            confirmDialog.findViewById<android.widget.TextView>(androidx.appcompat.R.id.alertTitle)?.apply {
+                                textSize = 20f
+                                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                            }
+                            confirmDialog.findViewById<android.widget.TextView>(android.R.id.message)?.apply {
+                                textSize = 16f
+                                setTypeface(typeface, android.graphics.Typeface.NORMAL)
+                            }
+                            listOf(
+                                android.content.DialogInterface.BUTTON_POSITIVE to true,
+                                android.content.DialogInterface.BUTTON_NEGATIVE to false
+                            ).forEach { (which, positive) ->
+                                val button = confirmDialog.getButton(which)
+                                val backgroundAttr = if (positive) R.attr.textColor else R.attr.iconGrayBackground
+                                val textAttr = if (positive) R.attr.iconGrayBackground else R.attr.textColor
+                                val color = com.google.android.material.color.MaterialColors.getColor(view, backgroundAttr)
+                                val textColor = com.google.android.material.color.MaterialColors.getColor(view, textAttr)
+                                val left = button.paddingLeft
+                                val right = button.paddingRight
+                                val buttonHeight = (40f * density).toInt()
+                                val pill = android.graphics.drawable.GradientDrawable().apply {
+                                    setColor(color)
+                                    cornerRadius = 30f * density
+                                    if (!positive) setStroke(density.toInt().coerceAtLeast(1),
+                                        com.google.android.material.color.MaterialColors.getColor(view, R.attr.roundedSurfaceOutline))
+                                }
+                                button.backgroundTintList = null
+                                button.background = android.graphics.drawable.RippleDrawable(
+                                    ColorStateList.valueOf(textColor and 0x00ffffff or 0x33000000), pill, null
+                                )
+                                button.setPadding(left, 0, right, 0)
+                                button.setTextSize(15f)
+                                button.minHeight = buttonHeight
+                                button.minimumHeight = buttonHeight
+                                button.layoutParams = button.layoutParams.apply { height = buttonHeight }
+                                button.setTextColor(textColor)
+                            }
+                        }
                     }
                 }
             }
@@ -987,6 +1141,20 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                     }
 
                     populateChips(resultTag, d.tags)
+                    if (com.lagradost.cloudstream3.ui.settings.Globals.isLayout(com.lagradost.cloudstream3.ui.settings.Globals.PHONE) &&
+                        !com.lagradost.cloudstream3.ui.settings.Globals.isLayout(com.lagradost.cloudstream3.ui.settings.Globals.TV or com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR)
+                    ) {
+                        for (index in 0 until resultTag.childCount) {
+                            (resultTag.getChildAt(index) as? com.google.android.material.chip.Chip)?.apply {
+                                com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyRoundedChip(this)
+                                chipBackgroundColor = ColorStateList.valueOf(
+                                    com.google.android.material.color.MaterialColors.getColor(this, R.attr.primaryGrayBackground)
+                                )
+                                setTextColor(com.google.android.material.color.MaterialColors.getColor(this, R.attr.textColor))
+                            }
+                        }
+                    }
+                    updateDetailTagsVisibility()
 
                     resultComingSoon.isVisible = d.comingSoon
                     resultDataHolder.isGone = d.comingSoon
@@ -1266,6 +1434,15 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
 
         observe(viewModel.watchStatus) { watchType ->
             binding.resultBookmarkFab.apply {
+                if (com.lagradost.cloudstream3.ui.settings.Globals.isLayout(com.lagradost.cloudstream3.ui.settings.Globals.PHONE) &&
+                    !com.lagradost.cloudstream3.ui.settings.Globals.isLayout(com.lagradost.cloudstream3.ui.settings.Globals.TV or com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR)
+                ) {
+                    shapeAppearanceModel = shapeAppearanceModel.toBuilder()
+                        .setAllCornerSizes(com.google.android.material.shape.RelativeCornerSize(0.5f)).build()
+                    backgroundTintList = ColorStateList.valueOf(com.google.android.material.color.MaterialColors.getColor(this, R.attr.iconGrayBackground))
+                    strokeWidth = resources.displayMetrics.density.toInt().coerceAtLeast(1)
+                    strokeColor = ColorStateList.valueOf(com.google.android.material.color.MaterialColors.getColor(this, R.attr.roundedSurfaceOutline))
+                }
                 setText(watchType.stringRes)
                 if (watchType == WatchType.NONE) {
                     context?.colorFromAttribute(R.attr.white)
@@ -1278,12 +1455,11 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                 }
 
                 setOnClickListener { fab ->
-                    activity?.showBottomDialog(
+                    activity?.showEpisodeSortDialog(
                         WatchType.entries.map { fab.context.getString(it.stringRes) }.toList(),
                         watchType.ordinal,
-                        fab.context.getString(R.string.action_add_to_bookmarks),
-                        showApply = false,
-                        {}) {
+                        fab.context.getString(R.string.action_add_to_bookmarks)
+                    ) {
                         viewModel.updateWatchStatus(WatchType.entries[it], context)
                     }
                 }
@@ -1309,6 +1485,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                     viewModel.cancelLinks()
                 }
                 builder.setCanceledOnTouchOutside(true)
+
                 builder.show()
                 builder
             }
@@ -1387,7 +1564,7 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
                             r to (text?.asStringNull(ctx) ?: return@mapNotNull null)
                         }
 
-                    activity?.showDialog(
+                    activity?.showPhoneResultDialog(
                         names.map { it.second },
                         names.indexOfFirst { it.second == selectEpisodeRange },
                         ctx.getString(R.string.episodes),

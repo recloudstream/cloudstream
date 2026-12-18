@@ -26,6 +26,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.view.children
 import androidx.core.view.isNotEmpty
 import androidx.preference.PreferenceManager
@@ -49,6 +50,8 @@ import com.lagradost.cloudstream3.ui.result.ImageAdapter
 import com.lagradost.cloudstream3.ui.search.SearchAdapter
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import com.lagradost.cloudstream3.ui.settings.Globals.TV
+import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
+import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
 import com.lagradost.cloudstream3.ui.settings.Globals.updateTv
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.launchSafe
 import com.lagradost.cloudstream3.ui.settings.extensions.PluginAdapter
@@ -239,7 +242,15 @@ object CommonActivity {
 
     fun Context.updateLocale() {
         val settingsManager = PreferenceManager.getDefaultSharedPreferences(this)
-        val localeCode = settingsManager.getString(getString(R.string.locale_key), null)
+        val storedLocale = settingsManager.getString(getString(R.string.locale_key), null)
+        val localeCode = when {
+            storedLocale?.startsWith("hi", ignoreCase = true) == true -> "hi"
+            storedLocale?.startsWith("en", ignoreCase = true) == true -> "en"
+            else -> "en"
+        }
+        if (storedLocale != localeCode) {
+            settingsManager.edit { putString(getString(R.string.locale_key), localeCode) }
+        }
         setLocale(this, localeCode)
     }
 
@@ -326,7 +337,7 @@ object CommonActivity {
     fun updateTheme(act: Activity) {
         val settingsManager = PreferenceManager.getDefaultSharedPreferences(act)
         if (settingsManager
-                .getString(act.getString(R.string.app_theme_key), "AmoledLight") == "System"
+                .getString(act.getString(R.string.app_theme_key), "System") == "System"
             && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         ) {
             loadThemes(act)
@@ -351,7 +362,7 @@ object CommonActivity {
         val settingsManager = PreferenceManager.getDefaultSharedPreferences(act)
 
         val currentTheme =
-            when (settingsManager.getString(act.getString(R.string.app_theme_key), "AmoledLight")) {
+            when (settingsManager.getString(act.getString(R.string.app_theme_key), "System")) {
                 "System" -> mapSystemTheme(act)
                 "Black" -> R.style.AppTheme
                 "Light" -> R.style.LightMode
@@ -402,6 +413,15 @@ object CommonActivity {
         appliedTheme = currentTheme
         appliedColor = currentOverlayTheme
         act.updateTv()
+        // Shared drawables retain their previous outlines on TV/emulator.
+        act.theme.applyStyle(R.style.RoundedOutlineDefault, true)
+        if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            val light = currentTheme == R.style.LightMode || currentTheme == R.style.LavenderMode
+            act.theme.applyStyle(
+                if (light) R.style.PhoneRoundedOutlineLight else R.style.PhoneRoundedOutlineDark,
+                true
+            )
+        }
         if (isLayout(TV)) act.theme.applyStyle(R.style.AppThemeTvOverlay, true)
         act.theme.applyStyle(
             R.style.LoadedStyle,

@@ -21,6 +21,7 @@
 
     <ListView
         android:id="@+id/listview1"
+        android:layout_marginHorizontal="16dp"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_rowWeight="1"
@@ -30,5 +31,7 @@
         android:nextFocusRight="@id/cancel_btt"
         android:paddingTop="10dp"
         android:requiresFadingEdge="vertical"
-        tools:listitem="@layout/sort_bottom_single_choice_no_checkmark" />
+        tools:listitem="@layout/sort_bottom_single_choice_no_checkmark"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="8dp" />
 </LinearLayout>

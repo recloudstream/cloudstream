@@ -35,6 +35,9 @@
                     android:textStyle="bold" />
 
             <ListView
+                android:dividerHeight="8dp"
+                android:divider="@android:color/transparent"
+                android:layout_marginHorizontal="8dp"
                     android:requiresFadingEdge="vertical"
                     android:id="@+id/video_tracks_list"
                     android:layout_width="match_parent"
@@ -106,6 +109,9 @@
             </LinearLayout>
 
             <ListView
+                android:dividerHeight="8dp"
+                android:divider="@android:color/transparent"
+                android:layout_marginHorizontal="8dp"
                 android:requiresFadingEdge="vertical"
                 android:id="@+id/auto_tracks_list"
                 android:layout_width="match_parent"

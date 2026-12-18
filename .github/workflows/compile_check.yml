@@ -1,0 +1,46 @@
+name: Compile check
+
+# Kotlin-only sanity check: compiles the stable release sources without producing,
+# signing or publishing an APK. Run it when you want to know the code is sound
+# but do not want a build to ship.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "arena/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compile-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compile stable release Kotlin
+        run: |
+          set -o pipefail
+          ./gradlew :app:compileStableReleaseKotlin --stacktrace 2>&1 | tee /tmp/compile.log
+
+      - name: Surface compiler diagnostics as annotations
+        if: failure()
+        run: |
+          grep -nE "^e: |error:|FAILURE:|Execution failed|Caused by|Could not|Unresolved|AAPT|Android resource" /tmp/compile.log \
+            | head -60 | while IFS= read -r line; do
+              echo "::error title=Build::${line}"
+            done
+          python3 -c "import io;d=open('/tmp/compile.log',errors='replace').read().splitlines()[-120:];print('::error title=Compile tail::'+'\n'.join(d).replace('%','%25').replace('\r','').replace('\n','%0A'))"

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000">
+
+    <com.airbnb.lottie.LottieAnimationView
+        android:id="@+id/lottie_splash"
+        android:layout_width="300dp"
+        android:layout_height="300dp"
+        android:layout_gravity="center"
+        android:foregroundGravity="center"
+        app:lottie_rawRes="@raw/netflix_splash"
+        app:lottie_autoPlay="true"
+        app:lottie_loop="false"
+        xmlns:app="http://schemas.android.com/apk/res-auto" />
+
+</FrameLayout>

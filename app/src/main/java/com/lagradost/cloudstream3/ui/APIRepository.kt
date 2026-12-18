@@ -39,11 +39,6 @@ class APIRepository(val api: MainAPI) {
             override val supportedTypes = emptySet<TvType>()
             override var lang = ""
         }
-        val randomApi = object : MainAPI() {
-            override var name = "Random"
-            override val supportedTypes = emptySet<TvType>()
-            override var lang = ""
-        }
 
         fun isInvalidData(data: String): Boolean {
             return data.isEmpty() || data == "[]" || data == "about:blank"

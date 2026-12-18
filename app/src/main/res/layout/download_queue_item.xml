@@ -6,7 +6,9 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:id="@+id/root_holder"
-    android:layout_marginVertical="2.5dp"
+    android:layout_marginHorizontal="16dp"
+    android:layout_marginVertical="4dp"
+    android:background="@drawable/home_rounded_section"
     android:orientation="vertical">
 
     <androidx.cardview.widget.CardView

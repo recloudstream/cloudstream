@@ -1,5 +1,7 @@
 package com.lagradost.cloudstream4.compose
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -15,10 +17,13 @@ fun BlackTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     singleLine: Boolean = false,
+    showFocusOutline: Boolean = true,
     onValueChange: (String) -> Unit,
 ) {
     TextField(
-        modifier = modifier.focusOutline(),
+        modifier = modifier.then(phoneCardBorder()).then(
+            if (showFocusOutline) Modifier.focusOutline() else Modifier
+        ),
         value = value,
         onValueChange = onValueChange,
         keyboardOptions = keyboardOptions,
@@ -27,7 +32,7 @@ fun BlackTextField(
             Text(text = placeHolder)
         },
         singleLine = singleLine,
-        shape = RoundedShape(),
+        shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else RoundedShape(),
         colors = Colors.blackTextField,
     )
 }

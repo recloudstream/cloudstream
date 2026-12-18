@@ -25,6 +25,9 @@
             android:textStyle="bold" />
 
         <EditText
+            android:minHeight="54dp"
+            android:paddingHorizontal="16dp"
+            android:background="@drawable/search_pill_background"
             android:id="@+id/stream_url"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -35,6 +38,9 @@
             tools:ignore="LabelFor" />
 
         <EditText
+            android:minHeight="54dp"
+            android:paddingHorizontal="16dp"
+            android:background="@drawable/search_pill_background"
             android:id="@+id/stream_referer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

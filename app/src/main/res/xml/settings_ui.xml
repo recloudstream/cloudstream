@@ -95,12 +95,6 @@
                 android:title="@string/tv_layout_clock_settings"
                 android:defaultValue="false"
                 android:key="@string/tv_layout_clock_key" />
-        <SwitchPreference
-            android:icon="@drawable/ic_baseline_play_arrow_24"
-            android:summary="@string/random_button_settings_desc"
-            android:title="@string/random_button_settings"
-            app:defaultValue="false"
-            app:key="@string/random_button_key" />
         <Preference
             android:icon="@drawable/ic_baseline_exit_24"
             android:key="@string/confirm_exit_key"

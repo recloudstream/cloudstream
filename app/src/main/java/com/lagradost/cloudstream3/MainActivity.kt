@@ -107,6 +107,7 @@ import com.lagradost.cloudstream3.ui.account.AccountHelper.showAccountSelectLine
 import com.lagradost.cloudstream3.ui.download.DOWNLOAD_NAVIGATE_TO
 import com.lagradost.cloudstream3.ui.home.HomeViewModel
 import com.lagradost.cloudstream3.ui.library.LibraryViewModel
+import com.lagradost.cloudstream3.ui.navigation.BottomTabDragController
 import com.lagradost.cloudstream3.ui.player.BasicLink
 import com.lagradost.cloudstream3.ui.player.GeneratorPlayer
 import com.lagradost.cloudstream3.ui.player.LinkGenerator
@@ -124,7 +125,6 @@ import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import com.lagradost.cloudstream3.ui.settings.Globals.updateTv
 import com.lagradost.cloudstream3.ui.settings.SettingsGeneral
 import com.lagradost.cloudstream3.ui.setup.HAS_DONE_SETUP_KEY
-import com.lagradost.cloudstream3.ui.setup.SetupFragmentExtensions
 import com.lagradost.cloudstream3.utils.ApkInstaller
 import com.lagradost.cloudstream3.utils.AppContextUtils.getApiDubstatusSettings
 import com.lagradost.cloudstream3.utils.AppContextUtils.html
@@ -157,7 +157,6 @@ import com.lagradost.cloudstream3.utils.DataStoreHelper.accounts
 import com.lagradost.cloudstream3.utils.DataStoreHelper.migrateResumeWatching
 import com.lagradost.cloudstream3.utils.Event
 import com.lagradost.cloudstream3.utils.ImageLoader.loadImage
-import com.lagradost.cloudstream3.utils.InAppUpdater.runAutoUpdate
 import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showBottomDialog
 import com.lagradost.cloudstream3.utils.SnackbarHelper.showSnackbar
 import com.lagradost.cloudstream3.utils.TvChannelUtils
@@ -485,10 +484,202 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         onDialogDismissedEvent.invoke(dialogId)
     }
 
+    private fun updatePhoneNavigationSurroundingSurface() {
+        if (!isLayout(PHONE) || isLayout(TV or EMULATOR)) return
+        // The inset around the rounded navigation is transparent. Paint the
+        // underlying activity surface using the current theme instead of the
+        // window background resolved when the activity was first created.
+        binding?.homeRoot?.setBackgroundColor(
+            com.google.android.material.color.MaterialColors.getColor(
+                this, R.attr.primaryBlackBackground, android.graphics.Color.TRANSPARENT
+            )
+        )
+    }
+
+    private var lastSystemNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
+    private var pendingSystemThemeRefresh = false
+    private var systemThemeRefreshScheduled = false
+    private val bottomTabPreviewBitmaps = arrayOfNulls<android.graphics.Bitmap>(4)
+    private val bottomTabIds = intArrayOf(
+        R.id.navigation_home, R.id.navigation_search, R.id.navigation_library, R.id.navigation_settings
+    )
+    private val bottomTabPreviewTitles = arrayOf("Home", "Search", "Library", "Settings")
+    private var bottomTabPreview: com.lagradost.cloudstream3.ui.navigation.BottomTabPreviewDrawable? = null
+    private var bottomTabPreviewStart = 0
+    private var bottomTabPreviewTarget: Int? = null
+    private var bottomTabPreviewAnimator: ValueAnimator? = null
+
+    private fun bottomTabIndex(destination: NavDestination?): Int? {
+        destination ?: return null
+        return when {
+            destination.matchDestination(R.id.navigation_home) -> 0
+            destination.matchDestination(R.id.navigation_search) -> 1
+            destination.matchDestination(R.id.navigation_library) -> 2
+            com.lagradost.cloudstream3.utils.SettingsPageMotion.isSettingsPage(destination.id) -> 3
+            else -> null
+        }
+    }
+
+    private fun captureBottomTabSnapshot(index: Int, host: View) {
+        if (index !in bottomTabPreviewBitmaps.indices || host.width <= 0 || host.height <= 0 ||
+            isFinishing || isDestroyed || window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0) return
+        val scale = 0.33f
+        val bitmap = runCatching {
+            android.graphics.Bitmap.createBitmap(
+                (host.width * scale).toInt().coerceAtLeast(1),
+                (host.height * scale).toInt().coerceAtLeast(1),
+                android.graphics.Bitmap.Config.RGB_565
+            ).also { scaled ->
+                android.graphics.Canvas(scaled).apply {
+                    scale(scale, scale)
+                    host.draw(this)
+                }
+            }
+        }.getOrNull() ?: return
+        bottomTabPreviewBitmaps[index]?.takeIf { !it.isRecycled }?.recycle()
+        bottomTabPreviewBitmaps[index] = bitmap
+    }
+
+    private fun updateBottomTabDragPreview(position: Float) {
+        val host = binding?.navHostFragment ?: return
+        if (bottomTabPreview == null) {
+            bottomTabPreviewStart = bottomTabIndex(
+                (supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment)
+                    ?.navController?.currentDestination
+            ) ?: 0
+            // Refresh the current screen right before the overlay is installed.
+            captureBottomTabSnapshot(bottomTabPreviewStart, host)
+            val preview = com.lagradost.cloudstream3.ui.navigation.BottomTabPreviewDrawable(
+                bottomTabPreviewBitmaps,
+                bottomTabPreviewTitles,
+                resources.displayMetrics.density
+            ).apply {
+                setBounds(0, 0, host.width, host.height)
+                this.position = position
+            }
+            host.overlay.add(preview)
+            bottomTabPreview = preview
+        } else {
+            bottomTabPreview?.let {
+                it.position = position
+                it.invalidateSelf()
+            }
+        }
+    }
+
+    private fun finishBottomTabDragPreview(commit: Boolean) {
+        val preview = bottomTabPreview ?: return
+        val host = binding?.navHostFragment
+        val targetId = if (commit) bottomTabPreviewTarget else null
+        val targetPosition = targetId?.let { id -> bottomTabIds.indexOf(id).takeIf { it >= 0 }?.toFloat() }
+            ?: bottomTabPreviewStart.toFloat()
+        val start = preview.position
+        val mode = if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O ||
+            ValueAnimator.areAnimatorsEnabled()) PreferenceManager.getDefaultSharedPreferences(this)
+            .getString("bottom_navigation_animation", "spring") ?: "spring" else "off"
+        val (duration, interpolatorRes) = when (mode) {
+            "elastic" -> 500L to R.interpolator.bottom_nav_elastic_spring
+            "spring" -> 420L to R.interpolator.bottom_nav_spring
+            "soft" -> 380L to R.interpolator.bottom_nav_soft
+            "smooth" -> 300L to android.R.interpolator.decelerate_quad
+            else -> 0L to 0
+        }
+        fun complete() {
+            host?.overlay?.remove(preview)
+            bottomTabPreview = null
+            bottomTabPreviewAnimator = null
+            bottomTabPreviewTarget = null
+            val currentDestination = (supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment)
+                ?.navController?.currentDestination?.id
+            if (!isFinishing && targetId != null && (bottomTabIds.indexOf(targetId) != bottomTabPreviewStart ||
+                    currentDestination != targetId)) {
+                binding?.navView?.menu?.findItem(targetId)?.let { item ->
+                    val controller = (supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment)
+                        ?.navController ?: return@let
+                    onNavDestinationSelected(item, controller, phoneBottomBar = true, fromLiveDrag = true)
+                }
+            }
+        }
+        bottomTabPreviewAnimator?.cancel()
+        if (duration == 0L || kotlin.math.abs(targetPosition - start) < 0.001f) {
+            preview.position = targetPosition
+            preview.invalidateSelf()
+            complete()
+            return
+        }
+        bottomTabPreviewAnimator = ValueAnimator.ofFloat(start, targetPosition).apply {
+            this.duration = duration
+            interpolator = if (interpolatorRes == 0) android.view.animation.DecelerateInterpolator()
+                else android.view.animation.AnimationUtils.loadInterpolator(this@MainActivity, interpolatorRes)
+            addUpdateListener { animation ->
+                preview.position = animation.animatedValue as Float
+                preview.invalidateSelf()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (!cancelled) complete()
+                }
+                override fun onAnimationCancel(animation: android.animation.Animator) { cancelled = true }
+            })
+            start()
+        }
+    }
+
+    private fun refreshViewsForSystemThemeWhenSafe() {
+        if (!pendingSystemThemeRefresh || systemThemeRefreshScheduled || isFinishing || isDestroyed ||
+            supportFragmentManager.isStateSaved) return
+        val host = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment
+        // Recreating the player would release playback; wait until the user leaves it.
+        if (host?.navController?.currentDestination?.id == R.id.navigation_player ||
+            (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N && isInPictureInPictureMode)) return
+        systemThemeRefreshScheduled = true
+        window.decorView.post {
+            systemThemeRefreshScheduled = false
+            if (!pendingSystemThemeRefresh || isFinishing || isDestroyed || supportFragmentManager.isStateSaved) return@post
+            val currentHost = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment
+            if (currentHost?.navController?.currentDestination?.id == R.id.navigation_player ||
+                (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N && isInPictureInPictureMode)) return@post
+            pendingSystemThemeRefresh = false
+            recreate()
+        }
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        refreshViewsForSystemThemeWhenSafe()
+    }
+
     override fun onConfigurationChanged(newConfig: Configuration) {
+        val nightMode = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        val nightChanged = lastSystemNightMode != Configuration.UI_MODE_NIGHT_UNDEFINED &&
+            nightMode != lastSystemNightMode
+        lastSystemNightMode = nightMode
         super.onConfigurationChanged(newConfig)
         updateLocale() // android fucks me by chaining lang when rotating the phone
         updateTheme(this) // Update if system theme
+        val followsSystem = PreferenceManager.getDefaultSharedPreferences(this)
+            .getString(getString(R.string.app_theme_key), "System") == "System"
+        if (nightChanged && followsSystem && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
+            isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            // Existing Android views resolve many theme attributes only at inflation.
+            // Recreate once on an actual day/night change, preserving Navigation's saved state.
+            pendingSystemThemeRefresh = true
+            refreshViewsForSystemThemeWhenSafe()
+        }
+        updatePhoneNavigationSurroundingSurface()
+
+        if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            // MainActivity handles uiMode itself, so the existing navigation
+            // drawables can retain colors resolved before the theme changed.
+            // Reinflate them with the updated activity theme without changing
+            // the menu, current selection, or navigation callbacks.
+            binding?.navView?.apply {
+                background = resources.getDrawable(R.drawable.mobile_nav_container, theme)
+                itemBackground = resources.getDrawable(R.drawable.mobile_nav_pill, theme)
+                itemIconTintList = resources.getColorStateList(R.color.mobile_nav_icon_tint, theme)
+            }
+        }
 
         val navHostFragment =
             supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
@@ -584,8 +775,10 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     R.id.navigation_download_child,
                     R.id.navigation_download_queue
                 ) -> {
-                    navRailView.menu.findItem(R.id.navigation_downloads).isChecked = true
-                    navView.menu.findItem(R.id.navigation_downloads).isChecked = true
+                    // Downloads has no entry in the bottom nav anymore, it lives in
+                    // Settings > Downloads, so highlight Settings instead.
+                    navRailView.menu.findItem(R.id.navigation_settings)?.isChecked = true
+                    navView.menu.findItem(R.id.navigation_settings)?.isChecked = true
                 }
 
                 in listOf(
@@ -602,8 +795,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     R.id.navigation_settings_plugins,
                     R.id.navigation_test_providers
                 ) -> {
-                    navRailView.menu.findItem(R.id.navigation_settings).isChecked = true
-                    navView.menu.findItem(R.id.navigation_settings).isChecked = true
+                    navRailView.menu.findItem(R.id.navigation_settings)?.isChecked = true
+                    navView.menu.findItem(R.id.navigation_settings)?.isChecked = true
                 }
             }
         }
@@ -718,6 +911,15 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     override fun onDestroy() {
+        bottomTabPreviewAnimator?.cancel()
+        binding?.navHostFragment?.let { host ->
+            bottomTabPreview?.let { host.overlay.remove(it) }
+        }
+        bottomTabPreview = null
+        bottomTabPreviewBitmaps.forEachIndexed { index, bitmap ->
+            if (bitmap != null && !bitmap.isRecycled) bitmap.recycle()
+            bottomTabPreviewBitmaps[index] = null
+        }
         filesToDelete.forEach { path ->
             val result = File(path).deleteRecursively()
             if (result) {
@@ -752,14 +954,80 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     private fun NavDestination.matchDestination(@IdRes destId: Int): Boolean =
         hierarchy.any { it.id == destId }
 
+    /** A restored/pop destination may otherwise reuse the animation of an older transaction. */
+    private fun animatePhoneSettingsReturn(navController: NavController, destination: Int) {
+        if (!isLayout(PHONE) || isLayout(TV or EMULATOR)) return
+        val host = binding?.navHostFragment ?: return
+        val enabled = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled()
+        val preferences = PreferenceManager.getDefaultSharedPreferences(this)
+        val mode = if (enabled && preferences.getBoolean("bottom_navigation_live_drag", false)) {
+            preferences.getString("bottom_navigation_animation", "spring")
+        } else "off"
+        val animation = when (mode) {
+            "elastic" -> R.anim.bottom_nav_elastic_enter_backward
+            "spring" -> R.anim.bottom_nav_spring_enter_backward
+            "soft" -> R.anim.bottom_nav_soft_enter_backward
+            "smooth" -> R.anim.bottom_nav_smooth_enter_backward
+            else -> 0
+        }
+        androidx.core.view.OneShotPreDrawListener.add(host) {
+            if (navController.currentDestination?.id != destination) return@add
+            val fragment = (supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment)
+                ?.childFragmentManager?.primaryNavigationFragment
+            fragment?.view?.let { view ->
+                view.clearAnimation()
+                if (animation != 0) view.startAnimation(android.view.animation.AnimationUtils.loadAnimation(this, animation))
+            }
+        }
+    }
+
+    /** Restored tab fragments can replay a stale animation from their saved transaction. */
+    private fun animateRestoredPhoneTab(navController: NavController, destination: Int, animation: Int) {
+        val host = binding?.navHostFragment ?: return
+        androidx.core.view.OneShotPreDrawListener.add(host) {
+            if (navController.currentDestination?.id != destination) return@add
+            val fragment = (supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment)
+                ?.childFragmentManager?.primaryNavigationFragment
+            fragment?.view?.let { view ->
+                view.clearAnimation()
+                if (animation != 0) view.startAnimation(android.view.animation.AnimationUtils.loadAnimation(this, animation))
+            }
+        }
+    }
+
+    private fun returnToSettingsHome(navController: NavController, animate: Boolean = true) {
+        if (navController.currentDestination?.id == R.id.navigation_settings) return
+        if (!navController.popBackStack(R.id.navigation_settings, false)) {
+            val builder = NavOptions.Builder()
+                .setLaunchSingleTop(true)
+                .setPopUpTo(navController.graph.findStartDestination().id, false)
+            if (!animate) builder.setEnterAnim(0).setExitAnim(0).setPopEnterAnim(0).setPopExitAnim(0)
+            val options = builder.build()
+            navController.navigate(R.id.navigation_settings, null, options)
+        }
+        if (animate) animatePhoneSettingsReturn(navController, R.id.navigation_settings)
+    }
+
     private var lastNavTime = 0L
-    private fun onNavDestinationSelected(item: MenuItem, navController: NavController): Boolean {
+    private fun onNavDestinationSelected(
+        item: MenuItem,
+        navController: NavController,
+        phoneBottomBar: Boolean = false,
+        fromLiveDrag: Boolean = false,
+    ): Boolean {
         val currentTime = System.currentTimeMillis()
         // safeDebounce: Check if a previous tap happened within the last 400ms
-        if (currentTime - lastNavTime < 400) return false
-        lastNavTime = currentTime
+        if (!fromLiveDrag && currentTime - lastNavTime < 400) return false
+        if (!fromLiveDrag) lastNavTime = currentTime
 
         val destinationId = item.itemId
+        val fromSettings = phoneBottomBar && isLayout(PHONE) && !isLayout(TV or EMULATOR) &&
+            com.lagradost.cloudstream3.utils.SettingsPageMotion.isSettingsPage(navController.currentDestination?.id)
+        if (fromSettings && destinationId == R.id.navigation_settings &&
+            navController.currentDestination?.id != R.id.navigation_settings) {
+            returnToSettingsHome(navController, animate = !fromLiveDrag)
+            return true
+        }
 
         // Check if we are already at the selected destination
         if (navController.currentDestination?.id == destinationId) return false
@@ -793,11 +1061,62 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             }
         }
 
+        var phoneTabEnterAnimation: Int? = null
         val builder = NavOptions.Builder().setLaunchSingleTop(true).setRestoreState(true)
             .setEnterAnim(R.anim.enter_anim)
             .setExitAnim(R.anim.exit_anim)
             .setPopEnterAnim(R.anim.pop_enter)
             .setPopExitAnim(R.anim.pop_exit)
+        // Only explicit phone bottom-tab changes use this animation. Preserve
+        // the existing navigation options, back stack, and all TV behavior.
+        if (phoneBottomBar && isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            val tabs = listOf(R.id.navigation_home, R.id.navigation_search, R.id.navigation_library, R.id.navigation_settings)
+            val current = navController.currentDestination
+            val previous = if (com.lagradost.cloudstream3.utils.SettingsPageMotion.isSettingsPage(current?.id)) {
+                tabs.indexOf(R.id.navigation_settings)
+            } else {
+                tabs.indexOfFirst { current?.matchDestination(it) == true }
+            }
+            val next = tabs.indexOf(destinationId)
+            if (previous >= 0 && next >= 0 && previous != next) {
+                val animationsEnabled = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O || android.animation.ValueAnimator.areAnimatorsEnabled()
+                val preferences = PreferenceManager.getDefaultSharedPreferences(this)
+                val mode = if (animationsEnabled && preferences.getBoolean("bottom_navigation_live_drag", false)) {
+                    preferences.getString("bottom_navigation_animation", "spring")
+                } else "off"
+                val forward = next > previous
+                val animations = when (mode) {
+                    "elastic" -> if (forward) R.anim.bottom_nav_elastic_enter_forward to R.anim.bottom_nav_elastic_exit_forward
+                        else R.anim.bottom_nav_elastic_enter_backward to R.anim.bottom_nav_elastic_exit_backward
+                    "spring" -> if (forward) R.anim.bottom_nav_spring_enter_forward to R.anim.bottom_nav_spring_exit_forward
+                        else R.anim.bottom_nav_spring_enter_backward to R.anim.bottom_nav_spring_exit_backward
+                    "soft" -> if (forward) R.anim.bottom_nav_soft_enter_forward to R.anim.bottom_nav_soft_exit_forward
+                        else R.anim.bottom_nav_soft_enter_backward to R.anim.bottom_nav_soft_exit_backward
+                    "smooth" -> if (forward) R.anim.bottom_nav_smooth_enter_forward to R.anim.bottom_nav_smooth_exit_forward
+                        else R.anim.bottom_nav_smooth_enter_backward to R.anim.bottom_nav_smooth_exit_backward
+                    else -> 0 to 0
+                }
+                val reverseAnimations = when (mode) {
+                    "elastic" -> if (forward) R.anim.bottom_nav_elastic_enter_backward to R.anim.bottom_nav_elastic_exit_backward
+                        else R.anim.bottom_nav_elastic_enter_forward to R.anim.bottom_nav_elastic_exit_forward
+                    "spring" -> if (forward) R.anim.bottom_nav_spring_enter_backward to R.anim.bottom_nav_spring_exit_backward
+                        else R.anim.bottom_nav_spring_enter_forward to R.anim.bottom_nav_spring_exit_forward
+                    "soft" -> if (forward) R.anim.bottom_nav_soft_enter_backward to R.anim.bottom_nav_soft_exit_backward
+                        else R.anim.bottom_nav_soft_enter_forward to R.anim.bottom_nav_soft_exit_forward
+                    "smooth" -> if (forward) R.anim.bottom_nav_smooth_enter_backward to R.anim.bottom_nav_smooth_exit_backward
+                        else R.anim.bottom_nav_smooth_enter_forward to R.anim.bottom_nav_smooth_exit_forward
+                    else -> 0 to 0
+                }
+                builder.setEnterAnim(animations.first).setExitAnim(animations.second)
+                    .setPopEnterAnim(reverseAnimations.first).setPopExitAnim(reverseAnimations.second)
+                phoneTabEnterAnimation = animations.first
+            }
+        }
+        if (fromLiveDrag) {
+            // The live preview already performs the selected release animation;
+            // swap the real destination without replaying a second transition.
+            builder.setEnterAnim(0).setExitAnim(0).setPopEnterAnim(0).setPopExitAnim(0)
+        }
         if (item.order and Menu.CATEGORY_SECONDARY == 0) {
             builder.setPopUpTo(
                 navController.graph.findStartDestination().id,
@@ -807,7 +1126,18 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         }
         return try {
             navController.navigate(destinationId, null, builder.build())
-            navController.currentDestination?.matchDestination(destinationId) == true
+            val navigated = navController.currentDestination?.matchDestination(destinationId) == true
+            if (navigated && !fromLiveDrag && fromSettings && destinationId in listOf(
+                    R.id.navigation_home, R.id.navigation_search, R.id.navigation_library
+                )) {
+                animatePhoneSettingsReturn(navController, destinationId)
+            } else if (navigated && !fromLiveDrag && phoneTabEnterAnimation != null) {
+                // Navigation can restore any tab's saved transaction with an old
+                // direction (for example, Home directly to Library). Reapply the
+                // selected direction and mode to the actual destination fragment.
+                animateRestoredPhoneTab(navController, destinationId, phoneTabEnterAnimation)
+            }
+            navigated
         } catch (e: IllegalArgumentException) {
             Log.e("NavigationError", "Failed to navigate: ${e.message}")
             false
@@ -1188,6 +1518,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        lastSystemNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         app.initClient(this, ignoreSSL = false)
         @OptIn(UnsafeSSL::class)
         insecureApp.initClient(this, ignoreSSL = true)
@@ -1207,13 +1538,16 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         setNavigationBarColorCompat(R.attr.primaryGrayBackground)
         updateLocale()
         super.onCreate(savedInstanceState)
-        try {
-            if (isCastApiAvailable()) {
-                CastContext.getSharedInstance(this) { it.run() }
-                    .addOnSuccessListener { mSessionManager = it.sessionManager }
+        // Cast init is slow (Play Services cold start), defer it so startup stays fast.
+        ioSafe {
+            try {
+                if (isCastApiAvailable()) {
+                    CastContext.getSharedInstance(this@MainActivity) { it.run() }
+                        .addOnSuccessListener { mSessionManager = it.sessionManager }
+                }
+            } catch (t: Throwable) {
+                logError(t)
             }
-        } catch (t: Throwable) {
-            logError(t)
         }
 
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
@@ -1290,6 +1624,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             null
         }
 
+        updatePhoneNavigationSurroundingSurface()
         binding?.apply {
             fixSystemBarsPadding(
                 navView,
@@ -1305,13 +1640,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 padTop = false
             )
 
-            composeView.apply {
-                setContent {
-                    CloudStreamThemeAppSettings {
-                        MainActivityScreen.Content()
-                    }
-                }
-            }
+            /* The in-app GitHub updater UI was removed together with the update
+               settings, so nothing is composed into this holder anymore. */
         }
 
         // overscan
@@ -1339,19 +1669,34 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             }
         }
 
-        // Automatically enable jsdelivr if cant connect to raw.githubusercontent.com
-        if (this.getKey<Boolean>(getString(R.string.jsdelivr_proxy_key)) == null && isNetworkAvailable()) {
-            main {
-                if (checkGithubConnectivity()) {
-                    this.setKey(getString(R.string.jsdelivr_proxy_key), false)
-                } else {
-                    this.setKey(getString(R.string.jsdelivr_proxy_key), true)
-                    showSnackbar(
-                        this@MainActivity,
-                        R.string.jsdelivr_enabled,
-                        Snackbar.LENGTH_LONG,
-                        R.string.revert
-                    ) { setKey(getString(R.string.jsdelivr_proxy_key), false) }
+        // Keep the proxy toggle and repository requests in the same preference
+        // store. Migrate old installs without overwriting an explicit choice.
+        val proxyKey = getString(R.string.jsdelivr_proxy_key)
+        if (!settingsManager.contains(proxyKey)) {
+            getKey<Boolean>(proxyKey)?.let { oldValue ->
+                settingsManager.edit().putBoolean(proxyKey, oldValue).apply()
+            }
+        }
+        if (!settingsManager.contains(proxyKey) && isNetworkAvailable()) {
+            ioSafe {
+                val useProxy = !checkGithubConnectivity()
+                main {
+                    // The user may have chosen a value while the check was running.
+                    if (!settingsManager.contains(proxyKey)) {
+                        settingsManager.edit().putBoolean(proxyKey, useProxy).apply()
+                        this@MainActivity.setKey(proxyKey, useProxy)
+                        if (useProxy) {
+                            showSnackbar(
+                                this@MainActivity,
+                                R.string.jsdelivr_enabled,
+                                Snackbar.LENGTH_LONG,
+                                R.string.revert
+                            ) {
+                                settingsManager.edit().putBoolean(proxyKey, false).apply()
+                                setKey(proxyKey, false)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1686,6 +2031,15 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         navController.addOnDestinationChangedListener { _: NavController, navDestination: NavDestination, bundle: Bundle? ->
             // Intercept search and add a query
             updateNavBar(navDestination)
+            bottomTabIndex(navDestination)?.let { tabIndex ->
+                binding?.navHostFragment?.postDelayed({
+                    val current = navHostFragment.navController.currentDestination
+                    if (bottomTabIndex(current) == tabIndex) {
+                        binding?.navHostFragment?.let { captureBottomTabSnapshot(tabIndex, it) }
+                    }
+                }, 650L)
+            }
+            if (pendingSystemThemeRefresh) refreshViewsForSystemThemeWhenSafe()
             if (navDestination.matchDestination(R.id.navigation_search) && !nextSearchQuery.isNullOrBlank()) {
                 bundle?.apply {
                     this.putString(SearchFragment.SEARCH_QUERY, nextSearchQuery)
@@ -1715,14 +2069,75 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         binding?.navView?.apply {
             itemRippleColor = rippleColor
             itemActiveIndicatorColor = rippleColor
+            if (isLayout(PHONE)) {
+                // Keep the existing menu and navigation callbacks; only change the phone visuals.
+                isItemActiveIndicatorEnabled = false
+                // Use our pill-shaped state drawable only; a separate Material
+                // ripple/foreground can otherwise paint a rectangular highlight.
+                itemRippleColor = null
+                setBackgroundResource(R.drawable.mobile_nav_container)
+                setItemBackgroundResource(R.drawable.mobile_nav_pill)
+                itemIconTintList = androidx.appcompat.content.res.AppCompatResources.getColorStateList(
+                    this@MainActivity, R.color.mobile_nav_icon_tint
+                )
+            }
             setupWithNavController(navController)
+            if (isLayout(PHONE) && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                // Material can re-enable Android's rectangular default focus highlight
+                // when it rebuilds its item views. Clear it for each item subtree before
+                // drawing; the pill selector supplies bounded focus/press feedback.
+                fun disableRectangularFocus(view: android.view.View) {
+                    if (view.defaultFocusHighlightEnabled) view.defaultFocusHighlightEnabled = false
+                    if (view is android.view.ViewGroup) {
+                        for (index in 0 until view.childCount) disableRectangularFocus(view.getChildAt(index))
+                    }
+                }
+                viewTreeObserver.addOnPreDrawListener {
+                    (getChildAt(0) as? android.view.ViewGroup)?.let { menu ->
+                        for (index in 0 until menu.childCount) disableRectangularFocus(menu.getChildAt(index))
+                    }
+                    true
+                }
+            }
             setOnItemSelectedListener { item ->
                 onNavDestinationSelected(
                     item,
-                    navController
+                    navController,
+                    phoneBottomBar = true
                 )
             }
+            setOnItemReselectedListener { item ->
+                if (item.itemId == R.id.navigation_settings &&
+                    navController.currentDestination?.id != R.id.navigation_settings
+                ) {
+                    // Return to Settings rather than restoring its last subpage.
+                    returnToSettingsHome(navController)
+                }
+            }
 
+            if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                BottomTabDragController(
+                    bar = this,
+                    navController = navController,
+                    isEnabled = {
+                        PreferenceManager.getDefaultSharedPreferences(this@MainActivity)
+                            .getBoolean("bottom_navigation_live_drag", false)
+                    },
+                    animationMode = {
+                        val enabled = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O ||
+                            ValueAnimator.areAnimatorsEnabled()
+                        if (enabled) PreferenceManager.getDefaultSharedPreferences(this@MainActivity)
+                            .getString("bottom_navigation_animation", "spring") ?: "spring" else "off"
+                    },
+                    onDragProgress = { position -> updateBottomTabDragPreview(position) },
+                    onDragFinished = { committed -> finishBottomTabDragPreview(committed) },
+                    onSelected = { targetId ->
+                        val exists = menu.findItem(targetId) != null
+                        if (exists) bottomTabPreviewTarget = targetId
+                        exists
+                    },
+                )
+            }
         }
 
         binding?.navRailView?.apply {
@@ -1749,6 +2164,14 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     item,
                     navController
                 )
+            }
+            setOnItemReselectedListener { item ->
+                if (item.itemId == R.id.navigation_settings &&
+                    navController.currentDestination?.id != R.id.navigation_settings
+                ) {
+                    // Return to Settings rather than restoring its last subpage.
+                    returnToSettingsHome(navController)
+                }
             }
 
 
@@ -2033,17 +2456,10 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         }
 
         try {
-            if (getKey<Boolean>(HAS_DONE_SETUP_KEY, false) != true) {
+            // Do not override restored navigation or reopen Extensions on every
+            // launch merely because the user has no installed plugins.
+            if (savedInstanceState == null && getKey<Boolean>(HAS_DONE_SETUP_KEY, false) != true) {
                 navController.navigate(R.id.navigation_setup_language)
-                // If no plugins bring up extensions screen
-            } else if (PluginManager.getPluginsOnline().isEmpty()
-                && PluginManager.getPluginsLocal().isEmpty()
-//                && PREBUILT_REPOSITORIES.isNotEmpty()
-            ) {
-                navController.navigate(
-                    R.id.navigation_setup_extensions,
-                    SetupFragmentExtensions.newInstance(false)
-                )
             }
         } catch (e: Exception) {
             logError(e)

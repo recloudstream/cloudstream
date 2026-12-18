@@ -147,6 +147,32 @@
                 <data android:mimeType="application/x-bittorrent" />
             </intent-filter>-->
         </activity>
+        <!-- ============ App identity ============ -->
+        <!-- Netflix splash, shown before the normal entry point -->
+        <activity
+            android:name=".ui.player.NetflixSplashActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:exported="false"
+            android:theme="@style/NetflixBg" />
+
+        <!-- Single launcher identity: Netflix. There is no switcher anymore. -->
+        <activity-alias
+            android:name=".AliasNetflix"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_netflix"
+            android:label="@string/app_identity_netflix_name"
+            android:roundIcon="@mipmap/ic_launcher_netflix_round"
+            android:targetActivity=".ui.player.NetflixSplashActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- ========== End app identity ========== -->
+
         <!--
         android:launchMode="singleTask"
         is a bit experimental, it makes loading repositories from browser still stay on the same page
@@ -166,12 +192,7 @@
             android:name=".ui.account.AccountSelectActivity2"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
             android:exported="true">
-            <intent-filter android:exported="true">
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
+            <!-- The only launcher entry point is the AliasNetflix alias below. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

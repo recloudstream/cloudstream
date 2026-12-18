@@ -89,10 +89,17 @@ android {
         // so won't kill the configuration cache.
         if (System.getenv("SIGNING_KEY_ALIAS") != null) {
             create("prerelease") {
-                val tmpFilePath = System.getProperty("user.home") + "/work/_temp/keystore/"
-                val prereleaseStoreFile: File? = File(tmpFilePath).listFiles()?.first()
+                // CI puts the keystore in the runner temp dir, tests may use a local path.
+                val keystorePath = System.getenv("SIGNING_STORE_FILE")
+                val keystoreFile = when {
+                    keystorePath != null -> File(keystorePath)
+                        .takeIf { it.exists() }
+                    else -> File(System.getProperty("user.home") + "/work/_temp/keystore/")
+                        .listFiles()
+                        ?.firstOrNull()
+                }
 
-                storeFile = prereleaseStoreFile?.let { file(it) }
+                storeFile = keystoreFile?.let { file(it) }
                 storePassword = System.getenv("SIGNING_STORE_PASSWORD")
                 keyAlias = System.getenv("SIGNING_KEY_ALIAS")
                 keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
@@ -140,13 +147,23 @@ android {
             "\"" + (System.getenv("ANILIST_KEY") ?: localProperties["anilist.key"]) + "\""
         )
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // The deliverable for this branch is an arm64-v8a-only APK.
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
     }
 
     buildTypes {
         release {
             isDebuggable = false
+            // Match the official release: downloaded extensions can depend on
+            // host and library code that a shrinker cannot see at build time.
             isMinifyEnabled = false
             isShrinkResources = false
+            // Sign stable release builds too, otherwise the APK is unsigned and
+            // Android rejects it with "app appears to be invalid".
+            signingConfigs.findByName("prerelease")?.let { signingConfig = it }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -215,6 +232,9 @@ android {
 }
 
 dependencies {
+    // Netflix-style splash animation (Lottie)
+    implementation("com.airbnb.android:lottie:6.6.2")
+
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.json)
@@ -293,9 +313,6 @@ dependencies {
     implementation(libs.bundles.compose)
     implementation(libs.activity.compose)
     implementation(libs.kotlinx.io.core) // Logcat parser
-
-    // Subtitle styling
-    implementation(libs.libass)
 
     implementation(project(":library"))
     implementation(project(":shared"))

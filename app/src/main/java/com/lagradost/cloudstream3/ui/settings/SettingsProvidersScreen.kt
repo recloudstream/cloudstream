@@ -75,8 +75,8 @@ object SettingsProvidersScreen : SearchableSettings {
             preference = settings.provider.displayDubSub,
             entries = mapOf(
                 DubStatus.None.name to stringResource(R.string.none),
-                DubStatus.Dubbed.name to stringResource(R.string.app_dubbed_text),
-                DubStatus.Subbed.name to stringResource(R.string.app_subbed_text),
+                DubStatus.Dubbed.name to stringResource(R.string.settings_dubbed_anime),
+                DubStatus.Subbed.name to stringResource(R.string.settings_subbed_anime),
             )
         ), Preference.PreferenceItem.TextPreference(
             title = stringResource(R.string.test_extensions),

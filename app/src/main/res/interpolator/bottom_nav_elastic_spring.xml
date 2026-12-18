@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Damped spring-like curve: gentle overshoot, then a small settling motion. -->
+<pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:pathData="M 0,0 C 0.12,0 0.20,1.13 0.43,1.13 C 0.56,1.13 0.58,0.98 0.72,0.98 C 0.83,0.98 0.88,1 1,1" />

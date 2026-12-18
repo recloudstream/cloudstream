@@ -185,7 +185,31 @@ class HomeParentItemAdapterPreview(
                             DataStoreHelper.deleteAllResumeStateIds()
                             viewModel.reloadStored()
                         }
-                        show().setDefaultFocus()
+                        val dialog = show()
+                        if (isLayout(com.lagradost.cloudstream3.ui.settings.Globals.PHONE) &&
+                            !isLayout(TV or EMULATOR)) {
+                            dialog.window?.setBackgroundDrawableResource(R.drawable.phone_search_provider_dialog_background)
+                            val density = context.resources.displayMetrics.density
+                            listOf(android.content.DialogInterface.BUTTON_POSITIVE to true,
+                                android.content.DialogInterface.BUTTON_NEGATIVE to false).forEach { (which, positive) ->
+                                val button = dialog.getButton(which)
+                                val fill = com.google.android.material.color.MaterialColors.getColor(button,
+                                    if (positive) R.attr.textColor else R.attr.iconGrayBackground)
+                                val foreground = com.google.android.material.color.MaterialColors.getColor(button,
+                                    if (positive) R.attr.iconGrayBackground else R.attr.textColor)
+                                val pill = android.graphics.drawable.GradientDrawable().apply {
+                                    setColor(fill)
+                                    cornerRadius = 30f * density
+                                    if (!positive) setStroke(density.toInt().coerceAtLeast(1),
+                                        com.google.android.material.color.MaterialColors.getColor(button, R.attr.roundedSurfaceOutline))
+                                }
+                                button.backgroundTintList = null
+                                button.background = android.graphics.drawable.RippleDrawable(
+                                    android.content.res.ColorStateList.valueOf(foreground and 0x00ffffff or 0x33000000), pill, null)
+                                button.setTextColor(foreground)
+                            }
+                        }
+                        dialog.setDefaultFocus()
                     }
                 } catch (t: Throwable) {
                     // This may throw a formatting error
@@ -499,10 +523,8 @@ class HomeParentItemAdapterPreview(
 
         private val toggleList = listOf<Pair<Chip, WatchType>>(
             Pair(itemView.findViewById(R.id.home_type_watching_btt), WatchType.WATCHING),
-            Pair(itemView.findViewById(R.id.home_type_completed_btt), WatchType.COMPLETED),
-            Pair(itemView.findViewById(R.id.home_type_dropped_btt), WatchType.DROPPED),
-            Pair(itemView.findViewById(R.id.home_type_on_hold_btt), WatchType.ONHOLD),
             Pair(itemView.findViewById(R.id.home_plan_to_watch_btt), WatchType.PLANTOWATCH),
+            Pair(itemView.findViewById(R.id.home_type_completed_btt), WatchType.COMPLETED),
         )
 
         private val toggleListHolder: ChipGroup? = itemView.findViewById(R.id.home_type_holder)
@@ -530,6 +552,7 @@ class HomeParentItemAdapterPreview(
             fixPaddingStatusbarMargin(topPadding)
 
             for ((chip, watch) in toggleList) {
+                com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyRoundedChip(chip)
                 chip.isChecked = false
                 chip.setOnCheckedChangeListener { _, isChecked ->
                     if (isChecked) {
@@ -640,6 +663,15 @@ class HomeParentItemAdapterPreview(
             }
 
             (binding as? FragmentHomeHeadBinding)?.apply {
+                // Home search sits over the existing poster: keep it transparent in
+                // both states and use legible light text/icons over the image.
+                homeSearch.background = null
+                homeSearch.findViewById<android.widget.TextView>(androidx.appcompat.R.id.search_src_text)?.apply {
+                    setTextColor(android.graphics.Color.WHITE)
+                    setHintTextColor(android.graphics.Color.LTGRAY)
+                }
+                homeSearch.findViewById<ImageView>(androidx.appcompat.R.id.search_close_btn)
+                    ?.imageTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
                 homeSearch.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
                     override fun onQueryTextSubmit(query: String): Boolean {
                         viewModel.queryTextSubmit(query)

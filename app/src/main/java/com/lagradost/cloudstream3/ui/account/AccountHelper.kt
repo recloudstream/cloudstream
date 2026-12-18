@@ -55,11 +55,14 @@ object AccountHelper {
         accountDeleteCallback: (DataStoreHelper.Account) -> Unit
     ) {
         val binding = AccountEditDialogBinding.inflate(LayoutInflater.from(context), null, false)
+        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyActions(binding.root)
+        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyFields(binding.root)
         val builder = AlertDialog.Builder(context, R.style.AlertDialogCustom)
             .setView(binding.root)
 
         var currentEditAccount = account
         val dialog = builder.show()
+        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyDialogWindow(dialog)
         binding.accountImageHolder.requestFocus()
 
         if (!isLayout(TV or EMULATOR)) {
@@ -179,9 +182,12 @@ object AccountHelper {
         binding.editProfilePhotoButtonHolder.setOnClickListener {
             val builder = AlertDialog.Builder(context, R.style.AlertDialogCustom)
             val sheetBinding = BottomInputDialogBinding.inflate(LayoutInflater.from(context))
+            com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyActions(sheetBinding.root)
+            com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyFields(sheetBinding.root)
             builder.setView(sheetBinding.root)
             val dialog = builder.create()
             dialog.show()
+            com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyDialogWindow(dialog)
 
             sheetBinding.apply {
                 text1.text = context.getString(R.string.edit_profile_image_title)
@@ -248,6 +254,7 @@ object AccountHelper {
         }
 
         val binding = LockPinDialogBinding.inflate(LayoutInflater.from(context))
+        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyFields(binding.root)
 
         val isPinSet = currentPin != null
         val isNewPin = editAccount && !isPinSet

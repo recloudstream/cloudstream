@@ -521,14 +521,16 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         )
 
         val binding = SubtitleOffsetBinding.inflate(LayoutInflater.from(ctx), null, false)
+        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyActions(binding.root)
+        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyFields(binding.root)
 
         // Use dialog as opposed to alertdialog to get fullscreen
         val dialog = Dialog(ctx, R.style.DialogFullscreenPlayer).apply {
             setContentView(binding.root)
         }
         this.selectSubtitlesDialog = dialog
-        dialog.show()
 
+        dialog.show()
         val isPortrait =
             ctx.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         fixSystemBarsPadding(binding.root, fixIme = isPortrait)
@@ -638,6 +640,21 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         }
     }
 
+    private fun applyCompactPhonePlayerDialog(dialog: Dialog, content: View) {
+        if (!isLayout(PHONE) || isLayout(TV or EMULATOR)) return
+        val density = content.resources.displayMetrics.density
+        val availableWidth = content.resources.displayMetrics.widthPixels - (32f * density).toInt()
+        val width = minOf((440f * density).toInt(), availableWidth).coerceAtLeast(1)
+        content.layoutParams = content.layoutParams.apply {
+            this.width = width
+            height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+        dialog.window?.apply {
+            setBackgroundDrawableResource(R.drawable.phone_stream_dialog_background)
+            setLayout(width, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+    }
+
     @SuppressLint("SetTextI18n")
     fun updateSpeedDialogBinding(binding: SpeedDialogBinding) {
         val speed = player.getPlaybackSpeed()
@@ -710,7 +727,9 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         builder.setOnDismissListener(dismiss)
         val dialog = builder.create()
         this.selectSpeedDialog = dialog
+
         dialog.show()
+        applyCompactPhonePlayerDialog(dialog, binding.root)
         //}
     }
 
@@ -961,6 +980,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         }
 
         dialog.show()
+        applyCompactPhonePlayerDialog(dialog, binding.root)
     }
 
     private fun saveCompressorSettings(c: DynamicRangeCompressor) {
@@ -1391,6 +1411,21 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         // (brightness overlay is now injected by PlayerView.initialize())
         playerBinding =
             PlayerCustomLayoutBinding.bind(binding.root.findViewById(R.id.player_holder))
+        if (isLayout(PHONE)) {
+            playerBinding?.skipChapterButton?.cornerRadius = (30 * resources.displayMetrics.density).toInt()
+        }
+        if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            // Round only the existing bottom controls and their ripple masks;
+            // keep their dimensions, padding, colors and click actions intact.
+            playerBinding?.apply {
+                val radius = (30 * resources.displayMetrics.density).toInt()
+                listOf(
+                    playerLock, playerRotateBtt, playerResizeBtt, playerSpeedBtt,
+                    playerSubtitleOffsetBtt, playerSourcesBtt, playerTracksBtt,
+                    playerCompressorBtt, playerSkipOp, playerSkipEpisode
+                ).forEach { it.cornerRadius = radius }
+            }
+        }
 
         super.onBindingCreated(binding, savedInstanceState)
 

@@ -1,10 +1,6 @@
 package com.lagradost.cloudstream3.ui.search
 
-import android.app.Activity
-import android.content.Intent
 import android.content.DialogInterface
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -22,12 +18,10 @@ import androidx.fragment.app.activityViewModels
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.doOnLayout
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
-import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
+import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.AllLanguagesName
 import com.lagradost.cloudstream3.AnimeSearchResponse
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.removeKey
@@ -41,7 +35,7 @@ import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.databinding.FragmentSearchBinding
-import com.lagradost.cloudstream3.databinding.HomeSelectMainpageBinding
+import com.lagradost.cloudstream3.databinding.TvtypesChipsScrollBinding
 import com.lagradost.cloudstream3.mvvm.Resource
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.observe
@@ -49,10 +43,8 @@ import com.lagradost.cloudstream3.ui.APIRepository
 import com.lagradost.cloudstream3.ui.BaseAdapter
 import com.lagradost.cloudstream3.ui.BaseFragment
 import com.lagradost.cloudstream3.ui.home.HomeFragment
-import com.lagradost.cloudstream3.ui.home.HomeFragment.Companion.bindChips
 import com.lagradost.cloudstream3.ui.home.HomeFragment.Companion.currentSpan
 import com.lagradost.cloudstream3.ui.home.HomeFragment.Companion.loadHomepageList
-import com.lagradost.cloudstream3.ui.home.HomeFragment.Companion.updateChips
 import com.lagradost.cloudstream3.ui.home.HomeViewModel
 import com.lagradost.cloudstream3.ui.home.ParentItemAdapter
 import com.lagradost.cloudstream3.ui.result.FOCUS_SELF
@@ -63,10 +55,8 @@ import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
 import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.isLandscape
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
-import com.lagradost.cloudstream3.utils.AppContextUtils.filterProviderByPreferredMedia
 import com.lagradost.cloudstream3.utils.AppContextUtils.filterSearchResultByFilmQuality
 import com.lagradost.cloudstream3.utils.AppContextUtils.getApiProviderLangSettings
-import com.lagradost.cloudstream3.utils.AppContextUtils.getApiSettings
 import com.lagradost.cloudstream3.utils.AppContextUtils.ownHide
 import com.lagradost.cloudstream3.utils.AppContextUtils.ownShow
 import com.lagradost.cloudstream3.utils.AppContextUtils.setDefaultFocus
@@ -81,7 +71,6 @@ import com.lagradost.cloudstream3.utils.UIHelper.dismissSafe
 import com.lagradost.cloudstream3.utils.UIHelper.fixSystemBarsPadding
 import com.lagradost.cloudstream3.utils.UIHelper.getSpanCount
 import com.lagradost.cloudstream3.utils.UIHelper.hideKeyboard
-import java.util.Locale
 import java.util.concurrent.locks.ReentrantLock
 
 class SearchFragment : BaseFragment<FragmentSearchBinding>(
@@ -112,18 +101,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
     private val searchViewModel: SearchViewModel by activityViewModels()
     private var bottomSheetDialog: BottomSheetDialog? = null
-
-    private val speechRecognizerLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-                val data: Intent? = result.data
-                val matches = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                if (!matches.isNullOrEmpty()) {
-                    val recognizedText = matches[0]
-                    binding?.mainSearch?.setQuery(recognizedText, true)
-                }
-            }
-        }
+    private var previousSoftInputMode: Int? = null
 
     override fun pickLayout(): Int? =
         if (isLayout(TV or EMULATOR)) R.layout.fragment_search_tv else R.layout.fragment_search
@@ -133,9 +111,18 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View? {
-        activity?.window?.setSoftInputMode(
-            WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
-        )
+        activity?.window?.let { window ->
+            if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                previousSoftInputMode = window.attributes.softInputMode
+                // Preserve adjustment flags while changing only the initial keyboard state.
+                val mode = (window.attributes.softInputMode and
+                    WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE.inv()) or
+                    WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+                window.setSoftInputMode(mode)
+            } else {
+                window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            }
+        }
         bottomSheetDialog?.ownShow()
         return super.onCreateView(inflater, container, savedInstanceState)
     }
@@ -144,11 +131,20 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         hideKeyboard()
         bottomSheetDialog?.ownHide()
         activity?.detachBackPressedCallback("SearchFragment")
+        previousSoftInputMode?.let { activity?.window?.setSoftInputMode(it) }
+        previousSoftInputMode = null
         super.onDestroyView()
     }
 
     override fun onResume() {
         super.onResume()
+        if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            // A restored SearchView must not keep its cursor when returning to the tab.
+            binding?.searchRoot?.apply {
+                isFocusableInTouchMode = true
+                requestFocus()
+            }
+        }
         searchViewModel.clearSuggestions()
         afterPluginsLoadedEvent += ::reloadRepos
     }
@@ -161,62 +157,46 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
     var selectedSearchTypes = mutableListOf<TvType>()
     var selectedApis = mutableSetOf<String>()
 
-    /**
-     * Will filter all providers by preferred media and selectedSearchTypes.
-     * If that results in no available providers then only filter
-     * providers by preferred media
-     **/
-    fun search(query: String?) {
-        if (query == null) return
-        searchViewModel.clearSuggestions()
-        // don't resume state from prev search
-        (binding?.searchMasterRecycler?.adapter as? BaseAdapter<*, *>)?.clearState()
-        context?.let { ctx ->
-            val default = enumValues<TvType>().sorted().filter { it != TvType.NSFW }
-                .map { it.ordinal.toString() }.toSet()
-            val preferredTypes = (PreferenceManager.getDefaultSharedPreferences(ctx)
-                .getStringSet(this.getString(R.string.prefer_media_type_key), default)
-                ?.ifEmpty { default } ?: default)
-                .mapNotNull { it.toIntOrNull() ?: return@mapNotNull null }
-
-            val settings = ctx.getApiSettings()
-
-            val notFilteredBySelectedTypes = selectedApis.filter { name ->
-                settings.contains(name)
-            }.map { name ->
-                name to getApiFromNameNull(name)?.supportedTypes
-            }.filter { (_, types) ->
-                types?.any { preferredTypes.contains(it.ordinal) } == true
-            }
-
-            searchViewModel.searchAndCancel(
-                query = query,
-                providersActive = notFilteredBySelectedTypes.filter { (_, types) ->
-                    types?.any { selectedSearchTypes.contains(it) } == true
-                }.ifEmpty { notFilteredBySelectedTypes }.map { it.first }.toSet()
-            )
-        }
+    // Type chips only affect the displayed phone results. An empty selection means all types.
+    private fun List<SearchResponse>.filterPhoneSearchTypes(): List<SearchResponse> {
+        if (!isLayout(PHONE) || selectedSearchTypes.isEmpty()) return this
+        return filter { it.type in selectedSearchTypes || (it.type == null && TvType.Others in selectedSearchTypes) }
     }
 
-    // Null if defined as a variable
-    // This needs to be run after view created
+    private fun HomeViewModel.ExpandableHomepageList.filterPhoneSearchTypes() = copy(
+        list = list.copy(list = list.list.filterPhoneSearchTypes())
+    )
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList("search_media_types", ArrayList(selectedSearchTypes.map { it.name }))
+    }
+
+    /** Search the providers explicitly selected in the filter. An empty saved
+     * selection is the existing app convention for all available providers. */
+    fun search(query: String?) {
+        if (query.isNullOrBlank()) return
+        searchViewModel.clearSuggestions()
+        (binding?.searchMasterRecycler?.adapter as? BaseAdapter<*, *>)?.clearState()
+        val providers = if (isLayout(PHONE)) {
+            APIHolder.apis.withLock {
+                APIHolder.apis.filter { api ->
+                    (selectedApis.isEmpty() || api.name in selectedApis) &&
+                        (selectedSearchTypes.isEmpty() || api.supportedTypes.any { it in selectedSearchTypes })
+                }.map { it.name }.toSet()
+            }
+        } else selectedApis.toSet()
+        // An empty provider set means "all" in SearchViewModel, so never pass
+        // it when the phone filter explicitly selects no matching provider.
+        if (isLayout(PHONE) && providers.isEmpty()) {
+            showToast(R.string.search_select_one_provider)
+            return
+        }
+        searchViewModel.searchAndCancel(query.trim(), providersActive = providers)
+    }
 
     private fun reloadRepos(success: Boolean = false) = main {
         searchViewModel.reloadRepos()
-        context?.filterProviderByPreferredMedia()?.let { validAPIs ->
-            bindChips(
-                binding?.tvtypesChipsScroll?.tvtypesChips,
-                selectedSearchTypes,
-                validAPIs.flatMap { api -> api.supportedTypes }.distinct()
-            ) { list ->
-                if (selectedSearchTypes.toSet() != list.toSet()) {
-                    DataStoreHelper.searchPreferenceTags = list
-                    selectedSearchTypes.clear()
-                    selectedSearchTypes.addAll(list)
-                    search(binding?.mainSearch?.query?.toString())
-                }
-            }
-        }
     }
 
     override fun fixLayout(view: View) {
@@ -236,7 +216,16 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         binding: FragmentSearchBinding,
         savedInstanceState: Bundle?
     ) {
+        if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            // Take initial focus before SearchView can focus its editable text.
+            binding.searchRoot.isFocusableInTouchMode = true
+            binding.searchRoot.requestFocus()
+        }
         reloadRepos()
+        savedInstanceState?.getStringArrayList("search_media_types")?.let { saved ->
+            selectedSearchTypes.clear()
+            selectedSearchTypes.addAll(saved.mapNotNull { name -> TvType.entries.find { it.name == name } })
+        }
         binding.apply {
             val adapter =
                 SearchAdapter(
@@ -252,158 +241,191 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             searchLoadingBar.alpha = 0f
         }
 
-        binding.voiceSearch.setOnClickListener { searchView ->
-            searchView?.context?.let { ctx ->
-                try {
-                    if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
-                        showToast(R.string.speech_recognition_unavailable)
-                    } else {
-                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(
-                                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-                            )
-                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                            putExtra(
-                                RecognizerIntent.EXTRA_PROMPT,
-                                ctx.getString(R.string.begin_speaking)
-                            )
-                        }
-                        speechRecognizerLauncher.launch(intent)
-                    }
-                } catch (_: Throwable) {
-                    // launch may throw
-                    showToast(R.string.speech_recognition_unavailable)
-                }
+        // Phone-only Search color experiment. Match the Library search field's
+        // surface and keep the page black in dark themes and white in light themes.
+        if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            val background = com.google.android.material.color.MaterialColors.getColor(
+                binding.searchRoot, R.attr.primaryBlackBackground
+            )
+            val pageColor = if (androidx.core.graphics.ColorUtils.calculateLuminance(background) > 0.5) {
+                android.graphics.Color.WHITE
+            } else {
+                android.graphics.Color.BLACK
             }
+            binding.searchRoot.setBackgroundColor(pageColor)
+            binding.searchHeaderBackground.setBackgroundColor(pageColor)
+            binding.searchHistoryRecycler.setBackgroundColor(pageColor)
+            binding.searchMasterRecycler.setBackgroundColor(pageColor)
+            binding.searchAutofitResults.setBackgroundColor(pageColor)
+            binding.searchPill.setBackgroundResource(R.drawable.phone_search_experiment_field)
         }
 
         val searchExitIcon =
             binding.mainSearch.findViewById<ImageView>(androidx.appcompat.R.id.search_close_btn)
 
+        if (isLayout(PHONE)) {
+            // The filter and field use the same Library search surface on phone.
+            binding.searchFilterButton.setBackgroundResource(
+                if (!isLayout(TV or EMULATOR)) R.drawable.phone_search_filter_inside
+                else R.drawable.search_filter_circle
+            )
+            if (!isLayout(TV or EMULATOR)) {
+                // Setting an inset background can replace ImageView padding; restore it
+                // so the 20dp icon remains centered inside the 38dp visible circle.
+                val iconPadding = (14 * binding.searchFilterButton.resources.displayMetrics.density + 0.5f).toInt()
+                binding.searchFilterButton.setPadding(iconPadding, iconPadding, iconPadding, iconPadding)
+            }
+            // SearchView's own style can inherit dark-theme defaults. Resolve colors
+            // against the screen theme instead so day and night remain legible.
+            val textColor = com.google.android.material.color.MaterialColors.getColor(binding.searchRoot, R.attr.textColor)
+            val hintColor = com.google.android.material.color.MaterialColors.getColor(binding.searchRoot, R.attr.grayTextColor)
+            binding.mainSearch.findViewById<TextView>(androidx.appcompat.R.id.search_src_text)?.apply {
+                setTextColor(textColor)
+                setHintTextColor(hintColor)
+            }
+            searchExitIcon?.imageTintList = android.content.res.ColorStateList.valueOf(textColor)
+        }
+
         selectedApis = DataStoreHelper.searchPreferenceProviders.toMutableSet()
 
-        binding.searchFilter.setOnClickListener { searchView ->
-            searchView?.context?.let { ctx ->
-                val validAPIs = ctx.filterProviderByPreferredMedia(hasHomePageIsRequired = false)
-                var currentValidApis = listOf<MainAPI>()
-                val currentSelectedApis = if (selectedApis.isEmpty()) validAPIs.map { it.name }
-                    .toMutableSet() else selectedApis
+        // The search icon submits the typed query; typing still fetches suggestions.
+        binding.searchSubmitButton.setOnClickListener {
+            val query = binding.mainSearch.query.toString().trim()
+            if (query.isNotEmpty()) binding.mainSearch.setQuery(query, true)
+        }
 
-                val builder =
-                    BottomSheetDialog(ctx)
+        // Show loaded providers independently of the global media-type filter.
+        // Edits stay local until Apply, and do not start a search automatically.
+        binding.searchFilterButton.setOnClickListener { filterView ->
+            val ctx = filterView.context
+            val providers = APIHolder.apis.withLock { APIHolder.apis.toList() }
+                .distinctBy { it.name }.sortedBy { it.name.lowercase() }
+            val available = providers.map { it.name }.toSet()
+            val selected = selectedApis.intersect(available).toMutableSet()
+            if (selectedApis.isEmpty() || selected.isEmpty()) selected.addAll(available)
 
-                builder.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-
-                val selectMainpageBinding: HomeSelectMainpageBinding =
-                    HomeSelectMainpageBinding.inflate(
-                        builder.layoutInflater,
-                        null,
-                        false
-                    )
-                builder.setContentView(selectMainpageBinding.root)
-                builder.show()
-                builder.let { dialog ->
-                    val previousSelectedApis = selectedApis.toSet()
-                    val previousSelectedSearchTypes = selectedSearchTypes.toSet()
-
-                    val isMultiLang = ctx.getApiProviderLangSettings().let { set ->
-                        set.size > 1 || set.contains(AllLanguagesName)
+            val content = LayoutInflater.from(ctx).inflate(R.layout.search_provider_dialog, null)
+            if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                // Keep the row surface unchanged; only contrast the dialog behind it.
+                val start = content.paddingStart
+                val top = content.paddingTop
+                val end = content.paddingEnd
+                val bottom = content.paddingBottom
+                content.setBackgroundResource(R.drawable.phone_search_provider_dialog_background)
+                content.setPaddingRelative(start, top, end, bottom)
+            }
+            com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyActions(content)
+            if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                val density = content.resources.displayMetrics.density
+                fun dp(value: Int) = (value * density + 0.5f).toInt()
+                for (id in intArrayOf(R.id.provider_cancel, R.id.provider_apply)) {
+                    content.findViewById<MaterialButton>(id).apply {
+                        // 38dp pill inside a 48dp touch target, matching the compact phone dialogs.
+                        layoutParams = layoutParams.apply { height = dp(48) }
+                        minHeight = 0
+                        minimumHeight = 0
+                        minWidth = dp(72)
+                        minimumWidth = dp(72)
+                        insetTop = dp(5)
+                        insetBottom = dp(5)
+                        setPaddingRelative(dp(16), 0, dp(16), 0)
+                        textSize = 14f
+                        letterSpacing = 0f
                     }
-
-                    val cancelBtt = dialog.findViewById<MaterialButton>(R.id.cancel_btt)
-                    val applyBtt = dialog.findViewById<MaterialButton>(R.id.apply_btt)
-
-                    val listView = dialog.findViewById<ListView>(R.id.listview1)
-                    val arrayAdapter = ArrayAdapter<String>(ctx, R.layout.sort_bottom_single_choice)
-                    listView?.adapter = arrayAdapter
-                    listView?.choiceMode = AbsListView.CHOICE_MODE_MULTIPLE
-
-                    listView?.setOnItemClickListener { _, _, i, _ ->
-                        if (currentValidApis.isNotEmpty()) {
-                            val api = currentValidApis[i].name
-                            if (currentSelectedApis.contains(api)) {
-                                listView.setItemChecked(i, false)
-                                currentSelectedApis -= api
-                            } else {
-                                listView.setItemChecked(i, true)
-                                currentSelectedApis += api
-                            }
-                        }
-                    }
-
-                    fun updateList(types: List<TvType>) {
-                        DataStoreHelper.searchPreferenceTags = types
-
-                        arrayAdapter.clear()
-                        currentValidApis = validAPIs.filter { api ->
-                            api.supportedTypes.any {
-                                types.contains(it)
-                            }
-                        }.sortedBy { it.name.lowercase() }
-
-                        val names = currentValidApis.map {
-                            if (isMultiLang) "${
-                                SubtitleHelper.getFlagFromIso(
-                                    it.lang
-                                )?.plus(" ") ?: ""
-                            }${it.name}" else it.name
-                        }
-                        for ((index, api) in currentValidApis.map { it.name }.withIndex()) {
-                            listView?.setItemChecked(index, currentSelectedApis.contains(api))
-                        }
-
-                        //arrayAdapter.notifyDataSetChanged()
-                        arrayAdapter.addAll(names)
-                        arrayAdapter.notifyDataSetChanged()
-                    }
-
-                    bindChips(
-                        selectMainpageBinding.tvtypesChipsScroll.tvtypesChips,
-                        selectedSearchTypes,
-                        validAPIs.flatMap { api -> api.supportedTypes }.distinct()
-                    ) { list ->
-                        updateList(list)
-
-                        // refresh selected chips in main chips
-                        if (selectedSearchTypes.toSet() != list.toSet()) {
-                            selectedSearchTypes.clear()
-                            selectedSearchTypes.addAll(list)
-                            updateChips(
-                                binding.tvtypesChipsScroll.tvtypesChips,
-                                selectedSearchTypes
-                            )
-
-                        }
-                    }
-
-
-                    cancelBtt?.setOnClickListener {
-                        dialog.dismissSafe()
-                    }
-
-                    cancelBtt?.setOnClickListener {
-                        dialog.dismissSafe()
-                    }
-
-                    applyBtt?.setOnClickListener {
-                        //if (currentApiName != selectedApiName) {
-                        //    currentApiName?.let(callback)
-                        //}
-                        dialog.dismissSafe()
-                    }
-
-                    dialog.setOnDismissListener {
-                        DataStoreHelper.searchPreferenceProviders = currentSelectedApis.toList()
-                        selectedApis = currentSelectedApis
-
-                        // run search when dialog is close
-                        if (previousSelectedApis != selectedApis.toSet() || previousSelectedSearchTypes != selectedSearchTypes.toSet()) {
-                            search(binding.mainSearch.query.toString())
-                        }
-                    }
-                    updateList(selectedSearchTypes.toList())
                 }
+                content.findViewById<MaterialButton>(R.id.provider_cancel).apply {
+                    strokeWidth = resources.displayMetrics.density.toInt().coerceAtLeast(1)
+                    strokeColor = android.content.res.ColorStateList.valueOf(
+                        com.google.android.material.color.MaterialColors.getColor(this, R.attr.roundedSurfaceOutline)
+                    )
+                }
+            }
+            val list = content.findViewById<ListView>(R.id.provider_list)
+            // Keep action buttons outside the scrollable provider list, even for long lists.
+            val height = (ctx.resources.displayMetrics.heightPixels * 0.65f).toInt()
+            content.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height)
+            val dialog = AlertDialog.Builder(ctx).setView(content).create()
+            val multiLanguage = ctx.getApiProviderLangSettings().let {
+                it.size > 1 || it.contains(AllLanguagesName)
+            }
+            var draftTypes = selectedSearchTypes.toList()
+            val chips = TvtypesChipsScrollBinding.bind(content.findViewById(R.id.provider_types))
+            val group = chips.tvtypesChips.homeSelectGroup
+            val phone = isLayout(PHONE)
+            if (phone) {
+                chips.root.visibility = View.VISIBLE
+                group.isSingleLine = true
+                group.removeView(chips.tvtypesChips.homeSelectLivestreams)
+                group.addView(chips.tvtypesChips.homeSelectLivestreams, 2)
+                val radius = 30f * ctx.resources.displayMetrics.density
+                for (index in 0 until group.childCount) {
+                    (group.getChildAt(index) as? com.google.android.material.chip.Chip)?.let { chip ->
+                        chip.shapeAppearanceModel = chip.shapeAppearanceModel.toBuilder()
+                            .setAllCornerSizes(radius).build()
+                        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyChipOutline(chip)
+                    }
+                }
+            }
+            var visibleProviders = providers
+            fun updateProviders() {
+                visibleProviders = if (!phone || draftTypes.isEmpty()) providers else providers.filter { api ->
+                    api.supportedTypes.any { it in draftTypes }
+                }
+                val labels = visibleProviders.map { provider ->
+                    val flag = if (multiLanguage) SubtitleHelper.getFlagFromIso(provider.lang)?.plus(" ") ?: "" else ""
+                    flag + provider.name
+                }
+                val choiceLayout = if (phone && !isLayout(TV or EMULATOR)) {
+                    R.layout.search_provider_choice_phone
+                } else {
+                    R.layout.search_provider_choice
+                }
+                list.adapter = ArrayAdapter(ctx, choiceLayout, labels)
+                visibleProviders.forEachIndexed { index, provider ->
+                    list.setItemChecked(index, provider.name in selected)
+                }
+            }
+            list.choiceMode = AbsListView.CHOICE_MODE_MULTIPLE
+            list.divider = null
+            list.dividerHeight = (8 * ctx.resources.displayMetrics.density).toInt()
+            updateProviders()
+            if (phone) HomeFragment.bindChips(chips.tvtypesChips, draftTypes, TvType.entries.toList()) { types ->
+                draftTypes = types.toList()
+                updateProviders()
+            }
+            list.setOnItemClickListener { _, _, index, _ ->
+                val name = visibleProviders.getOrNull(index)?.name ?: return@setOnItemClickListener
+                if (!selected.add(name)) selected.remove(name)
+                list.setItemChecked(index, name in selected)
+            }
+            content.findViewById<MaterialButton>(R.id.provider_cancel).setOnClickListener {
+                dialog.dismiss()
+            }
+            content.findViewById<MaterialButton>(R.id.provider_apply).setOnClickListener {
+                if (providers.isNotEmpty() && visibleProviders.none { it.name in selected }) {
+                    showToast(R.string.search_select_one_provider)
+                } else {
+                    selectedApis = selected.toMutableSet()
+                    DataStoreHelper.searchPreferenceProviders = selected.toList()
+                    if (phone) {
+                        selectedSearchTypes = draftTypes.toMutableList()
+                        DataStoreHelper.searchPreferenceTags = draftTypes
+                    }
+                    dialog.dismiss()
+                }
+            }
+
+            dialog.show()
+            dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+            dialog.window?.setLayout(
+                (ctx.resources.displayMetrics.widthPixels * 0.9f).toInt(),
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            // AlertDialog's container may override the inflated root's layout params.
+            content.layoutParams = content.layoutParams.apply { this.height = height }
+            if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                // Use the same reduced-radius, low-memory phone backdrop treatment as Home.
+                dialog.window?.let { com.lagradost.cloudstream4.compose.PhoneDialogBlur.apply(it, ctx) }
             }
         }
 
@@ -411,18 +433,40 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         val isAdvancedSearch = settingsManager?.getBoolean("advanced_search", true) ?: true
         val isSearchSuggestionsEnabled = settingsManager?.getBoolean("search_suggestions_enabled", true) ?: true
 
-        selectedSearchTypes = DataStoreHelper.searchPreferenceTags.toMutableList()
+        if (savedInstanceState == null) selectedSearchTypes = DataStoreHelper.searchPreferenceTags.toMutableList()
 
-        if (!isLayout(PHONE)) {
-            binding.searchFilter.isFocusable = true
-            binding.searchFilter.isFocusableInTouchMode = true
-        }
-
-        // Hide suggestions when search view loses focus (phone only)
+        // Expand the search pill on focus, like Library's search field. On
+        // phones, suggestions remain available when the keyboard is dismissed.
         if (isLayout(PHONE)) {
+            var focusAnimator: android.animation.ValueAnimator? = null
             binding.mainSearch.setOnQueryTextFocusChangeListener { _, hasFocus ->
-                if (!hasFocus) {
-                    searchViewModel.clearSuggestions()
+                if (!hasFocus && isLayout(TV or EMULATOR)) searchViewModel.clearSuggestions()
+                if (!isLayout(TV or EMULATOR)) {
+                    val pill = binding.searchPill
+                    val density = pill.resources.displayMetrics.density
+                    val params = pill.layoutParams as android.widget.LinearLayout.LayoutParams
+                    val start = params.marginStart
+                    val end = params.marginEnd
+                    val targetStart = ((if (hasFocus) 4 else 16) * density).toInt()
+                    val targetEnd = ((if (hasFocus) 4 else 16) * density).toInt()
+                    focusAnimator?.cancel()
+                    val enabled = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O ||
+                        android.animation.ValueAnimator.areAnimatorsEnabled()
+                    fun applyMargins(fraction: Float) {
+                        params.marginStart = (start + (targetStart - start) * fraction).toInt()
+                        params.marginEnd = (end + (targetEnd - end) * fraction).toInt()
+                        pill.layoutParams = params
+                    }
+                    if (!enabled) {
+                        applyMargins(1f)
+                    } else {
+                        focusAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                            duration = 220L
+                            interpolator = android.view.animation.DecelerateInterpolator()
+                            addUpdateListener { applyMargins(it.animatedValue as Float) }
+                            start()
+                        }
+                    }
                 }
             }
         }
@@ -450,7 +494,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                 } else {
                     // Fetch suggestions when user is typing (if enabled)
                     if (isSearchSuggestionsEnabled) {
-                        searchViewModel.fetchSuggestions(newText)
+                        searchViewModel.fetchSuggestions(newText, minimumLength = if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) 1 else 2)
                     }
                 }
                 binding.apply {
@@ -465,17 +509,14 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             }
         })
 
+        fun updateGrid(list: List<SearchResponse>) {
+            (binding.searchAutofitResults.adapter as? SearchAdapter)?.submitList(list.filterPhoneSearchTypes())
+        }
+
         observe(searchViewModel.searchResponse) {
             when (it) {
                 is Resource.Success -> {
-                    it.value.let { data ->
-                        val list = data.list
-                        if (list.isNotEmpty()) {
-                            (binding.searchAutofitResults.adapter as? SearchAdapter)?.submitList(
-                                list
-                            )
-                        }
-                    }
+                    updateGrid(it.value.list)
                     searchExitIcon?.alpha = 1f
                     binding.searchLoadingBar.alpha = 0f
                 }
@@ -494,7 +535,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
         }
 
         val listLock = ReentrantLock()
-        observe(searchViewModel.currentSearch) { list ->
+        fun updateGrouped(list: Map<String, ExpandableSearchList>) {
             try {
                 // https://stackoverflow.com/questions/6866238/concurrent-modification-exception-adding-to-an-arraylist
                 listLock.lock()
@@ -510,7 +551,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                     val newItems = sortedList.map { (providerName, providerData) ->
                         val dataList = providerData.list
                         val dataListFiltered =
-                            context?.filterSearchResultByFilmQuality(dataList) ?: dataList
+                            (context?.filterSearchResultByFilmQuality(dataList) ?: dataList).filterPhoneSearchTypes()
 
                         val homePageList = HomePageList(
                             providerName,
@@ -533,7 +574,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                 listLock.unlock()
             }
         }
-
+        observe(searchViewModel.currentSearch) { updateGrouped(it) }
 
         /*main_search.setOnQueryTextFocusChangeListener { _, b ->
             if (b) {
@@ -549,10 +590,10 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             }, { item ->
                 bottomSheetDialog = activity?.loadHomepageList(item, dismissCallback = {
                     bottomSheetDialog = null
-                }, expandCallback = { name -> searchViewModel.expandAndReturn(name) })
+                }, expandCallback = { name -> searchViewModel.expandAndReturn(name)?.filterPhoneSearchTypes() })
             }, expandCallback = { name ->
                 ioSafe {
-                    searchViewModel.expandAndReturn(name)
+                    searchViewModel.expandAndReturn(name)?.filterPhoneSearchTypes()
                 }
             })
 
@@ -562,11 +603,10 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                 SEARCH_HISTORY_OPEN -> {
                     if (searchItem == null) return@SearchHistoryAdaptor
                     searchViewModel.clearSearch()
-                    if (searchItem.type.isNotEmpty())
-                        updateChips(
-                            binding.tvtypesChipsScroll.tvtypesChips,
-                            searchItem.type.toMutableList()
-                        )
+                    if (searchItem.type.isNotEmpty()) {
+                        selectedSearchTypes.clear()
+                        selectedSearchTypes.addAll(searchItem.type)
+                    }
                     binding.mainSearch.setQuery(searchItem.searchText, true)
                 }
 
@@ -601,7 +641,38 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
                             )
                                 .setPositiveButton(R.string.sort_clear, dialogClickListener)
                                 .setNegativeButton(R.string.cancel, dialogClickListener)
-                                .show().setDefaultFocus()
+                            val dialog = builder.show()
+                            if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                                dialog.window?.setBackgroundDrawableResource(R.drawable.phone_search_provider_dialog_background)
+                                val density = ctx.resources.displayMetrics.density
+                                listOf(DialogInterface.BUTTON_POSITIVE, DialogInterface.BUTTON_NEGATIVE).forEach { which ->
+                                    val button = dialog.getButton(which)
+                                    val positive = which == DialogInterface.BUTTON_POSITIVE
+                                    val background = com.google.android.material.color.MaterialColors.getColor(
+                                        button, if (positive) R.attr.textColor else R.attr.iconGrayBackground
+                                    )
+                                    val foreground = com.google.android.material.color.MaterialColors.getColor(
+                                        button, if (positive) R.attr.iconGrayBackground else R.attr.textColor
+                                    )
+                                    val left = button.paddingLeft
+                                    val top = button.paddingTop
+                                    val right = button.paddingRight
+                                    val bottom = button.paddingBottom
+                                    val pill = android.graphics.drawable.GradientDrawable().apply {
+                                        setColor(background)
+                                        cornerRadius = 30f * density
+                                        if (!positive) setStroke(density.toInt().coerceAtLeast(1),
+                                            com.google.android.material.color.MaterialColors.getColor(button, R.attr.roundedSurfaceOutline))
+                                    }
+                                    button.backgroundTintList = null
+                                    button.background = android.graphics.drawable.RippleDrawable(
+                                        android.content.res.ColorStateList.valueOf(foreground and 0x00ffffff or 0x33000000), pill, null
+                                    )
+                                    button.setPadding(left, top, right, bottom)
+                                    button.setTextColor(foreground)
+                                }
+                            }
+                            dialog.setDefaultFocus()
                         } catch (e: Exception) {
                             logError(e)
                         }
@@ -676,6 +747,9 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             }
         }
 
+        // The phone type chips live in the provider dialog, not below Search.
+        if (isLayout(PHONE)) binding.tvtypesChipsScroll.root.visibility = View.GONE
+
         // Observe search suggestions
         observe(searchViewModel.searchSuggestions) { suggestions ->
             val hasSuggestions = suggestions.isNotEmpty()
@@ -685,14 +759,14 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
             // On non-phone layouts, redirect focus and handle back button
             if (!isLayout(PHONE)) {
                 if (hasSuggestions) {
-                    binding.tvtypesChipsScroll.tvtypesChips.root.nextFocusDownId = R.id.search_suggestions_recycler
+                    binding.mainSearch.nextFocusDownId = R.id.search_suggestions_recycler
                     // Attach back button callback to clear suggestions
                     activity?.attachBackPressedCallback("SearchFragment") {
                         searchViewModel.clearSuggestions()
                     }
                 } else {
                     // Reset to default focus target (history)
-                    binding.tvtypesChipsScroll.tvtypesChips.root.nextFocusDownId = R.id.search_history_recycler
+                    binding.mainSearch.nextFocusDownId = R.id.search_history_recycler
                     // Detach back button callback when no suggestions
                     activity?.detachBackPressedCallback("SearchFragment")
                 }

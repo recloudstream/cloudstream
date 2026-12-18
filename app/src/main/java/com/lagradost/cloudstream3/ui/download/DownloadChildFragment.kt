@@ -76,6 +76,15 @@ class DownloadChildFragment : BaseFragment<FragmentChildDownloadsBinding>(
         }
 
         binding.downloadDeleteAppbar.setAppBarNoScrollFlagsOnTV()
+        if (isLayout(PHONE)) {
+            binding.downloadDeleteAppbar.setBackgroundResource(R.drawable.home_rounded_section)
+            (binding.downloadDeleteAppbar.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { params ->
+                val inset = (16 * resources.displayMetrics.density).toInt()
+                params.marginStart = inset
+                params.marginEnd = inset
+                binding.downloadDeleteAppbar.layoutParams = params
+            }
+        }
 
         observe(downloadViewModel.childCards) { cards ->
             when (cards) {
@@ -96,6 +105,10 @@ class DownloadChildFragment : BaseFragment<FragmentChildDownloadsBinding>(
             updateDeleteButton(downloadViewModel.selectedItemIds.value?.count() ?: 0, it)
         }
 
+
+        if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            styleDownloadSelectionControls(binding.btnDelete, binding.btnToggleAll, binding.btnCancel)
+        }
 
         binding.apply {
             btnDelete.setOnClickListener { view ->

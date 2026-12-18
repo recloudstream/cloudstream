@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -68,6 +69,10 @@ import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.launchSafe
 import com.lagradost.cloudstream3.utils.DataStoreHelper
 import com.lagradost.cloudstream3.utils.DataStoreHelper.Account
+import com.lagradost.cloudstream4.compose.LocalPhoneCardColor
+import com.lagradost.cloudstream4.compose.LocalPhoneCardStrokeColor
+import com.lagradost.cloudstream4.compose.phoneCardBorder
+import com.lagradost.cloudstream4.compose.LocalPhoneRoundedDesign
 import com.lagradost.cloudstream4.compose.ActionDialog
 import com.lagradost.cloudstream4.compose.BlackButton
 import com.lagradost.cloudstream4.compose.BlackTextField
@@ -154,6 +159,10 @@ object AccountScreen {
                         .focusProperties {
                             down = accounts
                         }
+                        .then(if (LocalPhoneRoundedDesign.current) Modifier
+                            .padding(end = 16.dp, top = 8.dp)
+                            .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                            .border(1.dp, LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant, CircleShape) else Modifier)
                         .focusOutline(shape = CircleShape)
                 ) {
                     Icon(
@@ -172,22 +181,29 @@ object AccountScreen {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
-                        text = if (state.canEditAccount) stringResource(R.string.manage_accounts) else stringResource(
-                            R.string.select_an_account
-                        ),
-                        style = MaterialTheme.typography.headlineMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(MaterialTheme.padding.large)
-                    )
-
-                    AccountsRow(
-                        state = state, onAction = onAction,
-                        modifier = Modifier
-                            .focusRequester(accounts)
-                            .focusProperties {
-                                up = edit
-                            })
+                    Column(
+                        modifier = if (LocalPhoneRoundedDesign.current) Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .background(LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.surface, RoundedCornerShape(30.dp))
+                            .then(phoneCardBorder())
+                            .padding(horizontal = 16.dp, vertical = 20.dp) else Modifier,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = if (state.canEditAccount) stringResource(R.string.manage_accounts) else stringResource(
+                                R.string.select_an_account
+                            ),
+                            style = MaterialTheme.typography.headlineMedium,
+                            textAlign = TextAlign.Center,
+                            modifier = if (LocalPhoneRoundedDesign.current) Modifier.padding(bottom = 20.dp) else Modifier.padding(MaterialTheme.padding.large)
+                        )
+                        AccountsRow(
+                            state = state, onAction = onAction,
+                            modifier = Modifier
+                                .focusRequester(accounts)
+                                .focusProperties { up = edit })
+                    }
 
                     Spacer(modifier = Modifier.height(100.dp))
                 }
@@ -326,7 +342,9 @@ object AccountScreen {
 
         val isTv = isLayout(TV)
         AlertDialog(
-            containerColor = MaterialTheme.colorScheme.background,
+            shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else androidx.compose.material3.AlertDialogDefaults.shape,
+            modifier = phoneCardBorder(),
+            containerColor = if (LocalPhoneRoundedDesign.current) LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
             confirmButton = {
                 if (exists) {
                     WhiteButton(text = stringResource(R.string.delete)) {
@@ -420,7 +438,7 @@ object AccountScreen {
                             )
                             DropdownMenu(expanded = selectProfileImage, onDismissRequest = {
                                 selectProfileImage = false
-                            }, shape = RoundedShape()) {
+                            }, modifier = phoneCardBorder(), shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else RoundedShape()) {
                                 DropdownMenuItem(
                                     text = { Text(text = stringResource(R.string.edit_profile_image_url)) },
                                     onClick = {
@@ -520,8 +538,10 @@ object AccountScreen {
                         .size(size)
                         .padding(innerPadding)
                         .border(
-                            2.dp,
-                            MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f),
+                            if (LocalPhoneRoundedDesign.current) 1.dp else 2.dp,
+                            if (LocalPhoneRoundedDesign.current) LocalPhoneCardStrokeColor.current
+                                ?: MaterialTheme.colorScheme.outlineVariant
+                            else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f),
                             CircleShape
                         )
                         .circle()
@@ -564,7 +584,9 @@ object AccountScreen {
     @Composable
     fun EnterPinDialog(expected: String, onDismissRequest: (() -> Unit), onCorrect: (() -> Unit)) {
         AlertDialog(
-            containerColor = MaterialTheme.colorScheme.background,
+            shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else androidx.compose.material3.AlertDialogDefaults.shape,
+            modifier = phoneCardBorder(),
+            containerColor = if (LocalPhoneRoundedDesign.current) LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
             onDismissRequest = onDismissRequest,
             confirmButton = {},
             dismissButton = {
@@ -605,7 +627,9 @@ object AccountScreen {
     fun SetPinDialog(onDismissRequest: (() -> Unit), onSet: ((String) -> Unit)) {
         var inputText by remember { mutableStateOf("") }
         AlertDialog(
-            containerColor = MaterialTheme.colorScheme.background,
+            shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else androidx.compose.material3.AlertDialogDefaults.shape,
+            modifier = phoneCardBorder(),
+            containerColor = if (LocalPhoneRoundedDesign.current) LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
             onDismissRequest = onDismissRequest,
             confirmButton = {
                 if (inputText.length == 4) {
@@ -651,7 +675,9 @@ object AccountScreen {
     fun SetUrlDialog(onDismissRequest: (() -> Unit), onSet: ((String) -> Unit)) {
         var inputText by remember { mutableStateOf("") }
         AlertDialog(
-            containerColor = MaterialTheme.colorScheme.background,
+            shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else androidx.compose.material3.AlertDialogDefaults.shape,
+            modifier = phoneCardBorder(),
+            containerColor = if (LocalPhoneRoundedDesign.current) LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
             onDismissRequest = onDismissRequest,
             confirmButton = {
                 WhiteButton(
@@ -686,7 +712,9 @@ object AccountScreen {
     ) {
         AlertDialog(
             properties = DialogProperties(usePlatformDefaultWidth = false),
-            containerColor = MaterialTheme.colorScheme.background,
+            shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else androidx.compose.material3.AlertDialogDefaults.shape,
+            modifier = phoneCardBorder(),
+            containerColor = if (LocalPhoneRoundedDesign.current) LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.background,
             onDismissRequest = onDismissRequest,
             confirmButton = { },
             dismissButton = {

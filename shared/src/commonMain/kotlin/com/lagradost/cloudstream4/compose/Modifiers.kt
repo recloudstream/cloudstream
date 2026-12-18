@@ -15,6 +15,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,21 @@ fun Modifier.ripple(
     interactionSource = interactionSource,
     indication = ripple(bounded = bounded, color = MaterialTheme.colorScheme.onBackground),
 )*/
+
+// The host enables the rounded mobile treatment only for the phone layout.
+val LocalPhoneRoundedDesign = staticCompositionLocalOf { false }
+// Optional platform theme colors for surfaces that match the phone Downloads card.
+val LocalPhoneCardColor = staticCompositionLocalOf<Color?> { null }
+val LocalPhoneCardStrokeColor = staticCompositionLocalOf<Color?> { null }
+// Optional settings-only contrast surface; other screens keep their existing dialogs.
+val LocalSettingsDialogSurface = staticCompositionLocalOf<Color?> { null }
+// Platform hook invoked inside settings dialog windows.
+val LocalSettingsDialogWindow = staticCompositionLocalOf<@Composable () -> Unit> { {} }
+
+@Composable
+fun phoneCardBorder(): Modifier = if (LocalPhoneRoundedDesign.current) {
+    Modifier.border(1.dp, LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(30.dp))
+} else Modifier
 
 // no dimens.xml allowed in compose :/
 fun RoundedShape() = RoundedCornerShape(10.dp)

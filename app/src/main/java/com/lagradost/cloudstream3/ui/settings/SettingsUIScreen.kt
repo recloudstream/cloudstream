@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.ui.settings
 
 import android.os.Build
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.integerArrayResource
@@ -28,7 +33,10 @@ import com.lagradost.cloudstream3.ui.home.ParentItemAdapter
 import com.lagradost.cloudstream3.ui.search.SearchAdapter
 import com.lagradost.cloudstream3.ui.settings.Globals.updateTv
 import com.lagradost.cloudstream3.utils.UIHelper.toPx
+import com.lagradost.cloudstream4.compose.ActionDialog
 import com.lagradost.cloudstream4.compose.TV
+import com.lagradost.cloudstream4.compose.EMULATOR
+import com.lagradost.cloudstream4.compose.PHONE
 import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.rememberAppSettings
 import com.lagradost.cloudstream4.theme.CloudStreamPrimaryColor
@@ -39,7 +47,14 @@ import com.mihon.presentation.settings.Preference
 import com.mihon.presentation.settings.SearchableSettings
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentMap
+
+// Live drag is phone-only; TV and emulator navigation keep their existing behavior.
+private const val LIVE_BOTTOM_DRAG_READY = true
+
+private const val APP_IDENTITY_DEFAULT = "default"
+private const val APP_IDENTITY_NETFLIX = "netflix"
 
 object SettingsUIScreen : SearchableSettings {
     @Composable
@@ -78,6 +93,51 @@ object SettingsUIScreen : SearchableSettings {
     @Composable
     override fun getPreferences(): List<Preference> {
         val settings = rememberAppSettings()
+        var showLiveDragWarning by remember { mutableStateOf(false) }
+        if (showLiveDragWarning && LIVE_BOTTOM_DRAG_READY) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.lagradost.cloudstream4.compose.LocalSettingsDialogSurface provides MaterialTheme.colorScheme.background
+            ) {
+                ActionDialog(
+                    title = stringResource(R.string.bottom_navigation_live_drag),
+                    text = stringResource(R.string.bottom_navigation_live_drag_warning),
+                    confirmText = stringResource(R.string.bottom_navigation_live_drag_confirm),
+                    dismissText = stringResource(R.string.cancel),
+                    dismiss = { showLiveDragWarning = false },
+                    confirm = {
+                        showLiveDragWarning = false
+                        activity?.let { current ->
+                            settings.ui.bottomNavigationLiveDrag.set(true)
+                            val restart = Intent.makeRestartActivityTask(current.componentName)
+                            current.startActivity(restart)
+                            current.finish()
+                        }
+                    },
+                )
+            }
+        }
+        val detailButtons = if (isLayout(PHONE)) persistentListOf(
+            Preference.PreferenceItem.SwitchPreference(
+                preference = settings.ui.detailShareButton,
+                title = stringResource(R.string.show_detail_share_button),
+                icon = painterResource(R.drawable.ic_outline_share_24)
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = settings.ui.detailCastButton,
+                title = stringResource(R.string.show_detail_cast_button),
+                icon = painterResource(R.drawable.cast)
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = settings.ui.detailFavoriteButton,
+                title = stringResource(R.string.show_detail_favorite_button),
+                icon = painterResource(R.drawable.ic_baseline_favorite_border_24)
+            ),
+            Preference.PreferenceItem.SwitchPreference(
+                preference = settings.ui.detailTags,
+                title = stringResource(R.string.show_detail_tags),
+                icon = painterResource(R.drawable.label_24px)
+            )
+        ) else persistentListOf()
 
         return persistentListOf(
             Preference.PreferenceGroup(
@@ -116,9 +176,6 @@ object SettingsUIScreen : SearchableSettings {
                             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) { // remove monet on android 11 and less
                                 map.remove("Monet")
                             }
-                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { // Remove system on android 9 and less
-                                map.remove("System")
-                            }
                         },
                         iconProvider = { k, _ ->
                             val theme = modeToTheme(perfToMode(k), CloudStreamPrimaryColor.NORMAL)
@@ -146,7 +203,39 @@ object SettingsUIScreen : SearchableSettings {
                             }
                             return@ListPreference false
                         }),
-                )
+                ).addAll(if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) persistentListOf(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = settings.ui.bottomNavigationAnimation,
+                        title = stringResource(R.string.bottom_navigation_animation),
+                        subtitle = stringResource(R.string.bottom_navigation_animation_description),
+                        icon = painterResource(R.drawable.responsive_layout_24px),
+                        entries = mapOf(
+                            "elastic" to stringResource(R.string.bottom_navigation_animation_elastic),
+                            "spring" to stringResource(R.string.bottom_navigation_animation_spring),
+                            "soft" to stringResource(R.string.bottom_navigation_animation_soft),
+                            "smooth" to stringResource(R.string.bottom_navigation_animation_smooth),
+                            "off" to stringResource(R.string.bottom_navigation_animation_off),
+                        )
+                    )
+                ) else persistentListOf())
+            ),
+
+            Preference.PreferenceGroup(
+                title = "",
+                enabled = LIVE_BOTTOM_DRAG_READY,
+                preferenceItems = if (LIVE_BOTTOM_DRAG_READY && isLayout(PHONE) && !isLayout(TV or EMULATOR)) persistentListOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.ui.bottomNavigationLiveDrag,
+                        title = stringResource(R.string.bottom_navigation_live_drag),
+                        subtitle = stringResource(R.string.bottom_navigation_live_drag_description),
+                        onValueChanged = { enabled ->
+                            if (enabled) {
+                                showLiveDragWarning = true
+                                false
+                            } else true
+                        },
+                    )
+                ) else persistentListOf(),
             ),
 
             Preference.PreferenceGroup(
@@ -212,12 +301,6 @@ object SettingsUIScreen : SearchableSettings {
                         icon = painterResource(R.drawable.ic_baseline_clock_24),
                         enabled = isLayout(TV),
                     ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = settings.ui.randomButtonEnabled,
-                        title = stringResource(R.string.random_button_settings),
-                        subtitle = stringResource(R.string.random_button_settings_desc),
-                        icon = painterResource(R.drawable.shuffle_24px)
-                    ),
                     Preference.PreferenceItem.ListPreference(
                         preference = settings.ui.confirmExit,
                         title = stringResource(R.string.confirm_before_exiting_title),
@@ -227,7 +310,7 @@ object SettingsUIScreen : SearchableSettings {
                             stringArrayResource(R.array.confirm_exit)
                         ).toMap()
                     ),
-                )
+                ).addAll(detailButtons)
             ),
 
             Preference.PreferenceGroup(
@@ -244,8 +327,8 @@ object SettingsUIScreen : SearchableSettings {
                         preference = settings.provider.displayDubSub,
                         entries = mapOf(
                             DubStatus.None.name to stringResource(R.string.none),
-                            DubStatus.Dubbed.name to stringResource(R.string.app_dubbed_text),
-                            DubStatus.Subbed.name to stringResource(R.string.app_subbed_text),
+                            DubStatus.Dubbed.name to stringResource(R.string.settings_dubbed_anime),
+                            DubStatus.Subbed.name to stringResource(R.string.settings_subbed_anime),
                         )),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = settings.ui.bottomTitle,

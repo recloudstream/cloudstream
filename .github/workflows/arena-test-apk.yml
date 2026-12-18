@@ -1,0 +1,148 @@
+name: Arena test APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      verify_run_id:
+        description: Existing build run ID to verify (optional)
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  build:
+    if: ${{ inputs.verify_run_id == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Create temporary test signing key
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storetype JKS \
+            -storepass android -keypass android -alias test -keyalg RSA -keysize 2048 \
+            -validity 3650 -dname "CN=Temporary Test APK"
+      - name: Build test APK
+        env:
+          SIGNING_KEY_ALIAS: test
+          SIGNING_STORE_FILE: ${{ runner.temp }}/test.jks
+          SIGNING_KEY_PASSWORD: android
+          SIGNING_STORE_PASSWORD: android
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew clean :app:assembleStableRelease --no-build-cache --stacktrace 2>&1 | tee "$RUNNER_TEMP/apk-build.log"
+      - name: Report build diagnostics
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          lines = Path(os.environ['RUNNER_TEMP'], 'apk-build.log').read_text(errors='replace').splitlines()
+          keys = ('error:', 'FAILURE:', 'What went wrong:', 'Execution failed', 'Caused by:', 'Missing class', 'e: ', 'AAPT:')
+          matches = [line.strip() for line in lines if any(k in line for k in keys)]
+          for line in (matches or lines[-30:])[:30]:
+              print('::error title=APK build::' + line.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')[:900])
+          PY
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudstream-test-apk
+          path: app/build/outputs/apk/stable/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Verify and transfer test APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk/stable/release -name '*.apk' -print -quit)
+          test -n "$APK"
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | sed -n '1,25p'
+          python3 - "$APK" <<'PYCODE'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              bad = apk.testzip()
+              if bad: raise SystemExit(f'Corrupt zip member: {bad}')
+              abis = sorted({p.split('/')[1] for p in apk.namelist() if p.startswith('lib/') and p.count('/') >= 2})
+              print('Native ABIs:', abis)
+              if abis and abis != ['arm64-v8a']: raise SystemExit('Unexpected native ABI')
+          PYCODE
+          HASH=$(sha256sum "$APK" | cut -d ' ' -f1)
+          echo "::warning title=APK SHA256::$HASH"
+          mkdir -p "$RUNNER_TEMP/apkparts"
+          split -b 4000000 -d "$APK" "$RUNNER_TEMP/apkparts/part-"
+          PARTS=""
+          for part in "$RUNNER_TEMP"/apkparts/part-*; do
+            python3 - "$part" "$RUNNER_TEMP/blob.json" <<'PYCODE'
+          import base64,json,sys
+          with open(sys.argv[1], 'rb') as f, open(sys.argv[2], 'w') as out:
+              json.dump({'content':base64.b64encode(f.read()).decode(), 'encoding':'base64'},out)
+          PYCODE
+            sha=$(gh api -X POST "repos/$GH_REPO/git/blobs" --input "$RUNNER_TEMP/blob.json" --jq .sha 2>"$RUNNER_TEMP/gherr") || { echo "::error title=Blob upload::$(cat "$RUNNER_TEMP/gherr")"; exit 1; }
+            PARTS="$PARTS $(basename "$part")=$sha"
+          done
+          echo "::warning title=APK parts::$PARTS"
+
+  verify:
+    if: ${{ inputs.verify_run_id != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cloudstream-test-apk
+          path: apk
+          run-id: ${{ inputs.verify_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify and transfer APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          trap 'echo "::error title=Verification failed::line $LINENO exit $?"' ERR
+          APK=$(find apk -name '*.apk' -print -quit)
+          test -n "$APK"
+          echo "::notice title=APK found::$(du -b "$APK" | cut -f1) bytes"
+          BUILD_TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          echo "::notice title=Build tools::$BUILD_TOOLS"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/signature.txt" 2>&1 || { sed 's/^/::error title=Signature::/' "$RUNNER_TEMP/signature.txt"; exit 1; }
+          cat "$RUNNER_TEMP/signature.txt"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | sed -n '1,25p'
+          python3 - "$APK" <<'PYCODE'
+          import sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              bad=apk.testzip()
+              if bad: raise SystemExit(f'Corrupt zip member: {bad}')
+              abis=sorted({p.split('/')[1] for p in apk.namelist() if p.startswith('lib/') and p.count('/')>=2})
+              print('Native ABIs:',abis)
+              if abis and abis != ['arm64-v8a']: raise SystemExit('Unexpected native ABI')
+          PYCODE
+          HASH=$(sha256sum "$APK" | cut -d ' ' -f1)
+          echo "::warning title=APK SHA256::$HASH"
+          mkdir -p "$RUNNER_TEMP/apkparts"
+          split -b 4000000 -d "$APK" "$RUNNER_TEMP/apkparts/part-"
+          PARTS=""
+          for part in "$RUNNER_TEMP"/apkparts/part-*; do
+            python3 - "$part" "$RUNNER_TEMP/blob.json" <<'PYCODE'
+          import base64,json,sys
+          with open(sys.argv[1],'rb') as f,open(sys.argv[2],'w') as out:
+              json.dump({'content':base64.b64encode(f.read()).decode(),'encoding':'base64'},out)
+          PYCODE
+            sha=$(gh api -X POST "repos/$GH_REPO/git/blobs" --input "$RUNNER_TEMP/blob.json" --jq .sha 2>"$RUNNER_TEMP/gherr") || { echo "::error title=Blob upload::$(cat "$RUNNER_TEMP/gherr")"; exit 1; }
+            PARTS="$PARTS $(basename "$part")=$sha"
+          done
+          echo "::warning title=APK parts::$PARTS"

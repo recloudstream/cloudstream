@@ -1,0 +1,146 @@
+name: Clean arm64 release APK
+
+on:
+  push:
+    branches:
+      - arena/45dac680-cloudcache
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: clean-arm64-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build clean arm64-v8a release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Grant execute permission for Gradle wrapper
+        run: chmod +x gradlew
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Generate throwaway signing key
+        run: |
+          mkdir -p "${RUNNER_TEMP}/keystore"
+          keytool -genkeypair -v \
+            -keystore "${RUNNER_TEMP}/keystore/clean-release.jks" \
+            -storetype JKS \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias key0 \
+            -storepass cleanrelease -keypass cleanrelease \
+            -dname "CN=Clean Release, OU=Android, O=CloudStream, L=NA, S=NA, C=IN"
+
+      - name: Build clean release APK
+        id: build_apk
+        env:
+          SIGNING_KEY_ALIAS: key0
+          SIGNING_STORE_FILE: ${{ runner.temp }}/keystore/clean-release.jks
+          SIGNING_KEY_PASSWORD: cleanrelease
+          SIGNING_STORE_PASSWORD: cleanrelease
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleStableRelease --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle-build.log"
+
+      - name: Publish Gradle failure details
+        if: failure() && steps.build_apk.outcome == 'failure'
+        env:
+          GRADLE_LOG: ${{ runner.temp }}/gradle-build.log
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          log_path = Path(os.environ["GRADLE_LOG"])
+          lines = log_path.read_text(errors="replace").splitlines() if log_path.exists() else []
+
+          # Kotlin/Java compiler diagnostics only, one annotation per line.
+          diag = re.compile(
+              r"^e: |error:|Unresolved reference|Type mismatch|Cannot access|"
+              r"No value passed|None of the following|what went wrong|"
+              r"Missing class|R8|D8|AGPBI|Caused by|FAILURE:|Execution failed|"
+              r"minify|shrink|Proguard|R8\b",
+              re.IGNORECASE,
+          )
+          picked = [line for line in lines if diag.search(line.strip())]
+          # R8 usually explodes near the end of the log; make sure the tail is visible.
+          if not picked:
+              picked = lines[-80:]
+
+          # De-duplicate but keep order, cap annotations to stay readable.
+          seen = set()
+          unique = []
+          for line in picked:
+              key = line.strip()
+              if key in seen:
+                  continue
+              seen.add(key)
+              unique.append(key)
+
+          for line in unique[:40]:
+              escaped = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f"::error title=Kotlin::{escaped[:900]}")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as summary:
+                  summary.write("## Gradle failure details\n\n```text\n")
+                  summary.write("\n".join(unique[:200])[:12000] + "\n```\n")
+          PY
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Ankit-start-release
+          path: app/build/outputs/apk/stable/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Verify APK signature
+        if: success()
+        run: |
+          set -o pipefail
+          APK=$(ls app/build/outputs/apk/stable/release/*.apk | head -1)
+          echo "Checking $APK"
+          # A signed v1 APK contains META-INF/*.RSA (plus .SF); v2+ blocks live in the zip header.
+          if unzip -l "$APK" | grep -qE "META-INF/.*\.(RSA|DSA|EC)$"; then
+            echo "v1 signature block found"
+          else
+            echo "::error title=Unsigned APK::No META-INF signature block, Android would reject this build."
+            exit 1
+          fi
+          # v2/v3 signature marker is the "APK Sig Block 42" magic in the zip.
+          if grep -qa "APK Sig Block 42" "$APK"; then
+            echo "v2/v3 signature block found"
+          else
+            echo "::warning title=No v2 signature::Only v1 signing present."
+          fi
+          unzip -l "$APK" | grep -E "META-INF/.*\.(RSA|DSA|EC|SF)$" || true
+
+      - name: Publish APK to a GitHub release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+        run: |
+          APK=$(ls app/build/outputs/apk/stable/release/*.apk | head -1)
+          cp "$APK" "Ankit-start-${TAG}.apk"
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" "Ankit-start-${TAG}.apk" \
+            --title "Clean arm64 build ${TAG}" \
+            --notes "arm64-v8a only clean release build from commit ${{ github.sha }}." \
+            --latest

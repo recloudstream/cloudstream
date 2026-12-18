@@ -12,7 +12,10 @@
         android:layout_height="wrap_content"
         android:layout_rowWeight="1"
         android:layout_marginTop="10dp"
+        android:layout_marginHorizontal="16dp"
         android:layout_marginBottom="60dp"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="8dp"
         android:clipToPadding="false"
         android:minHeight="0dp"
         android:nestedScrollingEnabled="true"
@@ -26,7 +29,9 @@
         android:layout_gravity="bottom"
         android:layout_width="match_parent"
         android:layout_height="60dp">
-        <include layout="@layout/tvtypes_chips_scroll" android:id="@+id/tvtypes_chips_scroll" />
+        <include layout="@layout/tvtypes_chips_scroll" android:id="@+id/tvtypes_chips_scroll"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginHorizontal="8dp" />
         <LinearLayout
             android:id="@+id/apply_btt_holder"
             android:layout_width="match_parent"

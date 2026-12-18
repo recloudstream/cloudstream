@@ -104,6 +104,9 @@
             </LinearLayout>
 
             <ListView
+                android:dividerHeight="8dp"
+                android:divider="@android:color/transparent"
+                android:layout_marginHorizontal="8dp"
                 android:id="@+id/subtitle_adapter"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"

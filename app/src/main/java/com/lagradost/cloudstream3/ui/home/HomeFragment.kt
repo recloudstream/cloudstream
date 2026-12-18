@@ -50,9 +50,7 @@ import com.lagradost.cloudstream3.mvvm.observe
 import com.lagradost.cloudstream3.mvvm.observeNullable
 import com.lagradost.cloudstream3.plugins.Plugin
 import com.lagradost.cloudstream3.ui.APIRepository.Companion.noneApi
-import com.lagradost.cloudstream3.ui.APIRepository.Companion.randomApi
 import com.lagradost.cloudstream3.ui.BaseFragment
-import com.lagradost.cloudstream3.ui.account.AccountHelper.showAccountSelectLinear
 import com.lagradost.cloudstream3.ui.account.AccountViewModel
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_LOAD
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_PLAY_FILE
@@ -85,7 +83,6 @@ import com.lagradost.cloudstream3.utils.UIHelper.dismissSafe
 import com.lagradost.cloudstream3.utils.UIHelper.fixSystemBarsPadding
 import com.lagradost.cloudstream3.utils.UIHelper.getSpanCount
 import com.lagradost.cloudstream3.utils.UIHelper.navigate
-import com.lagradost.cloudstream3.utils.UIHelper.popupMenuNoIconsAndNoStringRes
 import com.lagradost.cloudstream3.utils.UIHelper.toPx
 
 private const val TAG = "HomeFragment"
@@ -116,7 +113,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
         fun Context.getDisplayName(apiName: String?): String? {
             return when (apiName) {
                 noneApi.name -> getString(R.string.none)
-                randomApi.name -> getString(R.string.home_random)
                 else -> apiName
             }
         }
@@ -147,6 +143,11 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                 null,
                 false
             )
+            if (isLayout(PHONE)) {
+                binding.root.setBackgroundResource(R.drawable.home_rounded_section)
+                val inset = (16 * resources.displayMetrics.density).toInt()
+                binding.root.setPadding(inset, 0, inset, 0)
+            }
             bottomSheetDialogBuilder.setContentView(binding.root)
             //val title = bottomSheetDialogBuilder.findViewById<TextView>(R.id.home_expanded_text)!!
 
@@ -202,7 +203,34 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                             )
                             .setPositiveButton(R.string.delete, dialogClickListener)
                             .setNegativeButton(R.string.cancel, dialogClickListener)
-                            .show().setDefaultFocus()
+                        val dialog = builder.show()
+                        if (com.lagradost.cloudstream3.ui.settings.Globals.isLayout(
+                                com.lagradost.cloudstream3.ui.settings.Globals.PHONE) &&
+                            !com.lagradost.cloudstream3.ui.settings.Globals.isLayout(
+                                com.lagradost.cloudstream3.ui.settings.Globals.TV or
+                                    com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR)) {
+                            dialog.window?.setBackgroundDrawableResource(R.drawable.phone_search_provider_dialog_background)
+                            val density = context.resources.displayMetrics.density
+                            listOf(DialogInterface.BUTTON_POSITIVE to true,
+                                DialogInterface.BUTTON_NEGATIVE to false).forEach { (which, positive) ->
+                                val button = dialog.getButton(which)
+                                val fill = com.google.android.material.color.MaterialColors.getColor(button,
+                                    if (positive) R.attr.textColor else R.attr.iconGrayBackground)
+                                val foreground = com.google.android.material.color.MaterialColors.getColor(button,
+                                    if (positive) R.attr.iconGrayBackground else R.attr.textColor)
+                                val pill = android.graphics.drawable.GradientDrawable().apply {
+                                    setColor(fill)
+                                    cornerRadius = 30f * density
+                                    if (!positive) setStroke(density.toInt().coerceAtLeast(1),
+                                        com.google.android.material.color.MaterialColors.getColor(button, R.attr.roundedSurfaceOutline))
+                                }
+                                button.backgroundTintList = null
+                                button.background = android.graphics.drawable.RippleDrawable(
+                                    android.content.res.ColorStateList.valueOf(foreground and 0x00ffffff or 0x33000000), pill, null)
+                                button.setTextColor(foreground)
+                            }
+                        }
+                        dialog.setDefaultFocus()
                     } catch (e: Exception) {
                         logError(e)
                         // ye you somehow fucked up formatting did you?
@@ -275,6 +303,12 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
             //(recycle.adapter as SearchAdapter).notifyDataSetChanged()
 
             bottomSheetDialogBuilder.show()
+            if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                // The content supplies the rounded surface and outline. Hide the
+                // Material sheet's differently shaped background behind its corners.
+                bottomSheetDialogBuilder.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+                    ?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            }
             return bottomSheetDialogBuilder
         }
 
@@ -384,22 +418,36 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
         fun Context.selectHomepage(selectedApiName: String?, callback: (String) -> Unit) {
             val validAPIs = filterProviderByPreferredMedia().toMutableList()
 
-            validAPIs.add(0, randomApi)
             validAPIs.add(0, noneApi)
-            //val builder: AlertDialog.Builder = AlertDialog.Builder(this)
-            //builder.setView(R.layout.home_select_mainpage)
-            val builder =
-                BottomSheetDialog(this)
-
-            builder.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-            val binding: HomeSelectMainpageBinding = HomeSelectMainpageBinding.inflate(
-                builder.layoutInflater,
-                null,
-                false
-            )
-
-            builder.setContentView(binding.root)
-            builder.show()
+            val phone = isLayout(PHONE) && !isLayout(TV or EMULATOR)
+            val binding: HomeSelectMainpageBinding
+            val builder: android.app.Dialog
+            if (phone) {
+                val content = LayoutInflater.from(this).inflate(R.layout.phone_home_select_mainpage, null)
+                binding = HomeSelectMainpageBinding.bind(content)
+                val height = (resources.displayMetrics.heightPixels * 0.65f).toInt()
+                content.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height)
+                builder = AlertDialog.Builder(this).setView(content).create()
+                builder.show()
+                builder.window?.apply {
+                    setBackgroundDrawableResource(android.R.color.transparent)
+                    setLayout((resources.displayMetrics.widthPixels * 0.9f).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+                }
+                content.layoutParams = content.layoutParams.apply { this.height = height }
+                // Apply after the popup has its final size/background so the behind-window
+                // blur is reliably installed for this phone provider filter.
+                builder.window?.let {
+                    com.lagradost.cloudstream4.compose.PhoneDialogBlur.apply(it, this@selectHomepage)
+                }
+            } else {
+                val sheet = BottomSheetDialog(this)
+                sheet.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+                binding = HomeSelectMainpageBinding.inflate(sheet.layoutInflater, null, false)
+                com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyActions(binding.root)
+                sheet.setContentView(binding.root)
+                sheet.show()
+                builder = sheet
+            }
             builder.let { dialog ->
                 val isMultiLang = getApiProviderLangSettings().let { set ->
                     set.size > 1 || set.contains(AllLanguagesName)
@@ -425,9 +473,17 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                 var pinnedphashset = DataStoreHelper.pinnedProviders.toHashSet()
 
                 val listView = dialog.findViewById<ListView>(R.id.listview1)
+                val providerRow = if (isLayout(PHONE)) R.layout.phone_home_provider_choice
+                    else R.layout.sort_bottom_single_provider_choice
+                if (isLayout(PHONE)) {
+                    listView?.let { list ->
+                        list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight,
+                            (12 * resources.displayMetrics.density).toInt())
+                    }
+                }
 
                 val arrayAdapter = object : ArrayAdapter<String>(
-                    this, R.layout.sort_bottom_single_provider_choice,
+                    this, providerRow,
                     mutableListOf()
                 ) {
                     override fun getView(
@@ -436,7 +492,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                         parent: ViewGroup
                     ): View {
                         val view = convertView ?: LayoutInflater.from(context)
-                            .inflate(R.layout.sort_bottom_single_provider_choice, parent, false)
+                            .inflate(providerRow, parent, false)
                         val titleText = view.findViewById<TextView>(R.id.text1)
                         val pinIcon = view.findViewById<ImageView>(R.id.pinicon)
                         val settingsIcon = view.findViewById<ImageView>(R.id.action_settings)
@@ -509,7 +565,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                     val remainingApis = sortedApis.filterNot { pinnedphashset.contains(it.name) }
 
                     currentValidApis = mutableListOf<MainAPI>().apply {
-                        addAll(validAPIs.take(2))
+                        addAll(validAPIs.take(1))
                         addAll(pinnedApis)
                         addAll(remainingApis)
                     }
@@ -525,7 +581,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                 }
                 // pin provider on hold
                 listView?.setOnItemLongClickListener { _, _, i, _ ->
-                    if (currentValidApis.isNotEmpty() && i > 1) {
+                    if (currentValidApis.isNotEmpty() && i > 0) {
                         val pinnedp = DataStoreHelper.pinnedProviders.toMutableList()
                         val thisapi = currentValidApis[i].name
                         if (pinnedp.contains(thisapi)) {
@@ -539,6 +595,23 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                     true
                 }
 
+                if (isLayout(PHONE)) {
+                    val group = binding.tvtypesChipsScroll.tvtypesChips.homeSelectGroup
+                    if (phone) {
+                        group.isSingleLine = true
+                        val livestreams = binding.tvtypesChipsScroll.tvtypesChips.homeSelectLivestreams
+                        group.removeView(livestreams)
+                        group.addView(livestreams, 2)
+                    }
+                    val radius = 30f * resources.displayMetrics.density
+                    for (index in 0 until group.childCount) {
+                        (group.getChildAt(index) as? com.google.android.material.chip.Chip)?.let { chip ->
+                            chip.shapeAppearanceModel = chip.shapeAppearanceModel.toBuilder()
+                                .setAllCornerSizes(radius).build()
+                            com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyChipOutline(chip)
+                        }
+                    }
+                }
                 bindChips(
                     binding.tvtypesChipsScroll.tvtypesChips,
                     preSelectedTypes,
@@ -623,18 +696,9 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
         view.context.selectHomepage(currentApiName) { api ->
             homeViewModel.loadAndCancel(api, forceReload = true, fromUI = true)
         }
-        /*val validAPIs = view.context?.filterProviderByPreferredMedia()?.toMutableList() ?: mutableListOf()
-
-        validAPIs.add(0, randomApi)
-        validAPIs.add(0, noneApi)
-        view.popupMenuNoIconsAndNoStringRes(validAPIs.mapIndexed { index, api -> Pair(index, api.name) }) {
-            homeViewModel.loadAndCancel(validAPIs[itemId].name)
-        }*/
     }
 
     private var currentApiName: String? = null
-    private var toggleRandomButton = false
-
     private var bottomSheetDialog: BottomSheetDialog? = null
 
     var lastSavedHomepage: String? = null
@@ -671,8 +735,32 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
         configEvent.invoke()
     }
 
+    private fun updatePhoneHomeBackground() {
+        if (!isLayout(PHONE) || isLayout(TV or EMULATOR)) return
+        val root = binding?.root ?: return
+        val activity = activity ?: return
+        // The Home list is transparent, so its surrounding surface needs an
+        // explicit theme color rather than the activity's stale window background.
+        root.setBackgroundColor(
+            com.google.android.material.color.MaterialColors.getColor(
+                activity, R.attr.primaryBlackBackground, android.graphics.Color.TRANSPARENT
+            )
+        )
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // MainActivity applies the new System theme after dispatching the
+        // configuration to fragments. Resolve the color after that update.
+        binding?.root?.post { updatePhoneHomeBackground() }
+    }
+
     @SuppressLint("SetTextI18n")
     override fun onBindingCreated(binding: FragmentHomeBinding) {
+        updatePhoneHomeBackground()
+        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyErrorActions(
+            binding.homeLoadingError, binding.homeReloadConnectionOpenInBrowser
+        )
         context?.let { HomeChildItemAdapter.updatePosterSize(it) }
         (activity as? ComponentActivity)?.attachBackPressedCallback("HomeFragment_BackPress") {
             handleTvBackPress(this)
@@ -680,6 +768,24 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
         binding.apply {
             //homeChangeApiLoading.setOnClickListener(apiChangeClickListener)
             //homeChangeApiLoading.setOnClickListener(apiChangeClickListener)
+            if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+                // Match Downloads' Network stream pill without changing this FAB's size or position.
+                homeApiFab.apply {
+                    shapeAppearanceModel = shapeAppearanceModel.toBuilder()
+                        .setAllCornerSizes(com.google.android.material.shape.RelativeCornerSize(0.5f)).build()
+                    // Resolve all colors from the same theme attributes as the Network stream action.
+                    backgroundTintList = android.content.res.ColorStateList.valueOf(
+                        com.google.android.material.color.MaterialColors.getColor(this, R.attr.primaryGrayBackground)
+                    )
+                    val foreground = com.google.android.material.color.MaterialColors.getColor(this, R.attr.textColor)
+                    setTextColor(foreground)
+                    iconTint = android.content.res.ColorStateList.valueOf(foreground)
+                    strokeColor = android.content.res.ColorStateList.valueOf(
+                        com.google.android.material.color.MaterialColors.getColor(this, R.attr.roundedSurfaceOutline)
+                    )
+                    strokeWidth = resources.displayMetrics.density.coerceAtLeast(1f).toInt()
+                }
+            }
             homeApiFab.setOnClickListener(apiChangeClickListener)
             homeApiFab.setOnLongClickListener {
                 if (currentApiName == noneApi.name) return@setOnLongClickListener false
@@ -688,10 +794,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                 true
             }
             homeChangeApi.setOnClickListener(apiChangeClickListener)
-            homeSwitchAccount.setOnClickListener {
-                activity?.showAccountSelectLinear()
-            }
-
             val homeMasterAdapter = HomeParentItemAdapterPreview(
                 homeViewModel, accountViewModel
             )
@@ -752,11 +854,9 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                         // Fab is only relevant to Phone
                         if (dy > 0) { //check for scroll down
                             homeApiFab.shrink() // hide
-                            homeRandom.shrink()
                         } else if (dy < -5) {
                             if (isLayout(PHONE)) {
                                 homeApiFab.extend() // show
-                                homeRandom.extend()
                             }
                         }
                     } else {
@@ -807,18 +907,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
 
         }
 
-        //Load value for toggling Random button. Hide at startup
-        context?.let {
-            val settingsManager = PreferenceManager.getDefaultSharedPreferences(it)
-            toggleRandomButton =
-                settingsManager.getBoolean(
-                    getString(R.string.random_button_key),
-                    false
-                )
-            binding.homeRandom.visibility = View.GONE
-            binding.homeRandomButtonTv.visibility = View.GONE
-        }
-
         observe(homeViewModel.apiName) { apiName ->
             currentApiName = apiName
             val displayApiName = context?.getDisplayName(apiName) ?: apiName
@@ -837,7 +925,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                         ?.sourcePlugin?.let { PluginManager.plugins[it] } as? Plugin
                     homePreviewSettingsButton.isGone = plugin?.openSettings == null
                 }
-                
+
                 when (data) {
                     is Resource.Success -> {
                         val d = data.value
@@ -855,24 +943,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                         homeLoadingShimmer.stopShimmer()
 
                         //home_loaded?.isVisible = true
-                        if (toggleRandomButton) {
-                            val distinct = d.values
-                                .flatMap { it.list.list }
-                                .distinctBy { it.url }
-                            val hasItems = distinct.isNotEmpty()
-                            val isPhone = isLayout(PHONE)
-                            val randomClickListener = View.OnClickListener {
-                                distinct.randomOrNull()?.let { activity.loadSearchResult(it) }
-                            }
-
-                            homeRandom.isVisible = isPhone && hasItems
-                            homeRandom.setOnClickListener(randomClickListener)
-                            homeRandomButtonTv.isVisible = !isPhone && hasItems
-                            homeRandomButtonTv.setOnClickListener(randomClickListener)
-                        } else {
-                            homeRandom.isGone = true
-                            homeRandomButtonTv.isGone = true
-                        }
                     }
                     //Open browser directly, without a menu.
                     is Resource.Failure -> {

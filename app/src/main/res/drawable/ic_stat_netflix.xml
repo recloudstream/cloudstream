@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Small notification icon: monochrome Netflix "N" (status bar icons must be flat white) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6,2h3.2l5.6,12.1V2H18v20h-3.1L9.2,9.6V22H6z" />
+</vector>

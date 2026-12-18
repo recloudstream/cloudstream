@@ -26,6 +26,8 @@ class SourcePriorityDialog(
     override fun show() {
         val binding =
             PlayerSelectSourcePriorityBinding.inflate(LayoutInflater.from(ctx), null, false)
+        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyActions(binding.root)
+        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyFields(binding.root)
         setContentView(binding.root)
         fixSystemBarsPadding(binding.root)
 

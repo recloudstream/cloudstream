@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:padding="20dp"
+    android:background="@drawable/home_rounded_section">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/search_choose_providers" android:textSize="16sp"
+        android:textStyle="bold" android:textColor="?attr/textColor" />
+    <include android:id="@+id/provider_types"
+        layout="@layout/tvtypes_chips_scroll"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:visibility="gone" />
+    <ListView android:id="@+id/provider_list" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="12dp"
+        android:choiceMode="multipleChoice" android:divider="@null" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="end" android:orientation="horizontal" android:layout_marginTop="8dp">
+        <com.google.android.material.button.MaterialButton android:id="@+id/provider_cancel"
+            style="@style/BlackButton" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="@string/cancel" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/provider_apply"
+            style="@style/WhiteButton" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="@string/sort_apply" />
+    </LinearLayout>
+</LinearLayout>

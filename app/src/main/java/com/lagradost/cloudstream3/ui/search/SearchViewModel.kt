@@ -22,6 +22,8 @@ import com.lagradost.cloudstream3.utils.DataStoreHelper.currentAccount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -95,10 +97,10 @@ class SearchViewModel : ViewModel() {
      * 
      * @param query The search query to get suggestions for
      */
-    fun fetchSuggestions(query: String) {
+    fun fetchSuggestions(query: String, minimumLength: Int = 2) {
         suggestionJob?.cancel()
         
-        if (query.isBlank() || query.length < 2) {
+        if (query.isBlank() || query.length < minimumLength) {
             _searchSuggestions.postValue(emptyList())
             return
         }
@@ -106,6 +108,8 @@ class SearchViewModel : ViewModel() {
         suggestionJob = ioSafe {
             delay(300) // Debounce
             val suggestions = SearchSuggestionApi.getSuggestions(query)
+            // Ignore an older request if typing or clearing cancelled it meanwhile.
+            currentCoroutineContext().ensureActive()
             _searchSuggestions.postValue(suggestions)
         }
     }

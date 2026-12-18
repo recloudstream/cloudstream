@@ -2,6 +2,10 @@ package com.mihon.presentation.settings
 
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import com.lagradost.cloudstream4.compose.LocalPhoneRoundedDesign
+import com.lagradost.cloudstream4.compose.LocalSettingsDialogSurface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -22,28 +26,31 @@ fun PreferenceScaffold(
 ) {
     val (top, bottom) = remember { FocusRequester.createRefs() }
 
-    Scaffold(
-        // TODO @WindowInsets remove this when we have converted everything to compose
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = {
-            AppBar(
-                modifier = Modifier.focusRequester(top).focusProperties {
-                    down = bottom
-                },
-                title = title,
-                navigateUp = onBackPressed,
-                actions = actions,
-                scrollBehavior = it,
-            )
-        },
-        content = { contentPadding ->
-            PreferenceScreen(
-                modifier = Modifier.focusRequester(bottom).focusProperties {
-                    up = top
-                },
-                items = itemsProvider(),
-                contentPadding = contentPadding,
-            )
-        },
-    )
+    val dialogSurface = if (LocalPhoneRoundedDesign.current) MaterialTheme.colorScheme.background else null
+    CompositionLocalProvider(LocalSettingsDialogSurface provides dialogSurface) {
+        Scaffold(
+            // TODO @WindowInsets remove this when we have converted everything to compose
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                AppBar(
+                    modifier = Modifier.focusRequester(top).focusProperties {
+                        down = bottom
+                    },
+                    title = title,
+                    navigateUp = onBackPressed,
+                    actions = actions,
+                    scrollBehavior = it,
+                )
+            },
+            content = { contentPadding ->
+                PreferenceScreen(
+                    modifier = Modifier.focusRequester(bottom).focusProperties {
+                        up = top
+                    },
+                    items = itemsProvider(),
+                    contentPadding = contentPadding,
+                )
+            },
+        )
+    }
 }

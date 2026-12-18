@@ -1,4 +1,15 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Launcher splash shown while the Netflix animation plays -->
+    <style name="NetflixBg" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">#FF000000</item>
+        <!-- Full-bleed splash: no title bar, no status bar, black navigation bar -->
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:statusBarColor">#FF000000</item>
+        <item name="android:navigationBarColor">#FF000000</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
+
     <!-- Base application theme. Material3 -->
     <style name="AppTheme" parent="Theme.Material3.Dark.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_background</item>
@@ -59,6 +70,14 @@
         <item name="primaryGrayBackground">@color/primaryGrayBackground</item>
         <item name="primaryBlackBackground">@color/primaryBlackBackground</item>
         <item name="iconGrayBackground">@color/iconGrayBackground</item>
+        <item name="loadingPosterBackground">@color/grayShimmer</item>
+        <item name="loadingLineBackground">@color/grayShimmer</item>
+        <item name="loadingPlaceholderColor">@color/grayShimmer</item>
+        <item name="loadingPosterRadius">@dimen/loading_radius</item>
+        <item name="loadingLineRadius">@dimen/loading_radius</item>
+        <item name="roundedSurfaceOutline">?attr/primaryGrayBackground</item>
+        <item name="roundedInputOutline">?attr/iconGrayBackground</item>
+        <item name="roundedCardOverlay">@android:color/transparent</item>
         <item name="boxItemBackground">@color/boxItemBackground</item>
         <item name="iconColor">@color/iconColor</item>
         <item name="white">@color/white</item>
@@ -73,6 +92,38 @@
         <item name="download_icon_scale">1.0</item>
 
         <item name="cpv_focusBorderColor">?attr/white</item>
+    </style>
+
+    <!-- Preserve old shared drawable colors outside phone layout. -->
+    <style name="RoundedOutlineDefault">
+        <item name="loadingPosterBackground">@color/grayShimmer</item>
+        <item name="loadingLineBackground">@color/grayShimmer</item>
+        <item name="loadingPlaceholderColor">@color/grayShimmer</item>
+        <item name="loadingPosterRadius">@dimen/loading_radius</item>
+        <item name="loadingLineRadius">@dimen/loading_radius</item>
+        <item name="roundedSurfaceOutline">?attr/primaryGrayBackground</item>
+        <item name="roundedInputOutline">?attr/iconGrayBackground</item>
+        <item name="roundedCardOverlay">@android:color/transparent</item>
+    </style>
+    <style name="PhoneRoundedOutlineLight">
+        <item name="loadingPosterBackground">@drawable/phone_loading_poster</item>
+        <item name="loadingLineBackground">@drawable/phone_loading_line</item>
+        <item name="loadingPlaceholderColor">#D5D3D7</item>
+        <item name="loadingPosterRadius">18dp</item>
+        <item name="loadingLineRadius">6dp</item>
+        <item name="roundedSurfaceOutline">#C8C3CD</item>
+        <item name="roundedInputOutline">#C8C3CD</item>
+        <item name="roundedCardOverlay">#C8C3CD</item>
+    </style>
+    <style name="PhoneRoundedOutlineDark">
+        <item name="loadingPosterBackground">@drawable/phone_loading_poster</item>
+        <item name="loadingLineBackground">@drawable/phone_loading_line</item>
+        <item name="loadingPlaceholderColor">#3D3E45</item>
+        <item name="loadingPosterRadius">18dp</item>
+        <item name="loadingLineRadius">6dp</item>
+        <item name="roundedSurfaceOutline">#55565D</item>
+        <item name="roundedInputOutline">#55565D</item>
+        <item name="roundedCardOverlay">#55565D</item>
     </style>
 
     <style name="AppThemeTvOverlay">
@@ -484,6 +535,11 @@
         <item name="bottomSheetStyle">@style/AppModalStyle</item>
     </style>
 
+    <!-- Library sort only: retain the standard bottom-sheet exit animation. -->
+    <style name="Animation.LibrarySortSheet" parent="@style/Animation.Design.BottomSheetDialog">
+        <item name="android:windowEnterAnimation">@anim/library_sort_enter</item>
+    </style>
+
     <style name="AppModalStyle">
         <item name="android:windowCloseOnTouchOutside">true</item>
         <item name="behavior_hideable">true</item>
@@ -541,6 +597,29 @@
 
     <style name="AppMaterialButtonStyle" parent="Widget.MaterialComponents.Button">
         <item name="android:fontFamily">@font/google_sans</item>
+    </style>
+
+    <!-- Library tabs: capsule pills, text is 12sp and never wraps.
+         Selected/unselected look is driven by drawable/tab_pill_selector.xml,
+         which uses ?attr/colorPrimary so it always follows the active theme. -->
+    <style name="Theme.Widget.LibraryTabs" parent="Widget.MaterialComponents.TabLayout.Colored">
+        <item name="tabGravity">center</item>
+        <item name="tabMode">fixed</item>
+        <item name="tabIndicatorHeight">0dp</item>
+        <item name="tabMinWidth">0dp</item>
+        <item name="tabPaddingStart">0dp</item>
+        <item name="tabPaddingEnd">8dp</item>
+        <item name="tabRippleColor">@android:color/transparent</item>
+        <item name="tabTextAppearance">@style/LibraryTabText</item>
+        <item name="android:background">@android:color/transparent</item>
+    </style>
+
+    <style name="LibraryTabText" parent="TextAppearance.Design.Tab">
+        <item name="textAllCaps">false</item>
+        <item name="fontFamily">@font/google_sans</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:maxLines">1</item>
     </style>
 
     <style name="Theme.Widget.Tabs" parent="Widget.MaterialComponents.TabLayout.Colored">

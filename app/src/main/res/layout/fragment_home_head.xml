@@ -16,7 +16,9 @@
     <FrameLayout
         android:id="@+id/home_preview_viewpager_text"
         android:layout_width="match_parent"
-        android:layout_height="500dp">
+        android:layout_height="500dp"
+        android:background="@drawable/home_rounded_hero"
+        android:clipToOutline="true">
 
         <androidx.viewpager2.widget.ViewPager2
             android:id="@+id/home_preview_viewpager"
@@ -133,6 +135,10 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/home_preview_play"
                 style="@style/WhiteButton"
+                android:textColor="@android:color/white"
+                app:backgroundTint="?attr/colorPrimary"
+                app:iconTint="@android:color/white"
+                app:cornerRadius="25dp"
                 android:layout_width="wrap_content"
                 android:layout_gravity="center"
                 android:text="@string/home_play"
@@ -202,6 +208,10 @@
         android:id="@+id/home_watch_holder"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginVertical="6dp"
+        android:padding="8dp"
+        android:background="@drawable/home_rounded_section"
         android:orientation="vertical"
         android:visibility="gone"
         tools:visibility="visible">
@@ -236,6 +246,10 @@
         android:id="@+id/home_bookmarked_holder"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginVertical="6dp"
+        android:padding="8dp"
+        android:background="@drawable/home_rounded_section"
         android:orientation="vertical"
         android:visibility="gone"
         tools:visibility="visible">
@@ -285,28 +299,8 @@
                         android:layout_height="wrap_content"
 
                         android:nextFocusLeft="@id/home_type_watching_btt"
-                        android:nextFocusRight="@id/home_type_on_hold_btt"
-                        android:text="@string/type_plan_to_watch" />
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/home_type_on_hold_btt"
-                        style="@style/ChipFilled"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-
-                        android:nextFocusLeft="@id/home_plan_to_watch_btt"
-                        android:nextFocusRight="@id/home_type_dropped_btt"
-                        android:text="@string/type_on_hold" />
-
-                    <com.google.android.material.chip.Chip
-                        android:id="@+id/home_type_dropped_btt"
-                        style="@style/ChipFilled"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-
-                        android:nextFocusLeft="@id/home_type_on_hold_btt"
                         android:nextFocusRight="@id/home_type_completed_btt"
-                        android:text="@string/type_dropped" />
+                        android:text="@string/type_plan_to_watch" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/home_type_completed_btt"
@@ -314,7 +308,7 @@
                         android:layout_width="wrap_content"
 
                         android:layout_height="wrap_content"
-                        android:nextFocusLeft="@id/home_type_dropped_btt"
+                        android:nextFocusLeft="@id/home_plan_to_watch_btt"
                         android:text="@string/type_completed" />
                 </com.google.android.material.chip.ChipGroup>
 

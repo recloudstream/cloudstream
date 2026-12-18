@@ -11,15 +11,24 @@
     android:orientation="vertical">
 
     <LinearLayout
+        android:id="@+id/quick_search_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_margin="10dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:visibility="visible">
 
         <ImageView
             android:id="@+id/quick_search_back"
-            android:layout_width="25dp"
-            android:layout_height="wrap_content"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="10dp"
+            android:padding="8dp"
+            android:contentDescription="@string/abc_action_bar_up_description"
             android:layout_gravity="center"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:foregroundGravity="center"
@@ -29,28 +38,26 @@
             tools:visibility="visible" />
 
         <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:id="@+id/quick_search_pill"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="52dp"
             android:layout_gravity="center_vertical"
-            android:layout_marginStart="10dp"
-            android:background="@drawable/search_background">
+            android:background="@drawable/search_pill_background">
 
             <androidx.appcompat.widget.SearchView
                 android:id="@+id/quick_search"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-
+                android:layout_marginEnd="52dp"
                 android:layout_gravity="center_vertical"
                 android:iconifiedByDefault="false"
 
                 android:imeOptions="actionSearch"
                 android:inputType="text"
 
-                android:nextFocusLeft="@id/search_filter"
-                android:nextFocusRight="@id/search_filter"
-
-                android:nextFocusDown="@id/search_autofit_results"
-                android:paddingStart="-10dp"
+                android:nextFocusRight="@id/quick_search_submit"
+                android:nextFocusDown="@id/quick_search_autofit_results"
                 app:closeIcon="@drawable/ic_baseline_close_24"
                 app:iconifiedByDefault="false"
                 app:queryBackground="@color/transparent"
@@ -74,6 +81,36 @@
                             app:searchHintIcon="@drawable/search_white"
                             -->
             </androidx.appcompat.widget.SearchView>
+            <ImageView
+                android:id="@+id/quick_search_submit"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/search_accent_circle"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="9dp"
+                android:contentDescription="@string/search"
+                android:src="@drawable/search_icon"
+                app:tint="?attr/colorOnPrimary" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/quick_search_submit_text"
+                style="@style/WhiteButton"
+                android:layout_width="68dp"
+                android:layout_height="38dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="6dp"
+                android:minHeight="0dp"
+                android:padding="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/search"
+                android:textSize="14sp"
+                android:textColor="?attr/colorOnPrimary"
+                android:visibility="gone"
+                app:backgroundTint="?attr/colorPrimary"
+                app:cornerRadius="30dp" />
         </FrameLayout>
     </LinearLayout>
 

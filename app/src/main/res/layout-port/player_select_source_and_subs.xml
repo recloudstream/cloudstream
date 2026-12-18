@@ -53,6 +53,9 @@
             </LinearLayout>
 
             <ListView
+                android:dividerHeight="8dp"
+                android:divider="@android:color/transparent"
+                android:layout_marginHorizontal="8dp"
                 android:id="@+id/sort_providers"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
@@ -124,6 +127,9 @@
                 android:orientation="horizontal">
 
                 <ListView
+                android:dividerHeight="8dp"
+                android:divider="@android:color/transparent"
+                android:layout_marginHorizontal="8dp"
                     android:id="@+id/sort_subtitles"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
@@ -134,6 +140,9 @@
                     tools:listitem="@layout/sort_bottom_single_choice" />
 
                 <ListView
+                android:dividerHeight="8dp"
+                android:divider="@android:color/transparent"
+                android:layout_marginHorizontal="8dp"
                     android:id="@+id/sort_subtitles_options"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"

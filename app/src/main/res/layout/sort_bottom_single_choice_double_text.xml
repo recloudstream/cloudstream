@@ -17,7 +17,9 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="?android:attr/listPreferredItemHeightSmall"
+    android:minHeight="54dp"
+    android:background="@drawable/home_rounded_section"
+    android:foreground="?attr/selectableItemBackground"
     android:paddingVertical="10dp"
     android:orientation="horizontal">
 

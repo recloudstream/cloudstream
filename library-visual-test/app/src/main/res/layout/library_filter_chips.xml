@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/library_chip_scroll"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fadingEdge="horizontal"
+    android:requiresFadingEdge="horizontal"
+    android:fillViewport="false">
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/library_chip_group"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:descendantFocusability="afterDescendants"
+        app:chipSpacingHorizontal="5dp"
+        app:chipSpacingVertical="-5dp"
+        app:singleLine="true"
+        app:singleSelection="true"
+        app:selectionRequired="true" />
+</HorizontalScrollView>

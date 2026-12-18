@@ -64,6 +64,9 @@
         android:orientation="vertical">
 
         <EditText
+            android:minHeight="54dp"
+            android:paddingHorizontal="16dp"
+            android:background="@drawable/search_pill_background"
             android:id="@+id/repo_name_input"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -78,6 +81,9 @@
             tools:ignore="LabelFor" />
 
         <EditText
+            android:minHeight="54dp"
+            android:paddingHorizontal="16dp"
+            android:background="@drawable/search_pill_background"
             android:id="@+id/repo_url_input"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

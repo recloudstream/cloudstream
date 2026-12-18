@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -56,6 +58,10 @@ import com.lagradost.cloudstream3.ui.settings.logcat.toHumanReadable
 import com.lagradost.cloudstream3.utils.TestingUtils
 import com.lagradost.cloudstream3.utils.UIHelper.clipboardHelper
 import com.lagradost.cloudstream3.utils.txt
+import com.lagradost.cloudstream4.compose.LocalPhoneCardColor
+import com.lagradost.cloudstream4.compose.LocalPhoneCardStrokeColor
+import com.lagradost.cloudstream4.compose.phoneCardBorder
+import com.lagradost.cloudstream4.compose.LocalPhoneRoundedDesign
 import com.lagradost.cloudstream4.compose.BlackButton
 import com.lagradost.cloudstream4.compose.LogBoxBlack
 import com.lagradost.cloudstream4.compose.LogBoxWhite
@@ -202,6 +208,16 @@ object TestScreen : Screen {
     ) {
         val selected = filtering.contains(level)
         WhiteFilterChip(
+            shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else null,
+            outlineColor = if (isLayout(PHONE) && !isLayout(com.lagradost.cloudstream4.compose.TV or com.lagradost.cloudstream4.compose.EMULATOR)) LocalPhoneCardStrokeColor.current else null,
+            phoneColors = if (isLayout(PHONE) && !isLayout(com.lagradost.cloudstream4.compose.TV or com.lagradost.cloudstream4.compose.EMULATOR)) {
+                androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                    containerColor = LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.surface,
+                    labelColor = MaterialTheme.colorScheme.onBackground,
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = androidx.compose.ui.graphics.Color.White
+                )
+            } else null,
             selected = selected,
             label = "${stringResource(name)} ${highestLogLevelCount[level] ?: 0}"
         ) {
@@ -313,7 +329,9 @@ object TestScreen : Screen {
     ) {
         val (dismissFocus, confirmFocus) = remember { FocusRequester.createRefs() }
         AlertDialog(
-            containerColor = MaterialTheme.colorScheme.background,
+        shape = if (LocalPhoneRoundedDesign.current) RoundedCornerShape(30.dp) else AlertDialogDefaults.shape,
+            containerColor = if (LocalPhoneRoundedDesign.current) LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.background,
+            modifier = phoneCardBorder(),
             onDismissRequest = dismiss,
             title = {
                 Text(text = result.name)
@@ -350,6 +368,7 @@ object TestScreen : Screen {
                 }
             },
             confirmButton = {
+                com.lagradost.cloudstream3.ui.settings.utils.SettingsDialogBlur()
                 WhiteButton(
                     text = if (result.isLoading) stringResource(R.string.stop) else stringResource(R.string.start),
                     modifier = Modifier.focusRequester(confirmFocus)

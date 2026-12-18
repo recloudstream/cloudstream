@@ -9,15 +9,18 @@ import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
 import android.os.Build
 import android.text.format.Formatter.formatShortFileSize
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.widget.doOnTextChanged
 import androidx.fragment.app.activityViewModels
+import androidx.recyclerview.widget.ConcatAdapter
 import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.databinding.FragmentDownloadsBinding
@@ -37,6 +40,7 @@ import com.lagradost.cloudstream3.ui.player.OfflinePlaybackHelper.playUri
 import com.lagradost.cloudstream3.ui.result.FOCUS_SELF
 import com.lagradost.cloudstream3.ui.result.setLinearListLayout
 import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
+import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
 import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.isLandscape
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
@@ -66,7 +70,7 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
         val param = LinearLayout.LayoutParams(
             0,
             LinearLayout.LayoutParams.MATCH_PARENT,
-            maxOf((weight / 1000000000f), 0.1f) // 100mb
+            (weight.coerceAtLeast(0L) / 1_000_000_000f)
         )
         this.layoutParams = param
     }
@@ -88,12 +92,115 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
         hideKeyboard()
         binding.downloadAppbar.setAppBarNoScrollFlagsOnTV()
         binding.downloadDeleteAppbar.setAppBarNoScrollFlagsOnTV()
+        if (isLayout(PHONE)) {
+            if (!isLayout(TV or EMULATOR)) {
+                // Match the space surrounding the storage card to the dark
+                // downloads surface; keep the card's own surface untouched.
+                val surroundingSurface = com.google.android.material.color.MaterialColors.getColor(
+                    binding.root, R.attr.primaryBlackBackground
+                )
+                binding.root.setBackgroundColor(surroundingSurface)
+                (binding.downloadAppbar.parent as? View)?.setBackgroundColor(surroundingSurface)
+                (binding.textNoDownloads.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { params ->
+                    params.gravity = android.view.Gravity.CENTER
+                    params.topMargin = 0
+                    binding.textNoDownloads.layoutParams = params
+                }
+            }
+            val density = resources.displayMetrics.density
+            val pillCorner = com.google.android.material.shape.RelativeCornerSize(0.5f)
+            binding.openLocalVideoButton.apply {
+                setCustomSize((48 * density).toInt())
+                // Keep the play action circular, but match Network stream's fill.
+                backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    com.google.android.material.color.MaterialColors.getColor(this, R.attr.primaryGrayBackground)
+                )
+                shapeAppearanceModel = shapeAppearanceModel.toBuilder().setAllCornerSizes(pillCorner).build()
+            }
+            binding.downloadStreamButton.apply {
+                shapeAppearanceModel = shapeAppearanceModel.toBuilder().setAllCornerSizes(pillCorner).build()
+                layoutParams = layoutParams.apply { height = (48 * density).toInt() }
+            }
+            if (!isLayout(TV or EMULATOR)) {
+                val outline = com.google.android.material.color.MaterialColors.getColor(
+                    binding.root, R.attr.roundedSurfaceOutline
+                )
+                val stroke = density.coerceAtLeast(1f)
+                binding.downloadStreamButton.apply {
+                    strokeColor = android.content.res.ColorStateList.valueOf(outline)
+                    strokeWidth = stroke.toInt()
+                }
+                // FAB includes shadow padding, so draw the outline around its content,
+                // not the full view bounds. This leaves its size and elevation unchanged.
+                binding.openLocalVideoButton.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+                    val fab = view as com.google.android.material.floatingactionbutton.FloatingActionButton
+                    val content = android.graphics.Rect()
+                    if (fab.getContentRect(content)) {
+                        val border = android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.OVAL
+                            setColor(android.graphics.Color.TRANSPARENT)
+                            setStroke(stroke.toInt().coerceAtLeast(1), outline)
+                        }
+                        fab.foreground = android.graphics.drawable.InsetDrawable(
+                            border, content.left, content.top,
+                            fab.width - content.right, fab.height - content.bottom
+                        )
+                    }
+                }
+            }
+            (binding.downloadStreamButton.parent as? android.view.View)?.let { actions ->
+                (actions.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { params ->
+                    params.bottomMargin = (16 * density).toInt()
+                    actions.layoutParams = params
+                }
+            }
+            binding.downloadDeleteAppbar.setBackgroundResource(R.drawable.home_rounded_section)
+            (binding.downloadDeleteAppbar.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { params ->
+                val inset = (16 * resources.displayMetrics.density).toInt()
+                params.marginStart = inset
+                params.marginEnd = inset
+                binding.downloadDeleteAppbar.layoutParams = params
+            }
+        }
+
+        val adapter = DownloadAdapter(
+            { click -> handleItemClick(click) },
+            { click ->
+                if (click.action == DOWNLOAD_ACTION_DELETE_FILE) {
+                    context?.let { ctx ->
+                        downloadViewModel.handleSingleDelete(ctx, click.data.id)
+                    }
+                } else handleDownloadClick(click)
+            },
+            { itemId, isChecked ->
+                if (isChecked) {
+                    downloadViewModel.addSelected(itemId)
+                } else downloadViewModel.removeSelected(itemId)
+            }
+        )
+
+        val activeAdapter = ActiveDownloadsAdapter()
+        val inProgressHeading = DownloadsSectionAdapter(R.string.downloads_section_in_progress)
+        val completedHeading = DownloadsSectionAdapter(R.string.downloads_section_completed)
+        val phoneSections = isLayout(PHONE) && !isLayout(TV or EMULATOR)
+        var activeIds = emptySet<Int>()
+        var runningIds = emptySet<Int>()
+        var headers = emptyList<VisualDownloadCached.Header>()
+        fun updateLists() {
+            // A movie currently in the queue is already shown above. Series
+            // remain accessible below for their other downloaded episodes.
+            val savedHeaders = headers.filterNot { it.child?.id?.let { id -> id in activeIds } == true }
+            adapter.submitList(savedHeaders)
+            inProgressHeading.setVisible(phoneSections && activeIds.isNotEmpty())
+            completedHeading.setVisible(phoneSections && savedHeaders.isNotEmpty())
+            binding.textNoDownloads.isVisible = headers.isEmpty() && activeIds.isEmpty()
+        }
 
         observe(downloadViewModel.headerCards) { cards ->
             when (cards) {
                 is Resource.Success -> {
-                    (binding.downloadList.adapter as? DownloadAdapter)?.submitList(cards.value)
-                    binding.textNoDownloads.isVisible = cards.value.isEmpty()
+                    headers = cards.value
+                    updateLists()
                     binding.downloadLoading.isVisible = false
                     binding.downloadList.isVisible = true
                 }
@@ -110,30 +217,60 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
             }
         }
 
+        val phoneStorageRing = isLayout(PHONE) && !isLayout(TV or EMULATOR)
+        val ringLayout = binding.root.findViewById<View>(R.id.phone_storage_ring_layout)
+        val ring = binding.root.findViewById<StorageRingView>(R.id.phone_storage_ring)
+        // Downloaded bytes are already part of used storage; subtract them from
+        // the white segment so the bar does not count them twice.
+        fun updateStorageBar() {
+            val used = (downloadViewModel.usedBytes.value ?: 0L).coerceAtLeast(0L)
+            val app = (downloadViewModel.downloadBytes.value ?: 0L).coerceIn(0L, used)
+            val free = (downloadViewModel.availableBytes.value ?: 0L).coerceAtLeast(0L)
+            binding.downloadUsed.setLayoutWidth(used - app)
+            binding.downloadApp.setLayoutWidth(app)
+            binding.downloadFree.setLayoutWidth(free)
+            if (phoneStorageRing) {
+                ring?.setStorage(used, app, free)
+                binding.root.findViewById<TextView>(R.id.phone_storage_used_value)?.text =
+                    formatShortFileSize(binding.root.context, used)
+                binding.root.findViewById<TextView>(R.id.phone_storage_app_value)?.text =
+                    formatShortFileSize(binding.root.context, downloadViewModel.downloadBytes.value ?: 0L)
+                binding.root.findViewById<TextView>(R.id.phone_storage_free_value)?.text =
+                    formatShortFileSize(binding.root.context, free)
+            }
+        }
+
         observe(downloadViewModel.availableBytes) {
             updateStorageInfo(
                 binding.root.context,
                 it,
                 R.string.free_storage,
-                binding.downloadFreeTxt,
-                binding.downloadFree
+                binding.downloadFreeTxt
             )
+            updateStorageBar()
         }
         observe(downloadViewModel.usedBytes) {
             updateStorageInfo(
                 binding.root.context,
                 it,
                 R.string.used_storage,
-                binding.downloadUsedTxt,
-                binding.downloadUsed
+                binding.downloadUsedTxt
             )
+            updateStorageBar()
 
             val hasBytes = it > 0
             if (hasBytes) {
                 binding.downloadLoadingBytes.stopShimmer()
             } else binding.downloadLoadingBytes.startShimmer()
 
-            binding.downloadBytesBar.isVisible = hasBytes
+            // Keep the old layout measured but invisible so the ring uses the
+            // same card footprint. TV/emulator retain the original bar.
+            binding.downloadBytesBar.visibility = when {
+                !hasBytes -> View.GONE
+                phoneStorageRing -> View.INVISIBLE
+                else -> View.VISIBLE
+            }
+            ringLayout?.isVisible = hasBytes && phoneStorageRing
             binding.downloadLoadingBytes.isGone = hasBytes
         }
         observe(downloadViewModel.downloadBytes) {
@@ -141,23 +278,28 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
                 binding.root.context,
                 it,
                 R.string.app_storage,
-                binding.downloadAppTxt,
-                binding.downloadApp
+                binding.downloadAppTxt
             )
+            updateStorageBar()
         }
         observe(downloadQueueViewModel.childCards) { cards ->
-            val size = cards.currentDownloads.size + cards.queue.size
-            val context = binding.root.context
-            val baseText = context.getString(R.string.download_queue)
-            binding.downloadQueueText.text = if (size > 0) {
-                "$baseText (${cards.currentDownloads.size}/$size)"
-            } else {
-                baseText
+            val newIds = (cards.currentDownloads + cards.queue).map { it.id }.toSet()
+            activeAdapter.submitQueue(cards)
+            val newRunningIds = com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.currentDownloads.value
+            if (newIds != activeIds || newRunningIds != runningIds) {
+                activeIds = newIds
+                runningIds = newRunningIds
+                context?.let { downloadViewModel.updateHeaderList(it) }
             }
+            updateLists()
         }
 
         observe(downloadViewModel.selectedBytes) {
             updateDeleteButton(downloadViewModel.selectedItemIds.value?.count() ?: 0, it)
+        }
+
+        if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            styleDownloadSelectionControls(binding.btnDelete, binding.btnToggleAll, binding.btnCancel)
         }
 
         binding.apply {
@@ -181,8 +323,7 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
 
         observeNullable(downloadViewModel.selectedItemIds) { selection ->
             val isMultiDeleteState = selection != null
-            val adapter = binding.downloadList.adapter as? DownloadAdapter
-            adapter?.setIsMultiDeleteState(isMultiDeleteState)
+            adapter.setIsMultiDeleteState(isMultiDeleteState)
             binding.downloadDeleteAppbar.isVisible = isMultiDeleteState
             binding.downloadAppbar.isGone = isMultiDeleteState
 
@@ -204,30 +345,16 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
             } else binding.btnToggleAll.setText(R.string.select_all)
         }
 
-        val adapter = DownloadAdapter(
-            { click -> handleItemClick(click) },
-            { click ->
-                if (click.action == DOWNLOAD_ACTION_DELETE_FILE) {
-                    context?.let { ctx ->
-                        downloadViewModel.handleSingleDelete(ctx, click.data.id)
-                    }
-                } else handleDownloadClick(click)
-            },
-            { itemId, isChecked ->
-                if (isChecked) {
-                    downloadViewModel.addSelected(itemId)
-                } else downloadViewModel.removeSelected(itemId)
-            }
-        )
-
         binding.downloadList.apply {
             setHasFixedSize(true)
             setItemViewCacheSize(20)
-            this.adapter = adapter
+            this.adapter = if (phoneSections) {
+                ConcatAdapter(inProgressHeading, activeAdapter, completedHeading, adapter)
+            } else ConcatAdapter(activeAdapter, adapter)
             setLinearListLayout(
                 isHorizontal = false,
                 nextRight = FOCUS_SELF,
-                nextDown = R.id.download_queue_button,
+                nextDown = FOCUS_SELF,
             )
         }
 
@@ -241,9 +368,8 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
                 setOnClickListener { showStreamInputDialog(it.context) }
             }
 
-            downloadQueueButton.setOnClickListener {
-                activity?.navigate(R.id.action_navigation_global_to_navigation_download_queue)
-            }
+            // Queue rows now live at the top of the main list.
+            downloadQueueButton.isGone = true
 
             downloadStreamButtonTv.isFocusableInTouchMode = isLayout(TV)
             downloadAppbar.isFocusableInTouchMode = isLayout(TV)
@@ -290,14 +416,12 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
         context: Context,
         bytes: Long,
         @StringRes stringRes: Int,
-        textView: TextView?,
-        view: View?
+        textView: TextView?
     ) {
         textView?.text = getString(R.string.storage_size_format).format(
             getString(stringRes),
             formatShortFileSize(context, bytes)
         )
-        view?.setLayoutWidth(bytes)
     }
 
     private fun openLocalVideo() {
@@ -319,8 +443,54 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
     private fun showStreamInputDialog(context: Context) {
         val dialog = Dialog(context, R.style.AlertDialogCustom)
         val binding = StreamInputBinding.inflate(dialog.layoutInflater)
+        com.lagradost.cloudstream3.utils.PhoneRoundedDesign.applyFields(binding.root)
         dialog.setContentView(binding.root)
+        if (isLayout(PHONE)) {
+            val density = context.resources.displayMetrics.density
+            // Referer remains supported on TV, but is unnecessary clutter in
+            // the compact phone stream popup; the player can still use its default.
+            binding.streamReferer.isGone = true
+            // The invisible HLS switch used match_parent height plus a large weight,
+            // leaving a blank column between the URL field and action buttons.
+            binding.hlsSwitch.isGone = true
+            (binding.hlsSwitch.layoutParams as? LinearLayout.LayoutParams)?.let { params ->
+                params.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                params.weight = 0f
+                binding.hlsSwitch.layoutParams = params
+            }
+            dialog.window?.setBackgroundDrawableResource(R.drawable.phone_stream_dialog_background)
+            binding.applyBtt.cornerRadius = (30 * density).toInt()
+            binding.cancelBtt.cornerRadius = (30 * density).toInt()
+            (binding.streamReferer.layoutParams as? LinearLayout.LayoutParams)?.let { params ->
+                params.topMargin = (8 * density).toInt()
+                binding.streamReferer.layoutParams = params
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                binding.streamUrl.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                binding.streamReferer.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            }
+            val textColor = com.google.android.material.color.MaterialColors.getColor(binding.root, R.attr.textColor)
+            val hintColor = com.google.android.material.color.MaterialColors.getColor(binding.root, R.attr.grayTextColor)
+            listOf(binding.streamUrl, binding.streamReferer).forEach { field ->
+                field.setTextColor(textColor)
+                field.setHintTextColor(hintColor)
+            }
+        }
         dialog.show()
+        if (isLayout(PHONE) && !isLayout(TV or EMULATOR)) {
+            val compactWidth = (context.resources.displayMetrics.widthPixels * 0.88f).toInt()
+            dialog.window?.setLayout(compactWidth, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+            // Match the wider natural label so both buttons remain equal without
+            // truncating translated text or larger accessibility font sizes.
+            binding.root.doOnPreDraw {
+                val width = maxOf(binding.applyBtt.width, binding.cancelBtt.width)
+                if (width > 0) {
+                    listOf(binding.applyBtt, binding.cancelBtt).forEach { button ->
+                        button.layoutParams = button.layoutParams.apply { this.width = width }
+                    }
+                }
+            }
+        }
 
         var preventAutoSwitching = false
         binding.hlsSwitch.setOnClickListener { preventAutoSwitching = true }
@@ -329,12 +499,18 @@ class DownloadFragment : BaseFragment<FragmentDownloadsBinding>(
             if (!preventAutoSwitching) activateSwitchOnHls(text?.toString(), binding)
         }
 
-        (activity?.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.primaryClip?.getItemAt(
-            0
-        )?.text?.toString()?.let { copy ->
-            val fixedText = copy.trim()
-            binding.streamUrl.setText(fixedText)
-            activateSwitchOnHls(fixedText, binding)
+        if (isLayout(PHONE)) {
+            // Never read the clipboard on open; users can still paste manually.
+            binding.streamUrl.doOnTextChanged { text, _, _, _ ->
+                if (!preventAutoSwitching) activateSwitchOnHls(text?.toString(), binding)
+            }
+        } else {
+            (activity?.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
+                ?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.let { copy ->
+                    val fixedText = copy.trim()
+                    binding.streamUrl.setText(fixedText)
+                    activateSwitchOnHls(fixedText, binding)
+                }
         }
 
         binding.applyBtt.setOnClickListener {

@@ -400,6 +400,13 @@
         app:popEnterAnim="@anim/enter_anim"
         app:popExitAnim="@anim/exit_anim" />
     <action
+        android:id="@+id/action_navigation_global_to_navigation_downloads"
+        app:destination="@id/navigation_downloads"
+        app:enterAnim="@anim/enter_anim"
+        app:exitAnim="@anim/exit_anim"
+        app:popEnterAnim="@anim/enter_anim"
+        app:popExitAnim="@anim/exit_anim" />
+    <action
         android:id="@+id/action_navigation_global_to_navigation_settings_general"
         app:destination="@id/navigation_settings_general"
         app:enterAnim="@anim/enter_anim"

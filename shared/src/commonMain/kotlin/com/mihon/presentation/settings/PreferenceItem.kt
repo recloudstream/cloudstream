@@ -6,7 +6,13 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,6 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import com.lagradost.cloudstream4.compose.LocalPhoneCardColor
+import com.lagradost.cloudstream4.compose.LocalPhoneCardStrokeColor
+import com.lagradost.cloudstream4.compose.LocalPhoneRoundedDesign
 import com.mihon.material.BaseSliderItem
 import com.mihon.presentation.settings.widget.EditTextPreferenceWidget
 import com.mihon.presentation.settings.widget.InfoWidget
@@ -171,6 +180,14 @@ internal fun PreferenceItem(
 
             is Preference.PreferenceItem.SliderPreference -> {
                 val state by item.preference.collectAsState()
+                Box(
+                    modifier = if (LocalPhoneRoundedDesign.current) Modifier.fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.surface)
+                        .border(1.dp, LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(30.dp))
+                    else Modifier,
+                ) {
                 BaseSliderItem(
                     value = state,
                     valueRange = item.valueRange,
@@ -193,6 +210,7 @@ internal fun PreferenceItem(
                     ),
                     icon = item.icon
                 )
+                }
             }
         }
     }

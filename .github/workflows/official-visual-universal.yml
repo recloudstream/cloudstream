@@ -1,0 +1,72 @@
+name: Official visual universal APK
+on:
+  push:
+    branches: ['arena/5c8b3b03-cloudstream']
+    paths: ['official-visual-port/**', '.github/workflows/official-visual-universal.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: port
+      - uses: actions/checkout@v4
+        with:
+          repository: recloudstream/cloudstream
+          ref: 4e4ab0848b455853c198e533392cbc7e491de469
+          path: official
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Apply visual-only patch
+        working-directory: official
+        run: patch -p1 --batch < ../port/official-visual-port/visual.patch
+      - name: Create temporary signing key
+        run: |
+          mkdir -p "$HOME/work/_temp/keystore"
+          keytool -genkeypair -keystore "$HOME/work/_temp/keystore/temporary.jks" -storetype JKS -storepass android -keypass android -alias test -keyalg RSA -keysize 2048 -validity 3650 -dname 'CN=Temporary Visual Test'
+      - name: Build universal prerelease release APK
+        working-directory: official
+        env:
+          SIGNING_KEY_ALIAS: test
+          SIGNING_KEY_PASSWORD: android
+          SIGNING_STORE_PASSWORD: android
+        run: |
+          set -o pipefail
+          ./gradlew clean :app:assemblePrereleaseRelease --no-build-cache --stacktrace 2>&1 | tee "$RUNNER_TEMP/official-build.log"
+      - name: Build diagnostics
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          p=Path(os.environ['RUNNER_TEMP'])/'official-build.log'
+          if p.exists():
+              lines=p.read_text(errors='replace').splitlines()
+              matches=[l.strip() for l in lines if any(x in l for x in ('error:', 'FAILURE:', 'What went wrong:', 'Execution failed', 'Caused by:', 'Missing class', 'e: ', 'AAPT:'))]
+              for l in (matches or lines[-30:])[:30]: print('::error title=Build::'+l.replace('%','%25')[:900])
+          PY
+      - name: Verify native architectures
+        run: |
+          python3 - <<'PY'
+          import glob,zipfile
+          files=glob.glob('official/app/build/outputs/apk/prerelease/release/*.apk')
+          assert len(files)==1, files
+          with zipfile.ZipFile(files[0]) as z:
+              assert z.testzip() is None
+              abis=sorted({p.split('/')[1] for p in z.namelist() if p.startswith('lib/') and p.count('/')>=2})
+              print('Native ABIs:', ', '.join(abis))
+              assert 'arm64-v8a' in abis and ('armeabi-v7a' in abis or 'x86_64' in abis), 'Expected more than one ABI'
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-visual-universal-apk
+          path: official/app/build/outputs/apk/prerelease/release/*.apk
+          if-no-files-found: error
+          retention-days: 7

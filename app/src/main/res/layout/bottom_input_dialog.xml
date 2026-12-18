@@ -21,6 +21,9 @@
         tools:text="Test" />
 
     <EditText
+            android:minHeight="54dp"
+            android:paddingHorizontal="16dp"
+            android:background="@drawable/search_pill_background"
         android:id="@+id/nginx_text_input"
         android:nextFocusRight="@id/cancel_btt"
         android:nextFocusLeft="@id/apply_btt"

@@ -89,7 +89,9 @@
         android:background="?attr/primaryBlackBackground"
         android:nextFocusLeft="@id/navigation_downloads"
         android:nextFocusUp="@id/download_child_toolbar"
-        android:padding="10dp"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp"
+        android:clipToPadding="false"
         app:layout_behavior="@string/appbar_scrolling_view_behavior"
         tools:listitem="@layout/download_child_episode" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

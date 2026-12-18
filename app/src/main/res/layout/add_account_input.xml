@@ -47,6 +47,9 @@
         android:orientation="vertical">
 
         <EditText
+            android:minHeight="54dp"
+            android:paddingHorizontal="16dp"
+            android:background="@drawable/search_pill_background"
             android:id="@+id/login_username_input"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -61,6 +64,9 @@
             tools:ignore="LabelFor" />
 
         <EditText
+            android:minHeight="54dp"
+            android:paddingHorizontal="16dp"
+            android:background="@drawable/search_pill_background"
             android:id="@+id/login_email_input"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -77,6 +83,9 @@
             tools:ignore="LabelFor" />
 
         <EditText
+            android:minHeight="54dp"
+            android:paddingHorizontal="16dp"
+            android:background="@drawable/search_pill_background"
             android:id="@+id/login_server_input"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -92,6 +101,9 @@
             tools:ignore="LabelFor" />
 
         <EditText
+            android:minHeight="54dp"
+            android:paddingHorizontal="16dp"
+            android:background="@drawable/search_pill_background"
             android:id="@+id/login_password_input"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

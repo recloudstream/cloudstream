@@ -28,20 +28,10 @@
             android:orientation="horizontal"
             app:layout_scrollFlags="scroll|enterAlways">
 
-            <ImageView
-                android:id="@+id/voice_search"
-                android:layout_width="25dp"
-                android:layout_height="25dp"
-                android:layout_gravity="end|center_vertical"
-                android:layout_marginStart="10dp"
-                android:background="?selectableItemBackgroundBorderless"
-                android:contentDescription="@string/change_providers_img_des"
-                android:src="@drawable/ic_mic"
-                app:tint="?attr/textColor" />
-
             <FrameLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="40dp"
+                android:layout_weight="1"
                 android:layout_margin="10dp"
                 android:background="@drawable/search_background"
                 android:visibility="visible">
@@ -64,7 +54,7 @@
                         android:inputType="text"
                         android:nextFocusLeft="@id/navigation_search"
 
-                        android:nextFocusRight="@id/search_filter"
+                        android:nextFocusRight="@id/search_submit_button"
                         android:nextFocusUp="@id/navigation_search"
                         android:nextFocusDown="@id/search_autofit_results"
                         android:paddingStart="-10dp"
@@ -96,22 +86,39 @@
                 </FrameLayout>
 
                 <ImageView
-                    android:id="@+id/search_filter"
+                    android:id="@+id/search_submit_button"
+                    android:focusable="true"
+                    android:clickable="true"
                     android:layout_width="25dp"
                     android:layout_height="25dp"
                     android:layout_gravity="end|center_vertical"
 
                     android:layout_margin="10dp"
                     android:background="?selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/change_providers_img_des"
+                    android:contentDescription="@string/search"
                     android:nextFocusLeft="@id/main_search"
-                    android:nextFocusRight="@id/main_search"
+                    android:nextFocusRight="@id/search_filter_button"
                     android:nextFocusUp="@id/navigation_search"
                     android:nextFocusDown="@id/tvtypes_chips_scroll"
                     android:tag = "@string/tv_no_focus_tag"
-                    android:src="@drawable/ic_baseline_tune_24"
+                    android:src="@drawable/search_icon"
                     app:tint="?attr/textColor" />
             </FrameLayout>
+
+            <ImageView
+                android:id="@+id/search_filter_button"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_gravity="center_vertical"
+                android:layout_marginEnd="10dp"
+                android:background="?selectableItemBackgroundBorderless"
+                android:contentDescription="@string/change_providers_img_des"
+                android:focusable="true"
+                android:nextFocusLeft="@id/search_submit_button"
+                android:nextFocusDown="@id/search_autofit_results"
+                android:padding="7dp"
+                android:src="@drawable/ic_baseline_filter_list_24"
+                app:tint="?attr/textColor" />
         </LinearLayout>
 
         <include

@@ -24,130 +24,22 @@
         android:layout_height="wrap_content"
         android:background="?attr/primaryGrayBackground">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            app:layout_scrollFlags="scroll|enterAlways">
-
-            <ImageView
-                android:id="@+id/provider_selector"
-                android:layout_width="25dp"
-                android:layout_height="25dp"
-                android:layout_gravity="end|center_vertical"
-                android:layout_marginStart="10dp"
-                android:background="?selectableItemBackgroundBorderless"
-                android:contentDescription="@string/change_providers_img_des"
-                android:focusable="true"
-                android:nextFocusLeft="@id/navigation_library"
-                android:nextFocusRight="@id/library_sort"
-                android:padding="2dp"
-                android:src="@drawable/ic_baseline_extension_24"
-                android:tag="@string/tv_no_focus_tag"
-                app:tint="?attr/textColor" />
-
-            <ImageView
-                android:id="@+id/library_sort"
-                android:layout_width="25dp"
-                android:layout_height="25dp"
-                android:layout_gravity="end|center_vertical"
-                android:layout_marginStart="10dp"
-                android:background="?selectableItemBackgroundBorderless"
-                android:contentDescription="@string/change_providers_img_des"
-                android:focusable="true"
-                android:nextFocusLeft="@id/provider_selector"
-                android:nextFocusRight="@id/list_selector"
-                android:src="@drawable/ic_baseline_sort_24"
-                android:tag="@string/tv_no_focus_tag"
-                app:tint="?attr/textColor" />
-
-            <ImageView
-                android:id="@+id/list_selector"
-                android:layout_width="25dp"
-                android:layout_height="25dp"
-                android:layout_gravity="end|center_vertical"
-                android:layout_marginStart="10dp"
-                android:background="?selectableItemBackgroundBorderless"
-                android:contentDescription="@string/change_providers_img_des"
-                android:focusable="true"
-                android:nextFocusLeft="@id/library_sort"
-                android:nextFocusRight="@id/main_search"
-                android:padding="1dp"
-                android:src="@drawable/ic_baseline_filter_list_24"
-                android:tag="@string/tv_no_focus_tag"
-                app:tint="?attr/textColor" />
-
-            <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_margin="10dp"
-                android:layout_weight="1"
-                android:background="@drawable/search_background"
-                android:visibility="visible"
-                app:layout_scrollFlags="scroll|enterAlways">
-
-                <androidx.appcompat.widget.SearchView
-                    android:id="@+id/main_search"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_gravity="end"
-
-                    android:focusable="true"
-                    android:iconifiedByDefault="false"
-                    android:imeOptions="actionSearch"
-                    android:inputType="text"
-                    android:nextFocusLeft="@id/list_selector"
-                    android:nextFocusDown="@id/search_result_root"
-                    android:paddingStart="-10dp"
-                    android:tag="tv_no_focus_tag"
-                    app:closeIcon="@drawable/ic_baseline_close_24"
-                    app:iconifiedByDefault="false"
-                    app:queryBackground="@color/transparent"
-                    app:queryHint="@string/search_hint"
-                    app:searchIcon="@drawable/search_icon"
-                    tools:ignore="RtlSymmetry">
-
-                </androidx.appcompat.widget.SearchView>
-            </FrameLayout>
-
-            <ImageView
-                android:id="@+id/library_random_button_tv"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_gravity="end|center_vertical"
-                android:layout_marginEnd="10dp"
-                android:background="?selectableItemBackgroundBorderless"
-                android:contentDescription="@string/home_random"
-                android:focusable="true"
-                android:nextFocusLeft="@id/main_search"
-                android:nextFocusDown="@id/search_result_root"
-                android:padding="8dp"
-                android:src="@drawable/ic_baseline_play_arrow_24"
-                android:tag="@string/tv_no_focus_tag"
-                android:visibility="gone"
-                app:tint="?attr/textColor" />
-        </LinearLayout>
-
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/library_tab_layout"
-            style="@style/Theme.Widget.Tabs"
+            style="@style/Theme.Widget.LibraryTabs"
             android:layout_width="match_parent"
-            android:layout_height="40dp"
+            android:layout_height="wrap_content"
             android:layout_gravity="top"
             android:background="?attr/primaryGrayBackground"
             android:focusable="true"
             android:nextFocusDown="@id/search_result_root"
             android:paddingHorizontal="5dp"
+            app:tabBackground="@drawable/tab_pill_selector"
             app:tabGravity="center"
-            app:tabIndicator="@drawable/indicator_background"
-            app:tabIndicatorColor="?attr/white"
-            app:tabIndicatorGravity="center"
-            app:tabIndicatorHeight="30dp"
-            app:tabMode="scrollable"
-            app:tabRippleColor="?attr/textColor"
-            app:tabSelectedTextColor="?attr/primaryBlackBackground"
-            app:tabTextAppearance="@style/TabNoCaps"
-            app:tabTextColor="?attr/textColor" />
+            app:tabIndicator="@null"
+            app:tabIndicatorHeight="0dp"
+            app:tabMode="fixed"
+            app:tabRippleColor="@android:color/transparent" />
     </com.google.android.material.appbar.AppBarLayout>
 
     <FrameLayout
@@ -210,17 +102,6 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_marginBottom="40dp">
-
-        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-            android:id="@+id/library_random"
-            style="@style/ExtendedFloatingActionButton"
-            android:layout_gravity="bottom|start"
-            android:text="@string/home_random"
-            android:textColor="?attr/textColor"
-            android:visibility="gone"
-            app:icon="@drawable/ic_baseline_play_arrow_24"
-            tools:ignore="ContentDescription"
-            tools:visibility="visible" />
 
         <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
             android:id="@+id/sort_fab"

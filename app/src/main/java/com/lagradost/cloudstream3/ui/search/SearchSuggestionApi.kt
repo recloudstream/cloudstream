@@ -37,7 +37,7 @@ object SearchSuggestionApi {
      * @return List of suggestion strings, empty list on failure
      */
     suspend fun getSuggestions(query: String): List<String> {
-        if (query.isBlank() || query.length < 2) return emptyList()
+        if (query.isBlank()) return emptyList()
         
         return try {
             val response = app.get(

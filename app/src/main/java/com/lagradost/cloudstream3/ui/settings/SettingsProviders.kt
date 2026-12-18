@@ -78,8 +78,7 @@ class SettingsProviders : BasePreferenceFragmentCompat() {
 
         getPref(R.string.prefer_media_type_key)?.setOnPreferenceClickListener {
             val names = enumValues<TvType>().sorted().map { it.name }
-            val default =
-                enumValues<TvType>().sorted().filter { it != TvType.NSFW }.map { it.ordinal }
+            val default = listOf(TvType.Movie, TvType.TvSeries, TvType.Live).map { it.ordinal }
             val defaultSet = default.map { it.toString() }.toSet()
             val currentList = try {
                 settingsManager.getStringSet(getString(R.string.prefer_media_type_key), defaultSet)

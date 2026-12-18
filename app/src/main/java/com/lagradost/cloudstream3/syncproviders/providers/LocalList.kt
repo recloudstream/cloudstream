@@ -6,11 +6,8 @@ import com.lagradost.cloudstream3.syncproviders.SyncAPI
 import com.lagradost.cloudstream3.syncproviders.SyncIdName
 import com.lagradost.cloudstream3.ui.WatchType
 import com.lagradost.cloudstream3.ui.library.ListSorting
-import com.lagradost.cloudstream3.ui.settings.Globals.TV
-import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import com.lagradost.cloudstream3.utils.Coroutines.ioWork
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getAllFavorites
-import com.lagradost.cloudstream3.utils.DataStoreHelper.getAllSubscriptions
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getAllWatchStateIds
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getBookmarkedData
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getResultWatchState
@@ -31,25 +28,34 @@ class LocalList : SyncAPI() {
             getAllWatchStateIds()?.map { id ->
                 Pair(id, getResultWatchState(id))
             }
-        }?.distinctBy { it.first } ?: return null
+        }?.distinctBy { it.first } ?: emptyList()
 
         val list = ioWork {
-            val isTrueTv = isLayout(TV)
+            // Display only the requested tabs without changing persisted watch IDs.
+            // Subscriptions and older watch states remain stored, merely hidden here.
+            val phone = com.lagradost.cloudstream3.ui.settings.Globals.isLayout(
+                com.lagradost.cloudstream3.ui.settings.Globals.PHONE
+            ) && !com.lagradost.cloudstream3.ui.settings.Globals.isLayout(
+                com.lagradost.cloudstream3.ui.settings.Globals.TV or
+                    com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
+            )
+            val tabOrder = if (phone) listOf(
+                WatchType.WATCHING,
+                WatchType.PLANTOWATCH,
+                WatchType.COMPLETED,
+            ) else listOf(
+                WatchType.PLANTOWATCH,
+                WatchType.WATCHING,
+                WatchType.COMPLETED,
+            )
+            val baseMap = tabOrder.associate { it.stringRes to emptyList<SyncAPI.LibraryItem>() } +
+                mapOf(R.string.favorites_list_name to emptyList())
 
-            val baseMap = WatchType.entries.filter { it != WatchType.NONE }.associate {
-                // None is not something to display
-                it.stringRes to emptyList<SyncAPI.LibraryItem>()
-            } + mapOf(
-                R.string.favorites_list_name to emptyList()
-            ) + if (!isTrueTv) {
-                mapOf(
-                    R.string.subscription_list_name to emptyList()
-                )
-            } else {
-                emptyMap()
-            }
-
-            val watchStatusMap = watchStatusIds.groupBy { it.second.stringRes }.mapValues { group ->
+            // Old saved states (on-hold / dropped) are not part of WatchType anymore and
+            // resolve to NONE - skip them so no empty "None" tab is created.
+            val watchStatusMap = watchStatusIds
+                .filter { it.second != WatchType.NONE }
+                .groupBy { it.second.stringRes }.mapValues { group ->
                 group.value.mapNotNull {
                     getBookmarkedData(it.first)?.toLibraryItem(it.first.toString())
                 }
@@ -59,19 +65,7 @@ class LocalList : SyncAPI() {
                 it.toLibraryItem()
             })
 
-            // Don't show subscriptions on TV
-            val result = if (isTrueTv) {
-                baseMap + watchStatusMap + favoritesMap
-            } else {
-                val subscriptionsMap =
-                    mapOf(R.string.subscription_list_name to getAllSubscriptions().mapNotNull {
-                        it.toLibraryItem()
-                    })
-
-                baseMap + watchStatusMap + subscriptionsMap + favoritesMap
-            }
-
-            result
+            baseMap + watchStatusMap + favoritesMap
         }
 
         return LibraryMetadata(

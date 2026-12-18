@@ -7,6 +7,9 @@ import androidx.compose.animation.core.StartOffsetType
 import androidx.compose.animation.core.repeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,9 +31,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lagradost.cloudstream4.compose.LocalPhoneCardColor
+import com.lagradost.cloudstream4.compose.LocalPhoneCardStrokeColor
+import com.lagradost.cloudstream4.compose.LocalPhoneRoundedDesign
 import com.lagradost.cloudstream4.compose.focusOutline
 import com.mihon.presentation.settings.LocalPreferenceHighlighted
 import com.mihon.presentation.settings.LocalPreferenceMinHeight
@@ -48,8 +56,19 @@ fun BasePreferenceWidget(
 ) {
     val highlighted = LocalPreferenceHighlighted.current
     val minHeight = LocalPreferenceMinHeight.current
+    val phone = LocalPhoneRoundedDesign.current
+    val cardColor = LocalPhoneCardColor.current ?: MaterialTheme.colorScheme.surface
+    val cardStroke = LocalPhoneCardStrokeColor.current ?: MaterialTheme.colorScheme.outlineVariant
+    val phoneSurface = if (phone) Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 6.dp)
+        .clip(RoundedCornerShape(30.dp))
+        .background(cardColor)
+        .border(1.dp, cardStroke, RoundedCornerShape(30.dp))
+    else Modifier
     Row(
         modifier = modifier
+            .then(phoneSurface)
             .highlightBackground(highlighted)
             .focusOutline()
             .sizeIn(minHeight = minHeight)
@@ -85,6 +104,14 @@ fun BasePreferenceWidget(
                 modifier = Modifier.padding(end = PrefsHorizontalPadding),
                 content = { widget() },
             )
+        } else if (phone && onClick != null) {
+            Box(
+                modifier = Modifier.padding(end = 12.dp).size(38.dp)
+                    .clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = "›", color = MaterialTheme.colorScheme.onPrimary, fontSize = 26.sp)
+            }
         }
     }
 }

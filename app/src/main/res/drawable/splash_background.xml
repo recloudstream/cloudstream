@@ -3,6 +3,6 @@
     <item>
         <color android:color="?attr/primaryBlackBackground"/>
     </item>
-    <item android:width="150dp" android:height="150dp" android:gravity="center" android:drawable="@drawable/ic_launcher_foreground">
+    <item android:width="150dp" android:height="150dp" android:gravity="center" android:drawable="@drawable/ic_foreground_netflix">
     </item>
 </layer-list>

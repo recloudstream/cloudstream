@@ -47,6 +47,9 @@
             android:layout_height="wrap_content">
 
         <EditText
+            android:minHeight="54dp"
+            android:paddingHorizontal="16dp"
+            android:background="@drawable/search_pill_background"
                 android:textColorHint="?attr/grayTextColor"
                 android:hint="@string/example_site_name"
                 android:autofillHints="username"
@@ -61,6 +64,9 @@
                 tools:ignore="LabelFor" />
 
         <EditText
+            android:minHeight="54dp"
+            android:paddingHorizontal="16dp"
+            android:background="@drawable/search_pill_background"
                 android:textColorHint="?attr/grayTextColor"
                 android:autofillHints="no"
                 android:hint="@string/example_site_url"
@@ -77,6 +83,9 @@
                 tools:ignore="LabelFor" />
 
         <EditText
+            android:minHeight="54dp"
+            android:paddingHorizontal="16dp"
+            android:background="@drawable/search_pill_background"
                 android:textColorHint="?attr/grayTextColor"
                 android:hint="@string/example_lang_name"
                 android:autofillHints="username"

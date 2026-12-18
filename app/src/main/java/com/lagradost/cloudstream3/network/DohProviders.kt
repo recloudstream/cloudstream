@@ -20,6 +20,14 @@ fun OkHttpClient.Builder.addGenericDns(url: String, ips: List<String>) = dns(
         .build()
 )
 
+/** Uses the system resolver only to bootstrap the custom DoH host itself. */
+fun OkHttpClient.Builder.addCustomDns(url: String) = dns(
+    DnsOverHttps.Builder()
+        .client(build())
+        .url(url.toHttpUrl())
+        .build()
+)
+
 fun OkHttpClient.Builder.addGoogleDns() = (
         addGenericDns(
             "https://dns.google/dns-query",

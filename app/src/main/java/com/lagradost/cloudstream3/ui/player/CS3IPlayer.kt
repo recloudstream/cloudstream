@@ -72,7 +72,6 @@ import androidx.media3.exoplayer.text.TextRenderer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.trackselection.TrackSelector
 import androidx.media3.extractor.mp4.FragmentedMp4Extractor
-import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.ui.SubtitleView
 import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
@@ -141,10 +140,6 @@ const val toleranceAfterUs = 300_000L
 @OptIn(UnstableApi::class)
 class CS3IPlayer : IPlayer {
     private var playerListener: Player.Listener? = null
-
-    /** libass for ASS/SSA subtitles, null if disabled */
-    private var assSupport: LibassSubtitleSupport? = null
-
     private var isPlaying = false
     private var exoPlayer: ExoPlayer? = null
         set(value) {
@@ -183,9 +178,6 @@ class CS3IPlayer : IPlayer {
     private var currentLink: ExtractorLink? = null
     private var currentDownloadedFile: ExtractorUri? = null
     private var hasUsedFirstRender = false
-
-    /** Loads the previews of the current link, once it plays */
-    private var pendingPreview: (() -> Unit)? = null
 
     private var currentWindow: Int = 0
     private var playbackPosition: Long = 0
@@ -272,18 +264,8 @@ class CS3IPlayer : IPlayer {
         return this.replace(Regex("""^\d+:"""), "")
     }
 
-    fun initSubtitles(
-        subView: SubtitleView?,
-        subHolder: FrameLayout?,
-        style: SaveCaptionStyle?,
-        playerView: androidx.media3.ui.PlayerView? = null
-    ) {
+    fun initSubtitles(subView: SubtitleView?, subHolder: FrameLayout?, style: SaveCaptionStyle?) {
         subtitleHelper.initSubtitles(subView, subHolder, style)
-        if (playerView != null) {
-            subtitleHelper.exoPlayerView = playerView
-            // The player might already exist, move the ASS overlay to the new view
-            assSupport?.attachOverlay(playerView)
-        }
     }
 
     override fun getPreview(fraction: Float): Bitmap? {
@@ -327,17 +309,11 @@ class CS3IPlayer : IPlayer {
         // release the current exoplayer and cache
         releasePlayer()
 
-        pendingPreview = null
         if (link != null) {
             // only video support atm
             (imageGenerator as? PreviewGenerator)?.let { gen ->
                 if (preview) {
-                    // Load the previews once the link plays. On a host that doesn't answer, the
-                    // preview's MediaMetadataRetriever waits in setDataSource, holding a binder
-                    // thread of the media server and one of the app until they run out.
-                    // Another episode's previews go now, this episode's stay until then.
-                    if (!sameEpisode) gen.clear(false)
-                    pendingPreview = { gen.load(link, sameEpisode) }
+                    gen.load(link, sameEpisode)
                 } else {
                     gen.clear(sameEpisode)
                 }
@@ -653,8 +629,6 @@ class CS3IPlayer : IPlayer {
             stop()
             release()
         }
-        assSupport?.release()
-        assSupport = null
         //simpleCache?.release()
 
         exoPlayer = null
@@ -688,7 +662,6 @@ class CS3IPlayer : IPlayer {
     }
 
     override fun release() {
-        pendingPreview = null
         imageGenerator.release()
         releasePlayer()
     }
@@ -757,19 +730,22 @@ class CS3IPlayer : IPlayer {
         }
 
         /**
-         * Setting this variable is permanent across app sessions.
+         * Setting this variable is permanent across app sessions and scoped to the active account.
          **/
+        private var preferredAudioTrackLanguageAccount: String? = null
         var preferredAudioTrackLanguage: String? = null
             get() {
-                return field ?: getKey<String>(
-                    "$currentAccount/$PREFERRED_AUDIO_LANGUAGE_KEY",
-                    field
-                )?.also {
-                    field = it
+                val account = currentAccount
+                if (preferredAudioTrackLanguageAccount != account) {
+                    field = getKey<String>("$account/$PREFERRED_AUDIO_LANGUAGE_KEY")
+                    preferredAudioTrackLanguageAccount = account
                 }
+                return field
             }
             set(value) {
-                setKey("$currentAccount/$PREFERRED_AUDIO_LANGUAGE_KEY", value)
+                val account = currentAccount
+                setKey("$account/$PREFERRED_AUDIO_LANGUAGE_KEY", value)
+                preferredAudioTrackLanguageAccount = account
                 field = value
             }
 
@@ -917,6 +893,7 @@ class CS3IPlayer : IPlayer {
                 // This will not force higher quality videos to fail
                 // but will make the m3u8 pick the correct preferred
                 .setMaxVideoSize(Int.MAX_VALUE, maxVideoHeight ?: Int.MAX_VALUE)
+                .setTrackTypeDisabled(TRACK_TYPE_TEXT, true)
                 .setPreferredAudioLanguage(null)
                 .setTunnelingEnabled(tunnelingEnabled)
                 .build()
@@ -1128,11 +1105,6 @@ class CS3IPlayer : IPlayer {
         /** External audio tracks to merge with the video */
         audioSources: List<MediaSource> = emptyList()
     ): ExoPlayer {
-        // One libass instance per player
-        assSupport?.release()
-        val libass = LibassSubtitleSupport.createIfEnabled(context)
-        assSupport = libass
-
         val exoPlayerBuilder =
             ExoPlayer.Builder(context)
                 .setMediaSourceFactory(
@@ -1283,7 +1255,7 @@ class CS3IPlayer : IPlayer {
                     ).map {
                         if (it is TextRenderer) {
                             CustomDecoder.subtitleOffset = subtitleOffset
-                            val decoder = CustomSubtitleDecoderFactory(libass)
+                            val decoder = CustomSubtitleDecoderFactory()
 
                             // @OptIn(ExperimentalApi::class)
                             val currentTextRenderer = TextRenderer(
@@ -1302,10 +1274,6 @@ class CS3IPlayer : IPlayer {
                             currentTextRenderer
                         } else
                             it
-                    }.let { renderers ->
-                        // libass needs the playback position for animations
-                        val timeRenderer = libass?.timeRenderer
-                        if (timeRenderer != null) renderers + timeRenderer else renderers
                     }.toTypedArray()
                 }
                 .setTrackSelector(
@@ -1346,7 +1314,6 @@ class CS3IPlayer : IPlayer {
         // This includes the updated MKV extractor that enabled seeking in formats where the seek information is at the back of the file
         val extractorFactor = UpdatedDefaultExtractorsFactory()
             .setFragmentedMp4ExtractorFlags(FragmentedMp4Extractor.FLAG_MERGE_FRAGMENTED_SIDX)
-            .also { it.assSupport = libass }
 
         // Create an online connection with cache for all online sources
         val dataSourceFactory = if (onlineSource == null) {
@@ -1366,12 +1333,6 @@ class CS3IPlayer : IPlayer {
             DefaultMediaSourceFactory(dataSourceFactory, extractorFactor)
         } else {
             DefaultMediaSourceFactory(context, extractorFactor)
-        }
-        if (libass != null) {
-            // Embedded MKV ASS tracks are drawn by libass instead of being converted to cues
-            defaultMediaSourceFactory.setSubtitleParserFactory(
-                libass.wrapParserFactory(DefaultSubtitleParserFactory())
-            )
         }
 
         // If there is only one item then treat it as normal, if multiple: concatenate the items.
@@ -1463,9 +1424,6 @@ class CS3IPlayer : IPlayer {
             }
         }
         return exoPlayerBuilder.build().apply {
-            // Must be attached before setMediaSource
-            libass?.attach(this)
-            libass?.attachOverlay(subtitleHelper.exoPlayerView)
             setPlayWhenReady(playWhenReady)
             seekTo(currentWindow, playbackPosition)
             // Merge video, subtitles and external audio tracks
@@ -1488,12 +1446,14 @@ class CS3IPlayer : IPlayer {
         onlineSource: HttpDataSource.Factory? = null,
     ) {
         Log.i(TAG, "loadExo")
-        val settingsManager = PreferenceManager.getDefaultSharedPreferences(context)
-        val maxVideoHeight = settingsManager.getInt(
-            context.getString(if (context.isUsingMobileData()) R.string.quality_pref_mobile_data_key else R.string.quality_pref_key),
-            Int.MAX_VALUE
-        )
         val settings = AppSettings(context)
+        val configuredMaxVideoHeight = if (context.isUsingMobileData()) {
+            settings.player.videoQualityMobile.get()
+        } else {
+            settings.player.videoQualityWifi.get()
+        }
+        // Older releases stored the Auto option as zero; keep that value equivalent to no cap.
+        val maxVideoHeight = configuredMaxVideoHeight.takeIf { it > 0 } ?: Int.MAX_VALUE
         val tunnelingEnabled = settings.player.tunneledPlayback.get()
         try {
             hasUsedFirstRender = false
@@ -1650,13 +1610,12 @@ class CS3IPlayer : IPlayer {
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    // If the Network fails then ignore the exception if the stream has started playing.
+                    // If the Network fails then ignore the exception if the duration is set.
                     // This is to switch mirrors automatically if the stream has not been fetched, but
-                    // allow playing the buffer without internet. The duration alone does not tell:
-                    // a HLS playlist gives it before any of the video has loaded.
+                    // allow playing the buffer without internet as then the duration is fetched.
                     when {
                         error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
-                                && exoPlayer?.duration != TIME_UNSET && hasUsedFirstRender -> {
+                                && exoPlayer?.duration != TIME_UNSET -> {
                             exoPlayer?.prepare()
                         }
 
@@ -1781,8 +1740,6 @@ class CS3IPlayer : IPlayer {
         }
         Log.i(TAG, "Rendered first frame")
         hasUsedFirstRender = true
-        pendingPreview?.invoke()
-        pendingPreview = null
 
         setPreferredSubtitles(currentSubtitles)
         val format = exoPlayer?.videoFormat
@@ -1924,9 +1881,7 @@ class CS3IPlayer : IPlayer {
                 ExtractorLinkType.VIDEO -> MimeTypes.VIDEO_MP4
                 ExtractorLinkType.TORRENT, ExtractorLinkType.MAGNET -> {
                     // we check settings first, todo cleanup
-                    val default = TvType.entries.toTypedArray()
-                        .sorted()
-                        .filter { it != TvType.NSFW }
+                    val default = listOf(TvType.Movie, TvType.TvSeries, TvType.Live)
                         .map { it.ordinal }
 
                     val defaultSet = default.map { it.toString() }.toSet()

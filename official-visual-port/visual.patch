@@ -1,0 +1,1550 @@
+--- a/app/src/main/java/com/lagradost/cloudstream3/ui/account/AccountScreen.kt
++++ b/app/src/main/java/com/lagradost/cloudstream3/ui/account/AccountScreen.kt
+@@ -27,6 +27,7 @@
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.text.KeyboardOptions
+ import androidx.compose.foundation.verticalScroll
+ import androidx.compose.material3.AlertDialog
+@@ -154,6 +155,8 @@
+                         .focusProperties {
+                             down = accounts
+                         }
++                        .padding(end = 16.dp, top = 8.dp)
++                        .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                         .focusOutline(shape = CircleShape)
+                 ) {
+                     Icon(
+@@ -172,22 +175,29 @@
+                     horizontalAlignment = Alignment.CenterHorizontally,
+                     verticalArrangement = Arrangement.Center
+                 ) {
+-                    Text(
+-                        text = if (state.canEditAccount) stringResource(R.string.manage_accounts) else stringResource(
+-                            R.string.select_an_account
+-                        ),
+-                        style = MaterialTheme.typography.headlineMedium,
+-                        textAlign = TextAlign.Center,
+-                        modifier = Modifier.padding(MaterialTheme.padding.large)
+-                    )
+-
+-                    AccountsRow(
+-                        state = state, onAction = onAction,
++                    Column(
+                         modifier = Modifier
+-                            .focusRequester(accounts)
+-                            .focusProperties {
+-                                up = edit
+-                            })
++                            .fillMaxWidth()
++                            .padding(horizontal = 16.dp)
++                            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(30.dp))
++                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(30.dp))
++                            .padding(horizontal = 16.dp, vertical = 20.dp),
++                        horizontalAlignment = Alignment.CenterHorizontally
++                    ) {
++                        Text(
++                            text = if (state.canEditAccount) stringResource(R.string.manage_accounts) else stringResource(
++                                R.string.select_an_account
++                            ),
++                            style = MaterialTheme.typography.headlineMedium,
++                            textAlign = TextAlign.Center,
++                            modifier = Modifier.padding(bottom = 20.dp)
++                        )
++                        AccountsRow(
++                            state = state, onAction = onAction,
++                            modifier = Modifier
++                                .focusRequester(accounts)
++                                .focusProperties { up = edit })
++                    }
+ 
+                     Spacer(modifier = Modifier.height(100.dp))
+                 }
+@@ -326,7 +336,8 @@
+ 
+         val isTv = isLayout(TV)
+         AlertDialog(
+-            containerColor = MaterialTheme.colorScheme.background,
++            shape = RoundedCornerShape(30.dp),
++            containerColor = MaterialTheme.colorScheme.surface,
+             confirmButton = {
+                 if (exists) {
+                     WhiteButton(text = stringResource(R.string.delete)) {
+@@ -564,7 +575,8 @@
+     @Composable
+     fun EnterPinDialog(expected: String, onDismissRequest: (() -> Unit), onCorrect: (() -> Unit)) {
+         AlertDialog(
+-            containerColor = MaterialTheme.colorScheme.background,
++            shape = RoundedCornerShape(30.dp),
++            containerColor = MaterialTheme.colorScheme.surface,
+             onDismissRequest = onDismissRequest,
+             confirmButton = {},
+             dismissButton = {
+@@ -605,7 +617,8 @@
+     fun SetPinDialog(onDismissRequest: (() -> Unit), onSet: ((String) -> Unit)) {
+         var inputText by remember { mutableStateOf("") }
+         AlertDialog(
+-            containerColor = MaterialTheme.colorScheme.background,
++            shape = RoundedCornerShape(30.dp),
++            containerColor = MaterialTheme.colorScheme.surface,
+             onDismissRequest = onDismissRequest,
+             confirmButton = {
+                 if (inputText.length == 4) {
+@@ -651,7 +664,8 @@
+     fun SetUrlDialog(onDismissRequest: (() -> Unit), onSet: ((String) -> Unit)) {
+         var inputText by remember { mutableStateOf("") }
+         AlertDialog(
+-            containerColor = MaterialTheme.colorScheme.background,
++            shape = RoundedCornerShape(30.dp),
++            containerColor = MaterialTheme.colorScheme.surface,
+             onDismissRequest = onDismissRequest,
+             confirmButton = {
+                 WhiteButton(
+@@ -686,7 +700,8 @@
+     ) {
+         AlertDialog(
+             properties = DialogProperties(usePlatformDefaultWidth = false),
+-            containerColor = MaterialTheme.colorScheme.background,
++            shape = RoundedCornerShape(30.dp),
++            containerColor = MaterialTheme.colorScheme.surface,
+             onDismissRequest = onDismissRequest,
+             confirmButton = { },
+             dismissButton = {
+--- a/app/src/main/java/com/lagradost/cloudstream3/ui/setup/SetupFragmentLanguage.kt
++++ b/app/src/main/java/com/lagradost/cloudstream3/ui/setup/SetupFragmentLanguage.kt
+@@ -37,7 +37,7 @@
+             val settingsManager = PreferenceManager.getDefaultSharedPreferences(ctx)
+ 
+             val arrayAdapter =
+-                ArrayAdapter<String>(ctx, R.layout.sort_bottom_single_choice)
++                ArrayAdapter<String>(ctx, R.layout.setup_single_choice)
+ 
+             binding.apply {
+                 // Icons may crash on some weird android versions?
+--- a/app/src/main/java/com/lagradost/cloudstream3/ui/setup/SetupFragmentLayout.kt
++++ b/app/src/main/java/com/lagradost/cloudstream3/ui/setup/SetupFragmentLayout.kt
+@@ -34,7 +34,7 @@
+                 settingsManager.getInt(getString(R.string.app_layout_key), -1)
+ 
+             val arrayAdapter =
+-                ArrayAdapter<String>(ctx, R.layout.sort_bottom_single_choice)
++                ArrayAdapter<String>(ctx, R.layout.setup_single_choice)
+ 
+             arrayAdapter.addAll(prefNames.toList())
+             binding.apply {
+--- a/app/src/main/java/com/lagradost/cloudstream3/ui/setup/SetupFragmentMedia.kt
++++ b/app/src/main/java/com/lagradost/cloudstream3/ui/setup/SetupFragmentMedia.kt
+@@ -29,7 +29,7 @@
+             val prefKey = getString(R.string.prefer_media_type_key)
+ 
+             val arrayAdapter =
+-                ArrayAdapter<String>(ctx, R.layout.sort_bottom_single_choice)
++                ArrayAdapter<String>(ctx, R.layout.search_provider_choice)
+ 
+             val sortedTypes = enumValues<TvType>().sorted()
+ 
+--- a/app/src/main/java/com/lagradost/cloudstream3/ui/setup/SetupFragmentProviderLanguage.kt
++++ b/app/src/main/java/com/lagradost/cloudstream3/ui/setup/SetupFragmentProviderLanguage.kt
+@@ -32,7 +32,7 @@
+             val settingsManager = PreferenceManager.getDefaultSharedPreferences(ctx)
+ 
+             val arrayAdapter =
+-                ArrayAdapter<String>(ctx, R.layout.sort_bottom_single_choice)
++                ArrayAdapter<String>(ctx, R.layout.search_provider_choice)
+ 
+             val currentLangTags = ctx.getApiProviderLangSettings()
+ 
+--- /dev/null
++++ b/app/src/main/res/drawable/home_rounded_hero.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
++    <solid android:color="?attr/primaryBlackBackground" />
++    <corners android:radius="30dp" />
++</shape>
+--- /dev/null
++++ b/app/src/main/res/drawable/home_rounded_section.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
++    <solid android:color="?attr/iconGrayBackground" />
++    <stroke android:width="1dp" android:color="?attr/primaryGrayBackground" />
++    <corners android:radius="30dp" />
++</shape>
+--- /dev/null
++++ b/app/src/main/res/drawable/search_pill_background.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Modern search pill. Colors use theme attributes only, so the accent follows
++     whatever primary colour the user picked (Fire theme = Netflix red). -->
++<shape xmlns:android="http://schemas.android.com/apk/res/android"
++    android:shape="rectangle">
++    <solid android:color="?attr/primaryGrayBackground" />
++    <stroke
++        android:width="1dp"
++        android:color="?attr/iconGrayBackground" />
++    <corners android:radius="30dp" />
++</shape>
+--- /dev/null
++++ b/app/src/main/res/drawable/setup_progress_active.xml
+@@ -0,0 +1,2 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="?attr/colorPrimary"/><corners android:radius="5dp"/></shape>
+--- /dev/null
++++ b/app/src/main/res/drawable/setup_progress_inactive.xml
+@@ -0,0 +1,2 @@
++<?xml version="1.0" encoding="utf-8"?>
++<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="?attr/primaryGrayBackground"/><corners android:radius="5dp"/></shape>
+--- a/app/src/main/res/layout/add_repo_input.xml
++++ b/app/src/main/res/layout/add_repo_input.xml
+@@ -59,12 +59,15 @@
+     <LinearLayout
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+-        android:layout_marginHorizontal="10dp"
++        android:layout_marginHorizontal="16dp"
+         android:layout_marginBottom="60dp"
+         android:orientation="vertical">
+ 
+         <EditText
+             android:id="@+id/repo_name_input"
++            android:background="@drawable/search_pill_background"
++            android:padding="14dp"
++            android:layout_marginBottom="8dp"
+             android:layout_width="match_parent"
+             android:layout_height="wrap_content"
+             android:autofillHints="username"
+@@ -79,6 +82,9 @@
+ 
+         <EditText
+             android:id="@+id/repo_url_input"
++            android:background="@drawable/search_pill_background"
++            android:padding="14dp"
++            android:layout_marginBottom="8dp"
+             android:layout_width="match_parent"
+             android:layout_height="wrap_content"
+             android:autofillHints="no"
+--- a/app/src/main/res/layout/bottom_selection_dialog.xml
++++ b/app/src/main/res/layout/bottom_selection_dialog.xml
+@@ -31,11 +31,13 @@
+ 
+     <ListView
+         android:id="@+id/listview1"
++        android:layout_marginHorizontal="16dp"
+         android:layout_width="match_parent"
+         android:layout_height="0dp"
+         android:layout_weight="1"
+         android:paddingTop="10dp"
+-        android:dividerHeight="1dp"
++        android:divider="@android:color/transparent"
++        android:dividerHeight="8dp"
+         android:requiresFadingEdge="vertical"
+         android:paddingBottom="32dp"
+         android:nextFocusRight="@id/cancel_btt"
+--- a/app/src/main/res/layout/bottom_selection_dialog_direct.xml
++++ b/app/src/main/res/layout/bottom_selection_dialog_direct.xml
+@@ -21,6 +21,7 @@
+ 
+     <ListView
+         android:id="@+id/listview1"
++        android:layout_marginHorizontal="16dp"
+         android:layout_width="match_parent"
+         android:layout_height="match_parent"
+         android:layout_rowWeight="1"
+--- a/app/src/main/res/layout/download_child_episode.xml
++++ b/app/src/main/res/layout/download_child_episode.xml
+@@ -11,7 +11,7 @@
+     android:nextFocusLeft="@id/nav_rail_view"
+     android:nextFocusRight="@id/download_button"
+     app:cardBackgroundColor="@color/transparent"
+-    app:cardCornerRadius="@dimen/rounded_image_radius"
++    app:cardCornerRadius="22dp"
+     app:cardElevation="0dp">
+ 
+ <!--    <androidx.core.widget.ContentLoadingProgressBar-->
+--- a/app/src/main/res/layout/download_header_episode.xml
++++ b/app/src/main/res/layout/download_header_episode.xml
+@@ -12,7 +12,7 @@
+     android:focusable="true"
+     android:nextFocusRight="@id/download_button"
+     app:cardBackgroundColor="?attr/boxItemBackground"
+-    app:cardCornerRadius="@dimen/rounded_image_radius">
++    app:cardCornerRadius="30dp">
+ 
+ <!--    <androidx.core.widget.ContentLoadingProgressBar-->
+ <!--        android:id="@+id/download_header_episode_progress"-->
+@@ -32,8 +32,10 @@
+         android:orientation="horizontal">
+         <!--app:cardCornerRadius="@dimen/roundedImageRadius"-->
+         <androidx.cardview.widget.CardView
+-            android:layout_width="70dp"
+-            android:layout_height="104dp">
++            android:layout_width="56dp"
++            android:layout_height="76dp"
++            android:layout_margin="10dp"
++            app:cardCornerRadius="16dp">
+ 
+             <ImageView
+                 android:id="@+id/download_header_poster"
+--- a/app/src/main/res/layout/fragment_downloads.xml
++++ b/app/src/main/res/layout/fragment_downloads.xml
+@@ -77,7 +77,9 @@
+             android:id="@+id/download_appbar"
+             android:layout_width="match_parent"
+             android:layout_height="match_parent"
+-            android:background="?attr/primaryGrayBackground"
++            android:layout_marginHorizontal="16dp"
++            android:layout_marginVertical="8dp"
++            android:background="@drawable/home_rounded_section"
+             android:baselineAligned="false"
+             android:focusable="true"
+             android:foreground="@drawable/outline_drawable"
+@@ -95,13 +97,6 @@
+                 android:orientation="vertical"
+                 android:visibility="visible">
+ 
+-                <TextView
+-                    android:layout_width="wrap_content"
+-                    android:layout_height="wrap_content"
+-                    android:layout_marginBottom="5dp"
+-                    android:text="@string/download_storage_text"
+-                    android:textColor="?attr/textColor" />
+-
+                 <com.facebook.shimmer.ShimmerFrameLayout
+                     android:id="@+id/download_loading_bytes"
+                     android:layout_width="match_parent"
+@@ -128,103 +123,45 @@
+ 
+                 <LinearLayout
+                     android:id="@+id/download_bytes_bar"
+-                    android:layout_width="wrap_content"
++                    android:layout_width="match_parent"
+                     android:layout_height="wrap_content"
+                     android:orientation="vertical"
+                     android:visibility="gone"
+                     tools:visibility="visible">
+-
++                    <TextView
++                        android:id="@+id/download_storage_label"
++                        android:layout_width="match_parent"
++                        android:layout_height="wrap_content"
++                        android:text="@string/download_storage_text"
++                        android:textColor="?attr/textColor"
++                        android:textStyle="bold"
++                        android:textSize="16sp" />
+                     <androidx.cardview.widget.CardView
+-                        android:layout_width="fill_parent"
+-                        android:layout_height="12dp"
+-                        android:layout_marginBottom="5dp"
+-                        android:elevation="0dp"
+-                        app:cardCornerRadius="@dimen/storage_radius"
+-                        app:cardElevation="0dp"
+-                        app:cardMaxElevation="0dp">
+-
+-                        <LinearLayout
+-                            android:layout_width="match_parent"
+-                            android:layout_height="match_parent"
+-                            android:orientation="horizontal">
+-
+-                            <View
+-                                android:id="@+id/download_used"
+-                                android:layout_width="0dp"
+-                                android:layout_height="match_parent"
+-                                android:layout_weight="0.5"
+-                                android:background="@drawable/storage_bar_left" />
+-
+-                            <View
+-                                android:id="@+id/download_app"
+-                                android:layout_width="0dp"
+-                                android:layout_height="match_parent"
+-                                android:layout_weight="0.10"
+-                                android:background="@drawable/storage_bar_mid" />
+-
+-                            <View
+-                                android:id="@+id/download_free"
+-                                android:layout_width="0dp"
+-                                android:layout_height="match_parent"
+-                                android:layout_weight="0.10"
+-                                android:background="@drawable/storage_bar_right" />
++                        android:layout_width="match_parent"
++                        android:layout_height="10dp"
++                        android:layout_marginTop="12dp"
++                        android:layout_marginBottom="12dp"
++                        app:cardCornerRadius="5dp"
++                        app:cardElevation="0dp">
++                        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal">
++                            <View android:id="@+id/download_used" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/storage_bar_left" />
++                            <View android:id="@+id/download_app" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/storage_bar_mid" />
++                            <View android:id="@+id/download_free" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/storage_bar_right" />
+                         </LinearLayout>
+                     </androidx.cardview.widget.CardView>
+-
+-                    <LinearLayout
+-                        android:layout_width="match_parent"
+-                        android:layout_height="wrap_content"
+-                        android:orientation="horizontal">
+-
+-                        <View
+-                            android:layout_width="10dp"
+-                            android:layout_height="10dp"
+-                            android:layout_gravity="center_vertical"
+-                            android:layout_marginTop="5dp"
+-                            android:layout_marginEnd="5dp"
+-                            android:layout_marginBottom="5dp"
+-                            android:background="@drawable/storage_bar_left_box" />
+-
+-                        <TextView
+-                            android:id="@+id/download_used_txt"
+-                            android:layout_width="wrap_content"
+-                            android:layout_height="wrap_content"
+-                            android:layout_gravity="center_vertical"
+-                            android:textColor="?attr/textColor"
+-                            android:textSize="12sp"
+-                            tools:text="Used • 30.58GB" />
+-
+-                        <View
+-                            android:layout_width="10dp"
+-                            android:layout_height="10dp"
+-                            android:layout_gravity="center_vertical"
+-                            android:layout_margin="5dp"
+-                            android:background="@drawable/storage_bar_mid_box" />
+-
+-                        <TextView
+-                            android:id="@+id/download_app_txt"
+-                            android:layout_width="wrap_content"
+-                            android:layout_height="wrap_content"
+-                            android:layout_gravity="center_vertical"
+-                            android:textColor="?attr/textColor"
+-                            android:textSize="12sp"
+-                            tools:text="App • 30.58GB" />
+-
+-                        <View
+-                            android:layout_width="10dp"
+-                            android:layout_height="10dp"
+-                            android:layout_gravity="center_vertical"
+-                            android:layout_margin="5dp"
+-                            android:background="@drawable/storage_bar_right_box" />
+-
+-                        <TextView
+-                            android:id="@+id/download_free_txt"
+-                            android:layout_width="wrap_content"
+-                            android:layout_height="wrap_content"
+-                            android:layout_gravity="center_vertical"
+-                            android:textColor="?attr/textColor"
+-                            android:textSize="12sp"
+-                            tools:text="Free • 30.58GB" />
++                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
++                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingVertical="2dp">
++                            <View android:layout_width="10dp" android:layout_height="10dp" android:layout_marginEnd="8dp" android:background="@drawable/storage_bar_left_box" />
++                            <TextView android:id="@+id/download_used_txt" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="?attr/textColor" android:textSize="12sp" tools:text="Used • 11 GB" />
++                        </LinearLayout>
++                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingVertical="2dp">
++                            <View android:layout_width="10dp" android:layout_height="10dp" android:layout_marginEnd="8dp" android:background="@drawable/storage_bar_mid_box" />
++                            <TextView android:id="@+id/download_app_txt" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="?attr/textColor" android:textSize="12sp" tools:text="App • 0 GB" />
++                        </LinearLayout>
++                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingVertical="2dp">
++                            <View android:layout_width="10dp" android:layout_height="10dp" android:layout_marginEnd="8dp" android:background="@drawable/storage_bar_right_box" />
++                            <TextView android:id="@+id/download_free_txt" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="?attr/textColor" android:textSize="12sp" tools:text="Free • 10 GB" />
++                        </LinearLayout>
+                     </LinearLayout>
+                 </LinearLayout>
+             </LinearLayout>
+@@ -308,7 +245,6 @@
+             android:descendantFocusability="afterDescendants"
+             android:nextFocusUp="@id/download_stream_button_tv"
+             android:nextFocusLeft="@id/navigation_downloads"
+-            android:nextFocusDown="@id/download_queue_button"
+             android:tag="@string/tv_no_focus_tag"
+             tools:listitem="@layout/download_header_episode" />
+ 
+@@ -318,7 +254,7 @@
+             android:foreground="@drawable/outline_drawable"
+             android:id="@+id/download_queue_button"
+             android:layout_width="match_parent"
+-            android:layout_height="50dp"
++            android:layout_height="46dp"
+             android:layout_gravity="bottom"
+             android:background="?attr/primaryGrayBackground"
+             android:orientation="vertical">
+@@ -344,14 +280,20 @@
+             android:id="@+id/text_no_downloads"
+             android:layout_width="wrap_content"
+             android:layout_height="wrap_content"
+-            android:layout_gravity="center"
+-            android:layout_marginBottom="30dp"
++            android:layout_gravity="top|center_horizontal"
++            android:layout_marginHorizontal="24dp"
++            android:layout_marginTop="90dp"
++            android:background="@drawable/home_rounded_section"
++            android:paddingHorizontal="24dp"
++            android:paddingVertical="20dp"
++            android:textColor="?attr/textColor"
+             android:text="@string/downloads_empty"
+             android:gravity="center"
+             android:visibility="gone"
+             tools:visibility="visible" />
+     </FrameLayout>
+ 
++    <!-- Stream / play actions lifted slightly above the download queue bar -->
+     <LinearLayout
+         android:layout_width="wrap_content"
+         android:layout_height="wrap_content"
+--- a/app/src/main/res/layout/fragment_home_head.xml
++++ b/app/src/main/res/layout/fragment_home_head.xml
+@@ -16,7 +16,7 @@
+     <FrameLayout
+         android:id="@+id/home_preview_viewpager_text"
+         android:layout_width="match_parent"
+-        android:layout_height="500dp">
++        android:layout_height="500dp" android:background="@drawable/home_rounded_hero" android:clipToOutline="true">
+ 
+         <androidx.viewpager2.widget.ViewPager2
+             android:id="@+id/home_preview_viewpager"
+@@ -133,6 +133,7 @@
+             <com.google.android.material.button.MaterialButton
+                 android:id="@+id/home_preview_play"
+                 style="@style/WhiteButton"
++                app:backgroundTint="?attr/colorPrimary" app:cornerRadius="25dp"
+                 android:layout_width="wrap_content"
+                 android:layout_gravity="center"
+                 android:text="@string/home_play"
+@@ -202,6 +203,7 @@
+         android:id="@+id/home_watch_holder"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
++        android:layout_marginHorizontal="16dp" android:layout_marginVertical="6dp" android:padding="8dp" android:background="@drawable/home_rounded_section"
+         android:orientation="vertical"
+         android:visibility="gone"
+         tools:visibility="visible">
+@@ -236,6 +238,7 @@
+         android:id="@+id/home_bookmarked_holder"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
++        android:layout_marginHorizontal="16dp" android:layout_marginVertical="6dp" android:padding="8dp" android:background="@drawable/home_rounded_section"
+         android:orientation="vertical"
+         android:visibility="gone"
+         tools:visibility="visible">
+--- a/app/src/main/res/layout/fragment_library.xml
++++ b/app/src/main/res/layout/fragment_library.xml
+@@ -57,9 +57,9 @@
+ 
+             <FrameLayout
+                 android:layout_width="match_parent"
+-                android:layout_height="40dp"
++                android:layout_height="52dp"
+                 android:layout_margin="10dp"
+-                android:background="@drawable/search_background"
++                android:background="@drawable/search_pill_background"
+                 android:visibility="visible"
+                 app:layout_scrollFlags="scroll|enterAlways">
+ 
+@@ -110,7 +110,8 @@
+         android:layout_width="match_parent"
+         android:layout_height="match_parent"
+         android:animateLayoutChanges="true"
+-        android:background="?attr/primaryBlackBackground"
++        android:layout_marginHorizontal="16dp"
++        android:background="@drawable/home_rounded_section"
+         app:layout_behavior="@string/appbar_scrolling_view_behavior">
+ 
+         <androidx.viewpager2.widget.ViewPager2
+--- a/app/src/main/res/layout/fragment_library_tv.xml
++++ b/app/src/main/res/layout/fragment_library_tv.xml
+@@ -82,7 +82,7 @@
+                 android:layout_height="40dp"
+                 android:layout_margin="10dp"
+                 android:layout_weight="1"
+-                android:background="@drawable/search_background"
++                android:background="@drawable/search_pill_background"
+                 android:visibility="visible"
+                 app:layout_scrollFlags="scroll|enterAlways">
+ 
+@@ -153,7 +153,8 @@
+     <FrameLayout
+         android:layout_width="match_parent"
+         android:layout_height="match_parent"
+-        android:background="?attr/primaryBlackBackground"
++        android:layout_marginHorizontal="16dp"
++        android:background="@drawable/home_rounded_section"
+         app:layout_behavior="@string/appbar_scrolling_view_behavior">
+ 
+         <androidx.viewpager2.widget.ViewPager2
+--- a/app/src/main/res/layout/fragment_result.xml
++++ b/app/src/main/res/layout/fragment_result.xml
+@@ -269,7 +269,9 @@
+                 <FrameLayout
+                     android:id="@+id/result_top_holder"
+                     android:layout_width="match_parent"
+-                    android:layout_height="200dp">
++                    android:layout_height="240dp"
++                    android:background="@drawable/home_rounded_hero"
++                    android:clipToOutline="true">
+ 
+                     <FrameLayout
+                         android:id="@+id/result_smallscreen_holder"
+@@ -330,6 +332,8 @@
+                         android:layout_height="wrap_content"
+                         android:layout_marginTop="10dp"
+                         android:layout_marginBottom="15dp"
++                        android:background="@drawable/home_rounded_section"
++                        android:padding="16dp"
+                         android:orientation="horizontal"
+                         android:visibility="visible">
+ 
+@@ -469,6 +473,13 @@
+                                                 tools:visibility="visible" />
+                     -->
+ 
++                    <LinearLayout
++                        android:layout_width="match_parent"
++                        android:layout_height="wrap_content"
++                        android:layout_marginBottom="12dp"
++                        android:orientation="vertical"
++                        android:background="@drawable/home_rounded_section"
++                        android:padding="12dp">
+                     <TextView
+                         android:id="@+id/result_cast_text"
+                         android:layout_width="wrap_content"
+@@ -499,6 +510,8 @@
+                         tools:listitem="@layout/cast_item"
+                         tools:visibility="visible" />
+ 
++                    </LinearLayout>
++
+                     <TextView
+                         android:id="@+id/result_vpn"
+                         android:layout_width="match_parent"
+@@ -692,6 +705,9 @@
+                             android:id="@+id/result_movie_parent"
+                             android:layout_width="match_parent"
+                             android:layout_height="wrap_content"
++                            android:layout_marginVertical="6dp"
++                            android:background="@drawable/home_rounded_section"
++                            android:padding="12dp"
+                             android:orientation="vertical"
+                             tools:visibility="visible">
+ 
+@@ -704,6 +720,10 @@
+                                 <com.google.android.material.button.MaterialButton
+                                     android:id="@+id/result_play_movie"
+                                     style="@style/WhiteButton"
++                                    android:textColor="@android:color/white"
++                                    app:backgroundTint="?attr/colorPrimary"
++                                    app:iconTint="@android:color/white"
++                                    app:cornerRadius="25dp"
+                                     android:layout_width="match_parent"
+                                     android:layout_gravity="center_vertical"
+                                     android:layout_marginStart="0dp"
+@@ -783,6 +803,7 @@
+                                 <com.google.android.material.button.MaterialButton
+                                     android:id="@+id/result_season_button"
+                                     style="@style/MultiSelectButton"
++                                    app:cornerRadius="24dp"
+                                     android:layout_gravity="center_vertical"
+                                     android:layout_marginTop="10dp"
+                                     android:layout_marginBottom="10dp"
+@@ -800,6 +821,7 @@
+                                 <com.google.android.material.button.MaterialButton
+                                     android:id="@+id/result_episode_select"
+                                     style="@style/MultiSelectButton"
++                                    app:cornerRadius="24dp"
+                                     android:layout_gravity="center_vertical"
+                                     android:layout_marginTop="10dp"
+                                     android:layout_marginBottom="10dp"
+@@ -817,6 +839,7 @@
+                                 <com.google.android.material.button.MaterialButton
+                                     android:id="@+id/result_dub_select"
+                                     style="@style/MultiSelectButton"
++                                    app:cornerRadius="24dp"
+                                     android:layout_gravity="center_vertical"
+                                     android:layout_marginTop="10dp"
+                                     android:layout_marginBottom="10dp"
+@@ -835,6 +858,7 @@
+                                 <com.google.android.material.button.MaterialButton
+                                     android:id="@+id/result_sort_button"
+                                     style="@style/MultiSelectButton"
++                                    app:cornerRadius="24dp"
+                                     android:layout_gravity="center_vertical"
+                                     android:layout_marginTop="10dp"
+                                     android:layout_marginBottom="10dp"
+--- a/app/src/main/res/layout/fragment_search.xml
++++ b/app/src/main/res/layout/fragment_search.xml
+@@ -40,9 +40,9 @@
+ 
+             <FrameLayout
+                 android:layout_width="match_parent"
+-                android:layout_height="40dp"
++                android:layout_height="52dp"
+                 android:layout_margin="10dp"
+-                android:background="@drawable/search_background"
++                android:background="@drawable/search_pill_background"
+                 android:visibility="visible">
+ 
+                 <FrameLayout
+--- a/app/src/main/res/layout/fragment_search_tv.xml
++++ b/app/src/main/res/layout/fragment_search_tv.xml
+@@ -43,7 +43,7 @@
+                 android:layout_width="match_parent"
+                 android:layout_height="40dp"
+                 android:layout_margin="10dp"
+-                android:background="@drawable/search_background"
++                android:background="@drawable/search_pill_background"
+                 android:visibility="visible">
+ 
+                 <FrameLayout
+--- a/app/src/main/res/layout/fragment_setup_extensions.xml
++++ b/app/src/main/res/layout/fragment_setup_extensions.xml
+@@ -1,96 +1,16 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    xmlns:tools="http://schemas.android.com/tools"
+-    android:id="@+id/setup_root"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:orientation="vertical">
+-
+-    <TextView
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:layout_marginTop="20dp"
+-        android:gravity="center"
+-        android:text="@string/extensions"
+-        android:textSize="18sp" />
+-
+-    <TextView
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:gravity="center"
+-        android:text="@string/setup_extensions_subtext" />
+-
+-    <LinearLayout
+-        android:id="@+id/blank_repo_screen"
+-        android:layout_width="match_parent"
+-        android:layout_height="match_parent"
+-        android:layout_margin="20dp"
+-        android:gravity="center"
+-        android:orientation="vertical"
+-        tools:visibility="gone">
+-
+-        <ImageView
+-            android:layout_width="30dp"
+-            android:layout_height="30dp"
+-            android:layout_margin="10dp"
+-            android:src="@drawable/ic_baseline_extension_24" />
+-
+-        <TextView
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:layout_marginBottom="20dp"
+-            android:gravity="center"
+-            android:text="@string/blank_repo_message"
+-            android:textSize="16sp" />
+-
+-<!--        <com.google.android.material.button.MaterialButton-->
+-<!--            android:id="@+id/list_repositories"-->
+-<!--            style="@style/WhiteButton"-->
+-<!--            android:layout_width="wrap_content"-->
+-<!--            android:text="@string/view_public_repositories_button" />-->
+-    </LinearLayout>
+-
+-    <androidx.recyclerview.widget.RecyclerView
+-        android:id="@+id/repo_recycler_view"
+-        android:layout_width="match_parent"
+-        android:layout_height="match_parent"
+-        android:nextFocusLeft="@id/prev_btt"
+-        android:nextFocusRight="@id/next_btt"
+-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+-        tools:listitem="@layout/repository_item"
+-        tools:visibility="visible" />
+-
+-    <LinearLayout
+-        android:id="@+id/apply_btt_holder"
+-        android:layout_width="match_parent"
+-        android:layout_height="60dp"
+-        android:layout_gravity="bottom"
+-        android:layout_marginTop="-60dp"
+-        android:gravity="bottom|end"
+-        android:orientation="horizontal">
+-
+-<!--        <com.google.android.material.button.MaterialButton-->
+-<!--            android:id="@+id/view_public_repositories_button"-->
+-<!--            style="@style/WhiteButton"-->
+-<!--            android:layout_width="wrap_content"-->
+-<!--            android:layout_gravity="center_vertical|end"-->
+-<!--            android:text="@string/add_repository" />-->
+-
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/next_btt"
+-            style="@style/WhiteButton"
+-            android:layout_width="wrap_content"
+-            android:layout_gravity="center_vertical|end"
+-            android:text="@string/next" />
+-
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/prev_btt"
+-            style="@style/BlackButton"
+-            android:layout_width="wrap_content"
+-            android:layout_gravity="center_vertical|end"
+-            android:text="@string/previous" />
+-    </LinearLayout>
+-
+-
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" xmlns:tools="http://schemas.android.com/tools"
++ android:id="@+id/setup_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="?attr/primaryBlackBackground">
++ <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:paddingHorizontal="16dp" android:orientation="vertical">
++  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="@string/extensions" android:textStyle="bold" android:textColor="?attr/textColor" android:textSize="23sp" />
++  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/setup_extensions_subtext" android:textColor="?attr/grayTextColor" />
++  <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="14dp">
++   <LinearLayout android:id="@+id/blank_repo_screen" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/home_rounded_section" android:padding="20dp" android:gravity="center" android:orientation="vertical" tools:visibility="gone" />
++   <androidx.recyclerview.widget.RecyclerView android:id="@+id/repo_recycler_view" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false" android:nextFocusLeft="@id/prev_btt" android:nextFocusRight="@id/next_btt" app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" tools:listitem="@layout/repository_item" />
++  </FrameLayout>
++  <LinearLayout android:id="@+id/apply_btt_holder" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16dp" android:gravity="end|center_vertical" android:orientation="horizontal">
++   <com.google.android.material.button.MaterialButton android:id="@+id/next_btt" style="@style/WhiteButton" android:layout_width="wrap_content" android:text="@string/next" app:cornerRadius="30dp" />
++   <com.google.android.material.button.MaterialButton android:id="@+id/prev_btt" style="@style/BlackButton" android:layout_width="wrap_content" android:text="@string/previous" app:cornerRadius="30dp" />
++  </LinearLayout>
++ </LinearLayout>
+ </LinearLayout>
+\ No newline at end of file
+--- a/app/src/main/res/layout/fragment_setup_language.xml
++++ b/app/src/main/res/layout/fragment_setup_language.xml
+@@ -1,68 +1,29 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+-    android:layout_width="match_parent"
+-    android:id="@+id/setup_root"
+-    android:layout_height="match_parent"
+-    android:orientation="vertical">
+-
+-    <LinearLayout
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:gravity="center">
+-
+-        <ImageView
+-            android:id="@+id/app_icon_image"
+-            android:layout_width="50dp"
+-            android:layout_height="50dp" />
+-
+-        <TextView
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:layout_margin="20dp"
+-            android:gravity="center"
+-            android:text="@string/app_language"
+-            android:textSize="18sp" />
++    android:id="@+id/setup_root" android:layout_width="match_parent"
++    android:layout_height="match_parent" android:orientation="vertical"
++    android:background="?attr/primaryBlackBackground">
++    <!-- Keep the same 16dp content margin as Home inside the system-bar insets. -->
++    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
++        android:orientation="vertical" android:paddingHorizontal="16dp">
++    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:gravity="center_vertical" android:orientation="horizontal">
++        <ImageView android:id="@+id/app_icon_image" android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/cloud_2_gradient" android:contentDescription="@string/app_name" />
++        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:text="@string/setup_welcome" android:textColor="?attr/textColor" android:textSize="18sp" android:textStyle="bold" />
+     </LinearLayout>
+-
+-    <ListView
+-        android:id="@+id/listview1"
+-        android:layout_width="match_parent"
+-        android:layout_height="match_parent"
+-        android:layout_rowWeight="1"
+-        android:layout_marginBottom="60dp"
+-        android:nextFocusLeft="@id/skip_btt"
+-        android:nextFocusRight="@id/next_btt"
+-        android:paddingTop="10dp"
+-        android:requiresFadingEdge="vertical"
+-        tools:listitem="@layout/sort_bottom_single_choice" />
+-
+-    <LinearLayout
+-        android:id="@+id/apply_btt_holder"
+-        android:layout_width="match_parent"
+-        android:layout_height="60dp"
+-        android:layout_gravity="bottom"
+-        android:layout_marginTop="-60dp"
+-        android:gravity="bottom|end"
+-        android:orientation="horizontal">
+-
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/next_btt"
+-            style="@style/WhiteButton"
+-            android:layout_width="wrap_content"
+-            android:layout_gravity="center_vertical|end"
+-            android:text="@string/next" />
+-
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/skip_btt"
+-            style="@style/BlackButton"
+-            android:layout_width="wrap_content"
+-            android:layout_gravity="center_vertical|end"
+-            android:text="@string/skip_setup">
+-
+-            <requestFocus />
+-        </com.google.android.material.button.MaterialButton>
++    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:orientation="horizontal">
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_active" />
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_inactive" />
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_inactive" />
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_inactive" />
+     </LinearLayout>
+-
+-
+-</LinearLayout>
+\ No newline at end of file
++    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="@string/setup_step_1" android:textColor="?attr/grayTextColor" android:textSize="12sp" />
++    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/app_language" android:textColor="?attr/textColor" android:textStyle="bold" android:textSize="23sp" />
++    <ListView android:id="@+id/listview1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="14dp" android:divider="@android:color/transparent" android:dividerHeight="8dp" android:clipToPadding="false" android:nextFocusLeft="@id/skip_btt" android:nextFocusRight="@id/next_btt" tools:listitem="@layout/setup_single_choice" />
++    <LinearLayout android:id="@+id/apply_btt_holder" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="16dp" android:orientation="vertical" android:gravity="center">
++        <com.google.android.material.button.MaterialButton android:id="@+id/next_btt" style="@style/WhiteButton" android:layout_width="match_parent" android:text="@string/next" android:textColor="@android:color/white" app:backgroundTint="?attr/colorPrimary" app:cornerRadius="30dp" />
++        <com.google.android.material.button.MaterialButton android:id="@+id/skip_btt" style="@style/BlackButton" android:layout_width="wrap_content" android:text="@string/skip_setup" app:cornerRadius="30dp" />
++    </LinearLayout>
++    </LinearLayout>
++</LinearLayout>
+--- a/app/src/main/res/layout/fragment_setup_layout.xml
++++ b/app/src/main/res/layout/fragment_setup_layout.xml
+@@ -1,63 +1,30 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+-    android:id="@+id/setup_root"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:orientation="vertical">
+-
+-    <TextView
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:layout_marginTop="20dp"
+-        android:gravity="center"
+-        android:text="@string/app_layout"
+-        android:textSize="18sp" />
+-
+-    <TextView
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:gravity="center"
+-        android:text="@string/app_layout_subtext">
+-
+-    </TextView>
+-
+-    <ListView
+-        android:id="@+id/listview1"
+-        android:layout_width="match_parent"
+-
+-        android:layout_height="match_parent"
+-        android:layout_rowWeight="1"
+-        android:layout_marginBottom="60dp"
+-        android:nextFocusLeft="@id/prev_btt"
+-        android:nextFocusRight="@id/next_btt"
+-        android:paddingTop="10dp"
+-        android:requiresFadingEdge="vertical"
+-        tools:listitem="@layout/sort_bottom_single_choice" />
+-
+-    <LinearLayout
+-        android:id="@+id/apply_btt_holder"
+-        android:layout_width="match_parent"
+-        android:layout_height="60dp"
+-        android:layout_gravity="bottom"
+-        android:layout_marginTop="-60dp"
+-        android:gravity="bottom|end"
+-        android:orientation="horizontal">
+-
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/next_btt"
+-            style="@style/WhiteButton"
+-            android:layout_width="wrap_content"
+-            android:layout_gravity="center_vertical|end"
+-            android:text="@string/setup_done" />
+-
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/prev_btt"
+-            style="@style/BlackButton"
+-            android:layout_width="wrap_content"
+-            android:layout_gravity="center_vertical|end"
+-            android:text="@string/previous" />
++    android:id="@+id/setup_root" android:layout_width="match_parent"
++    android:layout_height="match_parent" android:orientation="vertical"
++    android:background="?attr/primaryBlackBackground">
++    <!-- Keep the same 16dp content margin as Home inside the system-bar insets. -->
++    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
++        android:orientation="vertical" android:paddingHorizontal="16dp">
++    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:gravity="center_vertical" android:orientation="horizontal">
++        <ImageView  android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/cloud_2_gradient" android:contentDescription="@string/app_name" />
++        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:text="@string/setup_welcome" android:textColor="?attr/textColor" android:textSize="18sp" android:textStyle="bold" />
+     </LinearLayout>
+-
+-
+-</LinearLayout>
+\ No newline at end of file
++    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:orientation="horizontal">
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_active" />
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_active" />
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_active" />
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_active" />
++    </LinearLayout>
++    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="@string/setup_step_4" android:textColor="?attr/grayTextColor" android:textSize="12sp" />
++    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/app_layout" android:textColor="?attr/textColor" android:textStyle="bold" android:textSize="23sp" />
++    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/app_layout_subtext" android:textColor="?attr/grayTextColor" />
++    <ListView android:id="@+id/listview1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="14dp" android:divider="@android:color/transparent" android:dividerHeight="8dp" android:clipToPadding="false" android:nextFocusLeft="@id/prev_btt" android:nextFocusRight="@id/next_btt" tools:listitem="@layout/setup_single_choice" />
++    <LinearLayout android:id="@+id/apply_btt_holder" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="16dp" android:orientation="horizontal" android:gravity="center_vertical">
++        <com.google.android.material.button.MaterialButton android:id="@+id/prev_btt" style="@style/BlackButton" android:layout_width="wrap_content" android:text="@string/previous" app:cornerRadius="30dp" />
++        <com.google.android.material.button.MaterialButton android:id="@+id/next_btt" style="@style/WhiteButton" android:layout_width="0dp" android:layout_weight="1" android:text="@string/setup_done" android:textColor="@android:color/white" app:backgroundTint="?attr/colorPrimary" app:cornerRadius="30dp" />
++    </LinearLayout>
++    </LinearLayout>
++</LinearLayout>
+--- a/app/src/main/res/layout/fragment_setup_media.xml
++++ b/app/src/main/res/layout/fragment_setup_media.xml
+@@ -1,60 +1,30 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+-    android:id="@+id/setup_root"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:orientation="vertical">
+-
+-    <TextView
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:layout_marginTop="20dp"
+-        android:gravity="center"
+-        android:text="@string/preferred_media_settings"
+-        android:textSize="18sp" />
+-
+-    <TextView
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:gravity="center"
+-        android:text="@string/preferred_media_subtext" />
+-
+-    <ListView
+-        android:id="@+id/listview1"
+-        android:layout_width="match_parent"
+-        android:layout_height="match_parent"
+-        android:layout_rowWeight="1"
+-        android:layout_marginBottom="60dp"
+-        android:nextFocusLeft="@id/prev_btt"
+-        android:nextFocusRight="@id/next_btt"
+-        android:paddingTop="10dp"
+-        android:requiresFadingEdge="vertical"
+-        tools:listitem="@layout/sort_bottom_single_choice" />
+-
+-    <LinearLayout
+-        android:id="@+id/apply_btt_holder"
+-        android:layout_width="match_parent"
+-        android:layout_height="60dp"
+-        android:layout_gravity="bottom"
+-        android:layout_marginTop="-60dp"
+-        android:gravity="bottom|end"
+-        android:orientation="horizontal">
+-
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/next_btt"
+-            style="@style/WhiteButton"
+-            android:layout_width="wrap_content"
+-            android:layout_gravity="center_vertical|end"
+-            android:text="@string/next" />
+-
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/prev_btt"
+-            style="@style/BlackButton"
+-            android:layout_width="wrap_content"
+-            android:layout_gravity="center_vertical|end"
+-            android:text="@string/previous" />
++    android:id="@+id/setup_root" android:layout_width="match_parent"
++    android:layout_height="match_parent" android:orientation="vertical"
++    android:background="?attr/primaryBlackBackground">
++    <!-- Keep the same 16dp content margin as Home inside the system-bar insets. -->
++    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
++        android:orientation="vertical" android:paddingHorizontal="16dp">
++    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:gravity="center_vertical" android:orientation="horizontal">
++        <ImageView  android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/cloud_2_gradient" android:contentDescription="@string/app_name" />
++        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:text="@string/setup_welcome" android:textColor="?attr/textColor" android:textSize="18sp" android:textStyle="bold" />
+     </LinearLayout>
+-
+-
+-</LinearLayout>
+\ No newline at end of file
++    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:orientation="horizontal">
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_active" />
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_active" />
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_active" />
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_inactive" />
++    </LinearLayout>
++    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="@string/setup_step_3" android:textColor="?attr/grayTextColor" android:textSize="12sp" />
++    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/preferred_media_settings" android:textColor="?attr/textColor" android:textStyle="bold" android:textSize="23sp" />
++    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/preferred_media_subtext" android:textColor="?attr/grayTextColor" />
++    <ListView android:id="@+id/listview1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="14dp" android:divider="@android:color/transparent" android:dividerHeight="8dp" android:clipToPadding="false" android:nextFocusLeft="@id/prev_btt" android:nextFocusRight="@id/next_btt" tools:listitem="@layout/setup_single_choice" />
++    <LinearLayout android:id="@+id/apply_btt_holder" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="16dp" android:orientation="horizontal" android:gravity="center_vertical">
++        <com.google.android.material.button.MaterialButton android:id="@+id/prev_btt" style="@style/BlackButton" android:layout_width="wrap_content" android:text="@string/previous" app:cornerRadius="30dp" />
++        <com.google.android.material.button.MaterialButton android:id="@+id/next_btt" style="@style/WhiteButton" android:layout_width="0dp" android:layout_weight="1" android:text="@string/next" android:textColor="@android:color/white" app:backgroundTint="?attr/colorPrimary" app:cornerRadius="30dp" />
++    </LinearLayout>
++    </LinearLayout>
++</LinearLayout>
+--- a/app/src/main/res/layout/fragment_setup_provider_languages.xml
++++ b/app/src/main/res/layout/fragment_setup_provider_languages.xml
+@@ -1,63 +1,30 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     xmlns:tools="http://schemas.android.com/tools"
+-    android:id="@+id/setup_root"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:orientation="vertical">
+-
+-    <TextView
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:layout_marginTop="20dp"
+-        android:gravity="center"
+-        android:text="@string/provider_lang_settings"
+-        android:textSize="18sp" />
+-
+-    <TextView
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:gravity="center"
+-        android:text="@string/provider_languages_tip">
+-
+-    </TextView>
+-
+-    <ListView
+-        android:id="@+id/listview1"
+-        android:layout_width="match_parent"
+-
+-        android:layout_height="match_parent"
+-        android:layout_rowWeight="1"
+-        android:layout_marginBottom="60dp"
+-        android:nextFocusLeft="@id/prev_btt"
+-        android:nextFocusRight="@id/next_btt"
+-        android:paddingTop="10dp"
+-        android:requiresFadingEdge="vertical"
+-        tools:listitem="@layout/sort_bottom_single_choice" />
+-
+-    <LinearLayout
+-        android:id="@+id/apply_btt_holder"
+-        android:layout_width="match_parent"
+-        android:layout_height="60dp"
+-        android:layout_gravity="bottom"
+-        android:layout_marginTop="-60dp"
+-        android:gravity="bottom|end"
+-        android:orientation="horizontal">
+-
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/next_btt"
+-            style="@style/WhiteButton"
+-            android:layout_width="wrap_content"
+-            android:layout_gravity="center_vertical|end"
+-            android:text="@string/next" />
+-
+-        <com.google.android.material.button.MaterialButton
+-            android:id="@+id/prev_btt"
+-            style="@style/BlackButton"
+-            android:layout_width="wrap_content"
+-            android:layout_gravity="center_vertical|end"
+-            android:text="@string/previous" />
++    android:id="@+id/setup_root" android:layout_width="match_parent"
++    android:layout_height="match_parent" android:orientation="vertical"
++    android:background="?attr/primaryBlackBackground">
++    <!-- Keep the same 16dp content margin as Home inside the system-bar insets. -->
++    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
++        android:orientation="vertical" android:paddingHorizontal="16dp">
++    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:gravity="center_vertical" android:orientation="horizontal">
++        <ImageView  android:layout_width="44dp" android:layout_height="44dp" android:src="@drawable/cloud_2_gradient" android:contentDescription="@string/app_name" />
++        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:text="@string/setup_welcome" android:textColor="?attr/textColor" android:textSize="18sp" android:textStyle="bold" />
+     </LinearLayout>
+-
+-
+-</LinearLayout>
+\ No newline at end of file
++    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:orientation="horizontal">
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_active" />
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_active" />
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_inactive" />
++            <View android:layout_width="0dp" android:layout_height="5dp" android:layout_weight="1" android:layout_marginEnd="6dp" android:background="@drawable/setup_progress_inactive" />
++    </LinearLayout>
++    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="@string/setup_step_2" android:textColor="?attr/grayTextColor" android:textSize="12sp" />
++    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/provider_lang_settings" android:textColor="?attr/textColor" android:textStyle="bold" android:textSize="23sp" />
++    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="@string/provider_languages_tip" android:textColor="?attr/grayTextColor" />
++    <ListView android:id="@+id/listview1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="14dp" android:divider="@android:color/transparent" android:dividerHeight="8dp" android:clipToPadding="false" android:nextFocusLeft="@id/prev_btt" android:nextFocusRight="@id/next_btt" tools:listitem="@layout/setup_single_choice" />
++    <LinearLayout android:id="@+id/apply_btt_holder" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="16dp" android:orientation="horizontal" android:gravity="center_vertical">
++        <com.google.android.material.button.MaterialButton android:id="@+id/prev_btt" style="@style/BlackButton" android:layout_width="wrap_content" android:text="@string/previous" app:cornerRadius="30dp" />
++        <com.google.android.material.button.MaterialButton android:id="@+id/next_btt" style="@style/WhiteButton" android:layout_width="0dp" android:layout_weight="1" android:text="@string/next" android:textColor="@android:color/white" app:backgroundTint="?attr/colorPrimary" app:cornerRadius="30dp" />
++    </LinearLayout>
++    </LinearLayout>
++</LinearLayout>
+--- a/app/src/main/res/layout/home_result_big_grid.xml
++++ b/app/src/main/res/layout/home_result_big_grid.xml
+@@ -11,7 +11,7 @@
+         android:layout_height="234dp"
+         android:layout_marginBottom="2dp"
+         android:elevation="10dp"
+-        app:cardCornerRadius="@dimen/rounded_image_radius"
++        app:cardCornerRadius="22dp"
+         android:id="@+id/background_card"
+         app:cardBackgroundColor="?attr/primaryGrayBackground">
+ 
+--- a/app/src/main/res/layout/home_result_grid.xml
++++ b/app/src/main/res/layout/home_result_grid.xml
+@@ -13,7 +13,7 @@
+     android:elevation="10dp"
+     android:foreground="@drawable/outline_drawable"
+     app:cardBackgroundColor="?attr/primaryGrayBackground"
+-    app:cardCornerRadius="@dimen/rounded_image_radius">
++    app:cardCornerRadius="22dp">
+ 
+     <ImageView
+         android:id="@+id/imageView"
+--- a/app/src/main/res/layout/home_select_mainpage.xml
++++ b/app/src/main/res/layout/home_select_mainpage.xml
+@@ -12,7 +12,10 @@
+         android:layout_height="wrap_content"
+         android:layout_rowWeight="1"
+         android:layout_marginTop="10dp"
++        android:layout_marginHorizontal="16dp"
+         android:layout_marginBottom="60dp"
++        android:divider="@android:color/transparent"
++        android:dividerHeight="8dp"
+         android:clipToPadding="false"
+         android:minHeight="0dp"
+         android:nestedScrollingEnabled="true"
+@@ -26,7 +29,9 @@
+         android:layout_gravity="bottom"
+         android:layout_width="match_parent"
+         android:layout_height="60dp">
+-        <include layout="@layout/tvtypes_chips_scroll" android:id="@+id/tvtypes_chips_scroll" />
++        <include layout="@layout/tvtypes_chips_scroll" android:id="@+id/tvtypes_chips_scroll"
++            android:layout_width="match_parent" android:layout_height="wrap_content"
++            android:layout_marginHorizontal="8dp" />
+         <LinearLayout
+             android:id="@+id/apply_btt_holder"
+             android:layout_width="match_parent"
+--- a/app/src/main/res/layout/homepage_parent.xml
++++ b/app/src/main/res/layout/homepage_parent.xml
+@@ -4,7 +4,11 @@
+         xmlns:tools="http://schemas.android.com/tools"
+         android:orientation="vertical"
+         android:layout_width="match_parent"
+-        android:layout_height="wrap_content">
++        android:layout_height="wrap_content"
++        android:layout_marginHorizontal="16dp"
++        android:layout_marginVertical="6dp"
++        android:padding="8dp"
++        android:background="@drawable/home_rounded_section">
+ 
+     <TextView
+         android:id="@+id/home_child_more_info"
+--- a/app/src/main/res/layout/homepage_parent_tv.xml
++++ b/app/src/main/res/layout/homepage_parent_tv.xml
+@@ -4,6 +4,10 @@
+     xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
++    android:layout_marginVertical="6dp"
++    android:layout_marginEnd="16dp"
++    android:padding="8dp"
++    android:background="@drawable/home_rounded_section"
+     android:orientation="vertical">
+ 
+     <TextView
+--- a/app/src/main/res/layout/player_prioritize_item.xml
++++ b/app/src/main/res/layout/player_prioritize_item.xml
+@@ -2,6 +2,9 @@
+     xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
++    android:layout_marginHorizontal="16dp"
++    android:layout_marginVertical="4dp"
++    android:background="@drawable/home_rounded_section"
+     android:paddingHorizontal="15dp"
+     android:gravity="center_vertical"
+     android:orientation="horizontal">
+--- a/app/src/main/res/layout/player_quality_profile_item.xml
++++ b/app/src/main/res/layout/player_quality_profile_item.xml
+@@ -18,7 +18,7 @@
+         android:foreground="?attr/selectableItemBackgroundBorderless"
+         android:maxWidth="220dp"
+         android:maxHeight="220dp"
+-        app:cardCornerRadius="@dimen/rounded_image_radius"
++        app:cardCornerRadius="22dp"
+         app:layout_constraintBottom_toBottomOf="parent"
+         app:layout_constraintDimensionRatio="1"
+         app:layout_constraintEnd_toEndOf="parent"
+--- a/app/src/main/res/layout/quick_search.xml
++++ b/app/src/main/res/layout/quick_search.xml
+@@ -33,7 +33,7 @@
+             android:layout_height="40dp"
+             android:layout_gravity="center_vertical"
+             android:layout_marginStart="10dp"
+-            android:background="@drawable/search_background">
++            android:background="@drawable/search_pill_background">
+ 
+             <androidx.appcompat.widget.SearchView
+                 android:id="@+id/quick_search"
+--- a/app/src/main/res/layout/repository_item.xml
++++ b/app/src/main/res/layout/repository_item.xml
+@@ -5,7 +5,10 @@
+     android:id="@+id/repository_item_root"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+-    android:background="?attr/selectableItemBackground"
++    android:layout_marginHorizontal="16dp"
++    android:layout_marginVertical="6dp"
++    android:background="@drawable/home_rounded_section"
++    android:foreground="?attr/selectableItemBackground"
+     android:nextFocusRight="@id/action_button"
+     android:orientation="horizontal"
+     android:padding="12dp">
+--- a/app/src/main/res/layout/repository_item_tv.xml
++++ b/app/src/main/res/layout/repository_item_tv.xml
+@@ -5,7 +5,10 @@
+     android:id="@+id/repository_item_root"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+-    android:background="@drawable/outline_drawable"
++    android:layout_marginHorizontal="16dp"
++    android:layout_marginVertical="6dp"
++    android:background="@drawable/home_rounded_section"
++    android:foreground="@drawable/outline_drawable"
+     android:nextFocusRight="@id/action_settings"
+     android:orientation="horizontal"
+     android:clickable="true"
+--- a/app/src/main/res/layout/result_episode.xml
++++ b/app/src/main/res/layout/result_episode.xml
+@@ -9,8 +9,8 @@
+     android:layout_marginBottom="5dp"
+ 
+     android:nextFocusRight="@id/download_button"
+-    app:cardBackgroundColor="@color/transparent"
+-    app:cardCornerRadius="@dimen/rounded_image_radius"
++    app:cardBackgroundColor="?attr/boxItemBackground"
++    app:cardCornerRadius="22dp"
+     app:cardElevation="0dp"
+     android:foreground="@drawable/outline_drawable"
+     >
+--- a/app/src/main/res/layout/result_episode_large.xml
++++ b/app/src/main/res/layout/result_episode_large.xml
+@@ -12,7 +12,7 @@
+     android:nextFocusRight="@id/download_button"
+     app:cardBackgroundColor="?attr/boxItemBackground"
+ 
+-    app:cardCornerRadius="@dimen/rounded_image_radius">
++    app:cardCornerRadius="22dp">
+ 
+     <LinearLayout
+         android:id="@+id/episode_holder"
+--- a/app/src/main/res/layout/search_result_grid.xml
++++ b/app/src/main/res/layout/search_result_grid.xml
+@@ -19,7 +19,7 @@
+         android:layout_marginBottom="2dp"
+         android:elevation="10dp"
+         app:cardBackgroundColor="?attr/primaryGrayBackground"
+-        app:cardCornerRadius="@dimen/rounded_image_radius">
++        app:cardCornerRadius="22dp">
+ 
+         <ImageView
+             android:id="@+id/imageView"
+--- a/app/src/main/res/layout/search_result_grid_expanded.xml
++++ b/app/src/main/res/layout/search_result_grid_expanded.xml
+@@ -22,7 +22,7 @@
+             android:layout_marginBottom="2dp"
+             android:elevation="10dp"
+             app:cardBackgroundColor="?attr/primaryGrayBackground"
+-            app:cardCornerRadius="@dimen/rounded_image_radius"
++            app:cardCornerRadius="22dp"
+             app:layout_constraintDimensionRatio="1:1.5"
+             app:layout_constraintEnd_toEndOf="parent"
+             app:layout_constraintStart_toStartOf="parent"
+--- a/app/src/main/res/layout/sort_bottom_single_choice.xml
++++ b/app/src/main/res/layout/sort_bottom_single_choice.xml
+@@ -17,4 +17,6 @@
+     xmlns:tools="http://schemas.android.com/tools"
+     android:id="@android:id/text1"
+     style="@style/CheckLabel"
++    android:minHeight="54dp"
++    android:background="@drawable/home_rounded_section"
+     tools:text="hello" />
+\ No newline at end of file
+--- a/app/src/main/res/layout/sort_bottom_single_provider_choice.xml
++++ b/app/src/main/res/layout/sort_bottom_single_provider_choice.xml
+@@ -2,11 +2,14 @@
+     xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+-     >
++    android:minHeight="54dp"
++    android:background="@drawable/home_rounded_section">
+     <TextView
+         android:id="@+id/text1"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
++        android:minHeight="54dp"
++        android:paddingEnd="92dp"
+         style="@style/CheckLabel"
+         android:layout_gravity="center"
+         tools:text="hello" />
+--- a/app/src/main/res/layout/subtitle_offset_item.xml
++++ b/app/src/main/res/layout/subtitle_offset_item.xml
+@@ -1,6 +1,9 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <LinearLayout
+-    android:background="?attr/selectableItemBackground"
++    android:background="@drawable/home_rounded_section"
++    android:foreground="?attr/selectableItemBackground"
++    android:layout_marginHorizontal="16dp"
++    android:layout_marginVertical="4dp"
+     xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:tools="http://schemas.android.com/tools"
+     android:layout_width="match_parent"
+--- /dev/null
++++ b/app/src/main/res/layout/setup_single_choice.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<CheckedTextView xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@android:id/text1"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:minHeight="54dp"
++    android:gravity="center_vertical"
++    android:paddingHorizontal="16dp"
++    android:background="@drawable/home_rounded_section"
++    android:textColor="?attr/textColor"
++    android:textSize="16sp"
++    android:checkMark="?android:attr/listChoiceIndicatorSingle" />
+--- /dev/null
++++ b/app/src/main/res/layout/search_provider_choice.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<CheckedTextView xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@android:id/text1"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:minHeight="52dp"
++    android:gravity="center_vertical"
++    android:paddingHorizontal="16dp"
++    android:background="@drawable/home_rounded_section"
++    android:textColor="?attr/textColor"
++    android:textSize="16sp"
++    android:checkMark="?android:attr/listChoiceIndicatorMultiple" />
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -831,4 +831,9 @@
+     <string name="installed_plugins">Installed plugins</string>
+     <string name="tunneled_playback">Tunneled playback</string>
+     <string name="tunneled_playback_desc">Tunneled playback may improve stuttering on 4k videos, but may also cause playback issues on unsupported devices</string>
++    <string name="setup_welcome">Welcome</string>
++    <string name="setup_step_1">Step 1 of 4</string>
++    <string name="setup_step_2">Step 2 of 4</string>
++    <string name="setup_step_3">Step 3 of 4</string>
++    <string name="setup_step_4">Step 4 of 4</string>
+ </resources>
+--- a/shared/src/commonMain/kotlin/com/mihon/presentation/settings/PreferenceItem.kt
++++ b/shared/src/commonMain/kotlin/com/mihon/presentation/settings/PreferenceItem.kt
+@@ -6,7 +6,13 @@
+ import androidx.compose.animation.fadeIn
+ import androidx.compose.animation.fadeOut
+ import androidx.compose.animation.shrinkVertically
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.ui.draw.clip
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.CompositionLocalProvider
+@@ -171,6 +177,12 @@
+ 
+             is Preference.PreferenceItem.SliderPreference -> {
+                 val state by item.preference.collectAsState()
++                Box(
++                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
++                        .clip(RoundedCornerShape(30.dp))
++                        .background(MaterialTheme.colorScheme.surface)
++                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(30.dp)),
++                ) {
+                 BaseSliderItem(
+                     value = state,
+                     valueRange = item.valueRange,
+@@ -193,6 +205,7 @@
+                     ),
+                     icon = item.icon
+                 )
++                }
+             }
+         }
+     }
+--- a/shared/src/commonMain/kotlin/com/mihon/presentation/settings/widget/BasePreferenceWidget.kt
++++ b/shared/src/commonMain/kotlin/com/mihon/presentation/settings/widget/BasePreferenceWidget.kt
+@@ -7,6 +7,9 @@
+ import androidx.compose.animation.core.repeatable
+ import androidx.compose.animation.core.tween
+ import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.combinedClickable
+ import androidx.compose.foundation.layout.Box
+@@ -16,6 +19,7 @@
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.sizeIn
++import androidx.compose.foundation.layout.size
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+@@ -27,6 +31,7 @@
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+@@ -50,6 +55,11 @@
+     val minHeight = LocalPreferenceMinHeight.current
+     Row(
+         modifier = modifier
++            .fillMaxWidth()
++            .padding(horizontal = 16.dp, vertical = 6.dp)
++            .clip(RoundedCornerShape(30.dp))
++            .background(MaterialTheme.colorScheme.surface)
++            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(30.dp))
+             .highlightBackground(highlighted)
+             .focusOutline()
+             .sizeIn(minHeight = minHeight)
+@@ -85,6 +95,14 @@
+                 modifier = Modifier.padding(end = PrefsHorizontalPadding),
+                 content = { widget() },
+             )
++        } else if (onClick != null) {
++            Box(
++                modifier = Modifier.padding(end = 12.dp).size(38.dp)
++                    .clip(CircleShape).background(MaterialTheme.colorScheme.primary),
++                contentAlignment = Alignment.Center,
++            ) {
++                Text(text = "›", color = MaterialTheme.colorScheme.onPrimary, fontSize = 26.sp)
++            }
+         }
+     }
+ }
+--- a/shared/src/commonMain/kotlin/com/mihon/presentation/settings/widget/PreferenceGroupHeader.kt
++++ b/shared/src/commonMain/kotlin/com/mihon/presentation/settings/widget/PreferenceGroupHeader.kt
+@@ -20,7 +20,7 @@
+     ) {
+         Text(
+             text = title,
+-            color = MaterialTheme.colorScheme.onBackground,
++            color = MaterialTheme.colorScheme.primary,
+             modifier = Modifier.padding(horizontal = PrefsHorizontalPadding),
+             style = MaterialTheme.typography.bodyMedium,
+         )
