@@ -923,7 +923,13 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
                         comingSoon = d.comingSoon
                         resultTvComingSoon.isVisible = d.comingSoon
 
-                        populateChips(resultTag, d.tags)
+                        populateChips(resultTag, d.tags) { tag ->
+                            QuickSearchFragment.pushSearch(
+                                activity,
+                                tag,
+                                getStoredData()?.apiName?.let { arrayOf(it) }
+                            )
+                        }
                         val prefs =
                             androidx.preference.PreferenceManager.getDefaultSharedPreferences(root.context)
                         val showCast = prefs.getBoolean(
