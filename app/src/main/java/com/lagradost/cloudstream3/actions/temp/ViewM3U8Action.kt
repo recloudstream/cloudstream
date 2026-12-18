@@ -14,6 +14,8 @@ object ViewM3U8Action: VideoClickAction() {
 
     override val isPlayer = true
 
+    override val oneSource = true
+
     override fun shouldShow(context: Context?, video: ResultEpisode?) = true
 
     override suspend fun runAction(
@@ -24,7 +26,10 @@ object ViewM3U8Action: VideoClickAction() {
     ) {
         if (context == null) return
         val i = Intent(Intent.ACTION_VIEW)
-        makeTempM3U8Intent(context, i, result)
+        val selectedResult = index?.let { result.links.getOrNull(it) }
+            ?.let { result.copy(links = listOf(it)) }
+            ?: result
+        makeTempM3U8Intent(context, i, selectedResult)
         launch(i)
     }
 }
