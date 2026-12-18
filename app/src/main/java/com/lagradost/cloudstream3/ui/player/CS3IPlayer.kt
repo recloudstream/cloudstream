@@ -33,6 +33,7 @@ import androidx.media3.common.VideoSize
 // import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.ByteArrayDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -1896,7 +1897,12 @@ class CS3IPlayer : IPlayer {
     ): Pair<List<SingleSampleMediaSource>, List<SubtitleData>> {
         val activeSubtitles = ArrayList<SubtitleData>()
         val subSources = subHelper.getAllSubtitles().mapNotNull { sub ->
-            val subConfig = MediaItem.SubtitleConfiguration.Builder(sub.getFixedUrl().toUri())
+            val subtitleUri = if (sub.origin == SubtitleOrigin.RAW) {
+                "raw-subtitle://${sub.getId().hashCode()}".toUri()
+            } else {
+                sub.getFixedUrl().toUri()
+            }
+            val subConfig = MediaItem.SubtitleConfiguration.Builder(subtitleUri)
                 .setMimeType(sub.mimeType)
                 .setLanguage("_${sub.name}")
                 .setId(sub.getId())
@@ -1918,6 +1924,21 @@ class CS3IPlayer : IPlayer {
                     activeSubtitles.add(sub)
                     SingleSampleMediaSource.Factory(dataSourceFactory)
                         .createMediaSource(subConfig, TIME_UNSET)
+                }
+
+                SubtitleOrigin.RAW -> {
+                    val bytes = sub.data?.encodeToByteArray()
+                    if (bytes == null) {
+                        null
+                    } else {
+                        activeSubtitles.add(sub)
+                        val dataSourceFactory = object : DataSource.Factory {
+                            override fun createDataSource(): DataSource =
+                                ByteArrayDataSource(bytes)
+                        }
+                        SingleSampleMediaSource.Factory(dataSourceFactory)
+                            .createMediaSource(subConfig, TIME_UNSET)
+                    }
                 }
             }
         }

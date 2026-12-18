@@ -1,3 +1,5 @@
+@file:OptIn(com.lagradost.cloudstream3.Prerelease::class)
+
 package com.lagradost.cloudstream3.ui.player
 
 import android.util.Log
@@ -26,7 +28,8 @@ enum class SubtitleStatus {
 enum class SubtitleOrigin {
     URL,
     DOWNLOADED_FILE,
-    EMBEDDED_IN_VIDEO
+    EMBEDDED_IN_VIDEO,
+    RAW
 }
 
 /**
@@ -45,12 +48,23 @@ data class SubtitleData(
     @SerialName("mimeType") val mimeType: String,
     @SerialName("headers") val headers: Map<String, String>,
     @SerialName("languageCode") val languageCode: String?,
+    @SerialName("data") val data: String? = null,
 ) {
     /** Internal ID for media3, unique for each link. */
     @JsonIgnore
     fun getId(): String {
-        return if (origin == SubtitleOrigin.EMBEDDED_IN_VIDEO) url
-        else "$url|$name"
+        return when (origin) {
+            SubtitleOrigin.EMBEDDED_IN_VIDEO -> url
+            SubtitleOrigin.RAW -> "raw:${data?.hashCode() ?: 0}|$name"
+            else -> "$url|$name"
+        }
+    }
+
+    /** Key used to deduplicate subtitles before they are added to the cache. */
+    @JsonIgnore
+    fun getDeduplicationKey(): String {
+        return if (origin == SubtitleOrigin.RAW) "raw:${data?.hashCode() ?: 0}|$originalName"
+        else url
     }
 
     /** Returns true if langCode is the same as the IETF tag */
@@ -112,15 +126,31 @@ class PlayerSubtitleHelper {
             }
         }
 
+        fun String.toRawSubtitleMimeType(): String {
+            val trimmed = trimStart('\uFEFF').trimStart()
+            return when {
+                trimmed.startsWith("WEBVTT", ignoreCase = true) -> MimeTypes.TEXT_VTT
+                trimmed.contains("[Script Info]") || trimmed.contains("Dialogue:") -> MimeTypes.TEXT_SSA
+                trimmed.startsWith("<?xml") || trimmed.startsWith("<tt") -> MimeTypes.APPLICATION_TTML
+                else -> MimeTypes.APPLICATION_SUBRIP
+            }
+        }
+
         fun getSubtitleData(subtitleFile: SubtitleFile): SubtitleData {
+            val rawData = subtitleFile.data
             return SubtitleData(
                 originalName = subtitleFile.lang,
                 nameSuffix = "",
-                url = subtitleFile.url,
-                origin = SubtitleOrigin.URL,
-                mimeType = subtitleFile.url.toSubtitleMimeType(),
+                url = if (rawData == null) subtitleFile.url else "",
+                origin = if (rawData == null) SubtitleOrigin.URL else SubtitleOrigin.RAW,
+                mimeType = if (rawData == null) {
+                    subtitleFile.url.toSubtitleMimeType()
+                } else {
+                    rawData.toRawSubtitleMimeType()
+                },
                 headers = subtitleFile.headers ?: emptyMap(),
-                languageCode = subtitleFile.langTag ?: subtitleFile.lang
+                languageCode = subtitleFile.langTag ?: subtitleFile.lang,
+                data = rawData,
             )
         }
     }
