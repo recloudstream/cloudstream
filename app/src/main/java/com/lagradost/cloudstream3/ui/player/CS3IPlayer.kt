@@ -377,6 +377,8 @@ class CS3IPlayer : IPlayer {
     }
 
     private var currentSubtitles: SubtitleData? = null
+    private var currentTextRenderer: TextRenderer? = null
+    private var currentSubtitleDecoder: CustomSubtitleDecoderFactory? = null
 
     private fun List<Tracks.Group>.getTrack(id: String?): Pair<TrackGroup, Int>? {
         if (id == null) return null
@@ -999,9 +1001,6 @@ class CS3IPlayer : IPlayer {
                 .build()
             return trackSelector
         }
-
-        private var currentSubtitleDecoder: CustomSubtitleDecoderFactory? = null
-        private var currentTextRenderer: TextRenderer? = null
     }
 
     private fun getCurrentTimestamp(writePosition: Long? = null): VideoSkipStamp? {
