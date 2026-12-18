@@ -15,7 +15,9 @@
     <string name="cancel">Отмена</string>
     <string name="all">Все</string>
     <string name="pause">Пауза</string>
-    <string name="cast_format" formatted="true">В ролях: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">В ролях: %s</item>
+    </plurals>
     <string name="show_title">Название источника</string>
     <string name="login">Войти</string>
     <string name="none">Нет</string>

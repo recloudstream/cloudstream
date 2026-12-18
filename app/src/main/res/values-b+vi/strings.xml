@@ -3,7 +3,9 @@
     <!-- KEYS DON'T TRANSLATE -->
     <!-- FORMAT MIGHT TRANSLATE, WILL CAUSE CRASH IF APPLIED WRONG -->
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s Tập %2$d</string>
-    <string name="cast_format" formatted="true">Diễn viên: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">\t\t\nDiễn viên: %s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">Tập %d sẽ ra mắt sau</string>
     <string name="next_episode_time_day_format" formatted="true">%1$d ngày %2$d giờ %3$d phút</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$d giờ %2$d phút</string>
@@ -789,4 +791,10 @@
     <string name="software_decoding_audio_desc">Giải mã âm thanh bằng phần mềm hỗ trợ nhiều định dạng âm thanh hơn, khắc phục một số lỗi mất âm thanh</string>
     <string name="tunneled_playback">Phát lại qua đường hầm</string>
     <string name="tunneled_playback_desc">Phát lại qua đường hầm có thể cải thiện tình trạng giật hình trên video 4K, nhưng cũng có thể gây ra sự cố phát lại trên các thiết bị không được hỗ trợ</string>
+    <string name="auto_skip_popup_settings">Tự động bỏ qua</string>
+    <string name="auto_skip_popup_settings_des">Tự động bỏ qua giới thiệu và đoạn kết sau thời gian đếm ngược. Hủy bằng cách chạm vào màn hình hoặc nhấn phím bất kỳ.</string>
+    <string name="auto_skip_countdown_settings">Thời gian đếm ngược tự động bỏ qua (Giây)</string>
+    <string name="auto_skip_countdown_settings_des">Thời gian chờ trước khi tự động bỏ qua. Đặt thành 0 để bỏ qua ngay lập tức</string>
+    <string name="auto_skip_types_settings">Các loại tự động bỏ qua</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
 </resources>

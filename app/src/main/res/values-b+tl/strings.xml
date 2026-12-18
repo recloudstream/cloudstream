@@ -199,7 +199,9 @@
     <string name="autoplay_next_settings">Kusang i-play ang next episode</string>
     <string name="enable_nsfw_on_providers">Payagan ang NSFW sa mga suportadong providers</string>
     <string name="next_episode_time_min_format" formatted="true">%dm</string>
-    <string name="cast_format" formatted="true">I-Cast: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">I-Cast: %s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">Episode %d ay ipapalabas sa loob ng</string>
     <string name="search_hint_site" formatted="true">Hanapin ang %s…</string>
     <string name="duration_format" formatted="true">%d min</string>

@@ -2,7 +2,9 @@
 <resources>
     <!-- FORMAT MIGHT TRANSLATE, WILL CAUSE CRASH IF APPLIED WRONG -->
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s B. %2$d</string>
-    <string name="cast_format" formatted="true">Oyuncular: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Oyuncular: %s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">%d. Bölüm şu tarihte yayınlanacak</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dg %2$dsa %3$ddk</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dsa %2$ddk</string>
@@ -791,4 +793,9 @@
     <string name="software_decoding_audio_desc">Ses yazılımsal kod çözme daha fazla ses biçimini destekler ve bazı ses gelmeme sorunlarını giderir</string>
     <string name="tunneled_playback">Tünelli oynatma</string>
     <string name="tunneled_playback_desc">Tünelli oynatma 4K videolardaki takılmaları azaltabilir, ancak desteklenmeyen cihazlarda oynatma sorunlarına da yol açabilir</string>
+    <string name="auto_skip_popup_settings">Otomatik atla</string>
+    <string name="auto_skip_popup_settings_des">Geri sayımın ardından açılış ve kapanış bölümlerini otomatik atlar. Ekrana dokunarak veya bir tuşa basarak işlemi iptal edebilirsiniz.</string>
+    <string name="auto_skip_countdown_settings">Otomatik atla geri sayımı (Saniye)</string>
+    <string name="auto_skip_countdown_settings_des">Otomatik olarak atlamadan önce ne kadar beklenecek? Anında atlamak için 0 olarak ayarlayın</string>
+    <string name="auto_skip_types_settings">Otomatik atlama türleri</string>
 </resources>

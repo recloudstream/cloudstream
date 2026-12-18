@@ -507,7 +507,9 @@
     <string name="preview_background_img_des">Прегледај позадина</string>
     <string name="home_change_provider_img_des">Смени провајдер</string>
     <string name="go_back_img_des">Оди назад</string>
-    <string name="cast_format" formatted="true">Актери: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Актери: %s</item>
+    </plurals>
     <string name="favorite_added">%s е додаден во омилени</string>
     <string name="favorite_removed">%s е отстранета од омилените</string>
     <string name="automatic_plugin_download_mode_title">Одбери опција за селектирање на преземените приклучоци</string>
