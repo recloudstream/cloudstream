@@ -112,7 +112,8 @@ class RepoLinkGenerator(
             subtitleCallback = { file ->
                 Log.d(TAG, "Loaded SubtitleFile: $file")
                 val correctFile = PlayerSubtitleHelper.getSubtitleData(file)
-                if (!currentSubsUrls.addSubtitle(correctFile)) {
+                val subtitleKey = subtitleKey(correctFile)
+                if (subtitleKey == null || !currentSubsUrls.add(subtitleKey)) {
                     return@loadLinks
                 }
 
@@ -159,11 +160,11 @@ class RepoLinkGenerator(
         return result
     }
 
-    private fun MutableSet<String>.addSubtitle(subtitle: SubtitleData): Boolean {
+    private fun subtitleKey(subtitle: SubtitleData): String? {
         val hasSource = when (subtitle.origin) {
             SubtitleOrigin.RAW -> subtitle.data != null
             else -> subtitle.url.isNotBlank()
         }
-        return hasSource && add(subtitle.getDeduplicationKey())
+        return if (hasSource) subtitle.getDeduplicationKey() else null
     }
 }
