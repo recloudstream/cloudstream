@@ -2279,105 +2279,88 @@ object HomeScreen : Screen {
                 onAction(HomeAction.SetBookmarkSet(persistentSetOf(focusedInternalId)))
             }
 
-            CompositionLocalProvider(LocalBringIntoViewSpec provides newBringIntoViewSpec) {
-                val defaultFocusRequester = remember { FocusRequester() }
-                Box {
-                    val hasFocus = remember { mutableStateOf(false) }
-                    LazyRow(
-                        state = listState,
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-                        contentPadding = PaddingValues(horizontal = MaterialTheme.padding.medium),
-                        modifier = Modifier
-                            .focusRestorer(defaultFocusRequester)
-                            .onFocusChanged { newFocus ->
-                                hasFocus.value = newFocus.hasFocus
-                            }
-                    ) {
-                        itemsIndexed(filteredItems, key = { _, i -> i }) { index, internalId ->
-                            Button(
-                                onClick = {
-                                    scope.launch {
-                                        focusedIndex = index
-                                        listState.scrollToItem(index = index)
-                                    }
-                                },
-                                colors =
-                                    if (focusedIndex == index) {
-                                        Colors.transparentButton
-                                    } else {
-                                        Colors.blackTransparentButton
-                                    },
-                                modifier = Modifier
-                                    .let { modifier ->
-                                        if (focusedIndex == index) {
-                                            modifier.focusRequester(defaultFocusRequester)
-                                        } else {
-                                            modifier
-                                        }
-                                    }
-                                    .onFocusChanged { newFocus ->
-                                        if (newFocus.hasFocus) {
-                                            focusedIndex = index
-                                        }
-                                    },
-                            ) {
-                                Text(text = stringResource(bookmarkString(index = internalId)))
-                            }
-                        }
-                        item("tail") {
-                            Spacer(modifier = Modifier.width(LocalWindowInfo.current.containerSize.width.dp))
-                        }
+
+            //CompositionLocalProvider(LocalBringIntoViewSpec provides newBringIntoViewSpec) {
+            val defaultFocusRequester = remember { FocusRequester() }
+            // Box {
+            val hasFocus = remember { mutableStateOf(false) }
+            LazyRow(
+                state = listState,
+                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                contentPadding = PaddingValues(horizontal = MaterialTheme.padding.medium),
+                modifier = Modifier
+                    .focusRestorer(defaultFocusRequester)
+                    .onFocusChanged { newFocus ->
+                        hasFocus.value = newFocus.hasFocus
                     }
-
-                    Row {
-                        Spacer(modifier = Modifier.width(MaterialTheme.padding.medium))
-
-                        Button(
-                            contentPadding = PaddingValues(vertical = MaterialTheme.padding.small) ,
-                            onClick = {},
-                            enabled = false,
-                            colors =
-                                if (hasFocus.value) {
-                                    ButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.onBackground,
-                                        contentColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        disabledContainerColor = MaterialTheme.colorScheme.onBackground,
-                                        disabledContentColor = MaterialTheme.colorScheme.surfaceVariant
-                                    )
+            ) {
+                itemsIndexed(filteredItems, key = { _, i -> i }) { index, internalId ->
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                focusedIndex = index
+                                listState.scrollToItem(index = index)
+                            }
+                        },
+                        colors =
+                            if (focusedIndex == index) {
+                                if(hasFocus.value) {
+                                    Colors.whiteButton
                                 } else {
-                                    ButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentColor = MaterialTheme.colorScheme.onBackground,
-                                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        disabledContentColor = MaterialTheme.colorScheme.onBackground
-                                    )
-                                },
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (focusedIndex != 0 && hasFocus.value) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.arrow_left),
-                                        tint = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentDescription = null
-                                    )
-                                }else {
-                                    Spacer(modifier = Modifier.width(MaterialTheme.padding.large))
+                                    Colors.blackButton
                                 }
-                                Text(text = stringResource(bookmarkString(index = focusedInternalId)))
-                                if (focusedIndex + 1 < filteredItems.size && hasFocus.value) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.arrow_right),
-                                        tint = MaterialTheme.colorScheme.surfaceVariant,
-                                        contentDescription = null
-                                    )
+                            } else {
+                                Colors.blackTransparentButton
+                            },
+                        modifier = Modifier
+                            .let { modifier ->
+                                if (focusedIndex == index) {
+                                    modifier.focusRequester(defaultFocusRequester)
                                 } else {
-                                    Spacer(modifier = Modifier.width(MaterialTheme.padding.large))
+                                    modifier
                                 }
                             }
-                        }
+                            .onFocusChanged { newFocus ->
+                                if (newFocus.hasFocus) {
+                                    focusedIndex = index
+                                }
+                            },
+                    ) {
+                        Text(text = stringResource(bookmarkString(index = internalId)))
                     }
                 }
+                /*item("tail") {
+                    Spacer(modifier = Modifier.width(LocalWindowInfo.current.containerSize.width.dp))
+                }*/
             }
+
+            /*Row {
+                Spacer(modifier = Modifier.width(MaterialTheme.padding.medium))
+                Button(
+                    onClick = {},
+                    enabled = false,
+                    colors =
+                        if (hasFocus.value) {
+                            ButtonColors(
+                                containerColor = MaterialTheme.colorScheme.onBackground,
+                                contentColor = MaterialTheme.colorScheme.surfaceVariant,
+                                disabledContainerColor = MaterialTheme.colorScheme.onBackground,
+                                disabledContentColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        } else {
+                            ButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onBackground,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                disabledContentColor = MaterialTheme.colorScheme.onBackground
+                            )
+                        },
+                ) {
+                    Text(text = stringResource(bookmarkString(index = focusedInternalId)))
+                }
+            }*/
+            //}
+            //}
 
             val rowListState =
                 rememberSaveable(activeInternalId, saver = LazyListState.Saver) { LazyListState() }
