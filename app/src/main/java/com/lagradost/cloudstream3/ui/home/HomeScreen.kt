@@ -52,6 +52,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -2330,7 +2331,9 @@ object HomeScreen : Screen {
 
                     Row {
                         Spacer(modifier = Modifier.width(MaterialTheme.padding.medium))
+
                         Button(
+                            contentPadding = PaddingValues(vertical = MaterialTheme.padding.small) ,
                             onClick = {},
                             enabled = false,
                             colors =
@@ -2350,7 +2353,27 @@ object HomeScreen : Screen {
                                     )
                                 },
                         ) {
-                            Text(text = stringResource(bookmarkString(index = focusedInternalId)))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (focusedIndex != 0 && hasFocus.value) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.arrow_left),
+                                        tint = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentDescription = null
+                                    )
+                                }else {
+                                    Spacer(modifier = Modifier.width(MaterialTheme.padding.large))
+                                }
+                                Text(text = stringResource(bookmarkString(index = focusedInternalId)))
+                                if (focusedIndex + 1 < filteredItems.size && hasFocus.value) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.arrow_right),
+                                        tint = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentDescription = null
+                                    )
+                                } else {
+                                    Spacer(modifier = Modifier.width(MaterialTheme.padding.large))
+                                }
+                            }
                         }
                     }
                 }
