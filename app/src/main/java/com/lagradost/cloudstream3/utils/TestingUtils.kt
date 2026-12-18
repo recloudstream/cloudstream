@@ -1,3 +1,5 @@
+@file:OptIn(com.lagradost.cloudstream3.Prerelease::class)
+
 package com.lagradost.cloudstream3.utils
 
 import com.lagradost.cloudstream3.AnimeLoadResponse
@@ -303,9 +305,14 @@ object TestingUtils {
                         // If home page is sparse then use generic search queries
                         listOf("over", "iron", "guy")).take(3)
 
-            val searchResults = testSearch(api, searchQueries, logger)
-            assertTrue("Failed to get search results", searchResults.success)
-            searchResults as TestResultList
+            val searchResults = if (api.hasSearchSupport) {
+                val results = testSearch(api, searchQueries, logger)
+                assertTrue("Failed to get search results", results.success)
+                results as TestResultList
+            } else {
+                logger.i(tag, "Search is disabled for ${api.name}, using home page results")
+                TestResultList(homePageList)
+            }
 
             // Test Load and LoadLinks
             // Only try the first 3 search results to prevent spamming
