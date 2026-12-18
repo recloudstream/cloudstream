@@ -233,7 +233,7 @@ class SearchViewModel : ViewModel() {
             withContext(Dispatchers.IO) { // This interrupts UI otherwise
                 repos.filter { a ->
                     a.hasSearchSupport &&
-                        (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) &&
+                        (ignoreSettings || providersActive.isEmpty() || providersActive.contains(a.name)) &&
                         (!isQuickSearch || a.hasQuickSearch)
                 }.amap { a -> // Parallel
                     val search = if (isQuickSearch) a.quickSearch(query) else a.search(query, 1)

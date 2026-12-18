@@ -565,7 +565,6 @@ abstract class MainAPI {
 
     /** Set this to false if the provider does not support searching. */
     @Prerelease
-    @get:Prerelease
     open val hasSearchSupport = true
 
     /**
