@@ -188,7 +188,12 @@ class DynamicRangeCompressor : AudioProcessor {
             input.position(frameStart)
             repeat(channelCount) {
                 val s = input.getShort() / 32768f
-                out.putShort((s * gain).coerceIn(-1f, 1f).let { (it * 32768f).toInt().toShort() })
+                val sample = (s * gain).coerceIn(-1f, 1f)
+                out.putShort(
+                    (sample * 32768f).toInt()
+                        .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                        .toShort()
+                )
             }
         }
     }
@@ -216,15 +221,18 @@ class DynamicRangeCompressor : AudioProcessor {
     // since it calls flush() internally).
     @Suppress("OVERRIDE_DEPRECATION")
     override fun flush() {
-        // Called on every seek. Reset envelope so there's no gain burst
-        // from stale state — which is what caused crackling after skipping.
-        envelope = 0f
+        // Keep the envelope state across flushes: media3 flushes the audio processor
+        // pipeline when playback speed changes (SonicAudioProcessor), and resetting the
+        // envelope to 0 makes the gain jump to full makeup gain until it re-converges,
+        // which is audible as crackling during 1x/2x transitions. Letting the existing
+        // envelope release/attack naturally is click-free on seeks too.
         outputBuffer = AudioProcessor.EMPTY_BUFFER
         inputEnded = false
     }
 
     override fun reset() {
         flush()
+        envelope = 0f
         format = AudioFormat.NOT_SET
         isFloat = false
     }
