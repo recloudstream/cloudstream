@@ -333,7 +333,7 @@ object AppContextUtils {
                     val nextProgram = buildWatchNextProgramUri(
                         context,
                         episodeInfo,
-                        timeStampHashMap[episodeInfo.id]
+                        episodeInfo.parentId?.let { timeStampHashMap[it] }
                     )
 
                     // If the program is already in the Watch Next row, update it
