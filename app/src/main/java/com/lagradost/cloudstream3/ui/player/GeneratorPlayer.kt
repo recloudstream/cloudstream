@@ -1251,6 +1251,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                                         SubtitleOrigin.URL -> txt(R.string.subtitles_from_online)
                                         SubtitleOrigin.DOWNLOADED_FILE -> txt(R.string.downloaded)
                                         SubtitleOrigin.EMBEDDED_IN_VIDEO -> txt(R.string.subtitles_from_embedded)
+                                        SubtitleOrigin.RAW -> txt(R.string.subtitles_from_inline)
                                     }.asString(ctx).toSpanned()
                                 }
                             }

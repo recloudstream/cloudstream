@@ -1205,6 +1205,12 @@ data class SubtitleFile private constructor(
     var url: String,
     var headers: Map<String, String>?
 ) {
+    /** Raw subtitle text, if supplied instead of a downloadable URL. */
+    @Prerelease
+    @get:Prerelease
+    @set:Prerelease
+    var data: String? = null
+
     @Deprecated("Use newSubtitleFile method", level = DeprecationLevel.WARNING)
     constructor(lang: String, url: String) : this(lang = lang, url = url, headers = null)
 
@@ -1215,7 +1221,9 @@ data class SubtitleFile private constructor(
     /** Backwards compatible copy */
     fun copy(
         lang: String = this.lang, url: String = this.url
-    ): SubtitleFile = SubtitleFile(lang = lang, url = url, headers = this.headers)
+    ): SubtitleFile = SubtitleFile(lang = lang, url = url, headers = this.headers).also {
+        it.data = this.data
+    }
 }
 
 // No `MainAPI.` to be able to use this in extractors
@@ -1228,6 +1236,30 @@ suspend fun newSubtitleFile(
     val builder = SubtitleFile(
         lang, url
     )
+    builder.initializer()
+
+    return builder
+}
+
+/** Creates a [SubtitleFile] from raw subtitle text, without needing a URL or local server.
+ *
+ * @param lang Subtitle language.
+ * @param url Optional original/fallback URL; [data] takes precedence when set.
+ * @param data Raw subtitle text (SRT, VTT, ASS/SSA, etc.).
+ * @param initializer Lambda to configure additional properties like headers.
+ */
+@Prerelease
+suspend fun newSubtitleFile(
+    lang: String,
+    url: String? = null,
+    data: String,
+    initializer: suspend SubtitleFile.() -> Unit = { }
+): SubtitleFile {
+    @Suppress("DEPRECATION")
+    val builder = SubtitleFile(
+        lang, url ?: ""
+    )
+    builder.data = data
     builder.initializer()
 
     return builder

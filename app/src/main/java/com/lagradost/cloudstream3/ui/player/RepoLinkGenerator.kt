@@ -92,7 +92,7 @@ class RepoLinkGenerator(
             }
 
             currentCache.subtitleCache.forEach { sub ->
-                currentSubsUrls.add(sub.url)
+                currentSubsUrls.add(sub.getDeduplicationKey())
                 lastCountedSuffix.getOrPut(sub.originalName) { AtomicInteger(0) }.incrementAndGet()
                 subtitleCallback(sub)
             }
@@ -112,7 +112,10 @@ class RepoLinkGenerator(
             subtitleCallback = { file ->
                 Log.d(TAG, "Loaded SubtitleFile: $file")
                 val correctFile = PlayerSubtitleHelper.getSubtitleData(file)
-                if (correctFile.url.isBlank() || !currentSubsUrls.add(correctFile.url)) {
+                val subtitleKey = correctFile.getDeduplicationKey()
+                val hasUrl = correctFile.origin != SubtitleOrigin.RAW && correctFile.url.isNotBlank()
+                val hasRawData = correctFile.origin == SubtitleOrigin.RAW && correctFile.data != null
+                if ((!hasUrl && !hasRawData) || !currentSubsUrls.add(subtitleKey)) {
                     return@loadLinks
                 }
 

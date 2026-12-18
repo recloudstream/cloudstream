@@ -10,6 +10,7 @@ import com.google.android.gms.common.images.WebImage
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.ui.MetadataHolder
 import com.lagradost.cloudstream3.ui.player.SubtitleData
+import com.lagradost.cloudstream3.ui.player.SubtitleOrigin
 import com.lagradost.cloudstream3.ui.result.ResultEpisode
 import com.lagradost.cloudstream3.utils.AppUtils.toJson
 import com.lagradost.cloudstream3.utils.Coroutines.main
@@ -45,7 +46,7 @@ object CastHelper {
         }
 
         var subIndex = 0
-        val tracks = subtitles.map {
+        val tracks = subtitles.filter { it.origin == SubtitleOrigin.URL }.map {
             MediaTrack.Builder(subIndex++.toLong(), MediaTrack.TYPE_TEXT)
                 .setName(it.name)
                 .setSubtype(MediaTrack.SUBTYPE_SUBTITLES)

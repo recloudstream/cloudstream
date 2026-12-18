@@ -39,6 +39,7 @@ import com.lagradost.cloudstream3.ui.download.DOWNLOAD_NAVIGATE_TO
 import com.lagradost.cloudstream3.ui.player.LOADTYPE_INAPP_DOWNLOAD
 import com.lagradost.cloudstream3.ui.player.RepoLinkGenerator
 import com.lagradost.cloudstream3.ui.player.SubtitleData
+import com.lagradost.cloudstream3.ui.player.SubtitleOrigin
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper.getLinkPriority
 import com.lagradost.cloudstream3.ui.result.ExtractorSubtitleLink
@@ -2017,7 +2018,7 @@ object VideoDownloadManager {
                         val downloadList = SubtitlesFragment.getDownloadSubsLanguageTagIETF()
 
                         subs?.filter { subtitle ->
-                            downloadList.any { langTagIETF ->
+                            subtitle.origin != SubtitleOrigin.RAW && downloadList.any { langTagIETF ->
                                 subtitle.languageCode == langTagIETF ||
                                         subtitle.originalName.contains(
                                             fromTagToEnglishLanguageName(
