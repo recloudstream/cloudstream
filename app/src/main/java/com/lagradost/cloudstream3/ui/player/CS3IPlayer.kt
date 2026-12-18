@@ -759,18 +759,16 @@ class CS3IPlayer : IPlayer {
         /**
          * Setting this variable is permanent across app sessions.
          **/
-        var preferredAudioTrackLanguage: String? = null
-            get() {
-                return field ?: getKey<String>(
-                    "$currentAccount/$PREFERRED_AUDIO_LANGUAGE_KEY",
-                    field
-                )?.also {
-                    field = it
-                }
-            }
+        private val audioPreference = ProfileAudioLanguage(
+            account = { currentAccount },
+            read = { key -> getKey<String>(key) },
+            write = { key, language -> setKey(key, language) },
+        )
+
+        var preferredAudioTrackLanguage: String?
+            get() = audioPreference.language
             set(value) {
-                setKey("$currentAccount/$PREFERRED_AUDIO_LANGUAGE_KEY", value)
-                field = value
+                audioPreference.language = value
             }
 
         private var simpleCache: SimpleCache? = null
