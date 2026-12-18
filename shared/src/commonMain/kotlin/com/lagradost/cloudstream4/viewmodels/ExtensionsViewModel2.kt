@@ -76,7 +76,9 @@ data class Plugin(
     val status: PluginStatus,
     val downloadLocation: String?,
     val repository: Uuid,
-    override val uuid: Uuid = Uuid.random()
+    override val uuid: Uuid = Uuid.random(),
+    /** True if this plugin was newly added to an existing repository and not yet acknowledged. */
+    val isNew: Boolean = false,
 ) : UniqueItem
 
 @Immutable
@@ -423,6 +425,8 @@ interface RepositoryManager {
     ): String
 
     suspend fun updateRepositoryInfo(repository: RepositoryInfo)
+
+    suspend fun acknowledgeNewPlugin(repository: RepositoryInfo, plugin: Plugin)
 }
 
 @Immutable
@@ -432,6 +436,7 @@ sealed class ExtensionsAction {
     data class DeletePluginsInRepository(val uuid: Uuid) : ExtensionsAction()
     data class DeletePlugin(val uuid: Uuid) : ExtensionsAction()
     data class DownloadPlugin(val uuid: Uuid) : ExtensionsAction()
+    data class AcknowledgePlugin(val uuid: Uuid) : ExtensionsAction()
 
     //data class DownloadRepository(val repository: RepositoryInfo) : ExtensionsAction()
     data class DownloadRepositoryWithDialog(val url: String) : ExtensionsAction()
@@ -633,6 +638,24 @@ class ExtensionsViewModel2(
                 viewModelScope.launch {
                     downloadDispatcher.launch(plugin.uuid) {
                         downloadPlugin(plugin)
+                    }
+                }
+            }
+
+            is ExtensionsAction.AcknowledgePlugin -> {
+                val plugin = state.value.plugins[action.uuid] ?: return
+                if (!plugin.isNew) return
+                val repository = state.value.repositories[plugin.repository]
+                updateState {
+                    copy(plugins = plugins.updating(action.uuid) {
+                        copy(isNew = false)
+                    })
+                }
+                if (repository != null && plugin.source != null) {
+                    viewModelScope.launch {
+                        runCatching {
+                            manager.acknowledgeNewPlugin(repository.info, plugin)
+                        }
                     }
                 }
             }
@@ -950,7 +973,11 @@ class ExtensionsViewModel2(
         }.onSuccess { downloadLocation ->
             updateState {
                 copy(plugins = plugins.updating(plugin.uuid) {
-                    copy(status = PluginStatus.Idle, downloadLocation = downloadLocation)
+                    copy(
+                        status = PluginStatus.Idle,
+                        downloadLocation = downloadLocation,
+                        isNew = false,
+                    )
                 })
             }
             return true
