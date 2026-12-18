@@ -136,6 +136,11 @@ class PlayerSubtitleHelper {
             }
         }
 
+        fun isRemoteSubtitleUrl(url: String): Boolean {
+            return url.startsWith("http://", ignoreCase = true) ||
+                    url.startsWith("https://", ignoreCase = true)
+        }
+
         fun getSubtitleData(subtitleFile: SubtitleFile): SubtitleData {
             val rawData = subtitleFile.data
             return SubtitleData(

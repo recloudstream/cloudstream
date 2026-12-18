@@ -1939,23 +1939,6 @@ class CS3IPlayer : IPlayer {
                 .setSelectionFlags(0)
                 .build()
             when (sub.origin) {
-                SubtitleOrigin.DOWNLOADED_FILE, SubtitleOrigin.EMBEDDED_IN_VIDEO -> {
-                    if (offlineSourceFactory != null) {
-                        activeSubtitles.add(sub)
-                        SingleSampleMediaSource.Factory(offlineSourceFactory)
-                            .createMediaSource(subConfig, TIME_UNSET)
-                    } else {
-                        null
-                    }
-                }
-
-                SubtitleOrigin.URL -> {
-                    val dataSourceFactory = createOnlineSource(sub.headers, interceptor)
-                    activeSubtitles.add(sub)
-                    SingleSampleMediaSource.Factory(dataSourceFactory)
-                        .createMediaSource(subConfig, TIME_UNSET)
-                }
-
                 SubtitleOrigin.RAW -> {
                     val bytes = sub.data?.encodeToByteArray()
                     if (bytes == null) {
@@ -1969,6 +1952,23 @@ class CS3IPlayer : IPlayer {
                         SingleSampleMediaSource.Factory(dataSourceFactory)
                             .createMediaSource(subConfig, TIME_UNSET)
                     }
+                }
+
+                else -> {
+                    // Extension subtitles are registered as URL even when they point to a local
+                    // file:// or content:// URI (ex: SubtitleResource.addFile + newSubtitleFile).
+                    // Those need the local-capable data source, not the HTTP-only one.
+                    val isLocal = sub.origin != SubtitleOrigin.URL ||
+                            !PlayerSubtitleHelper.isRemoteSubtitleUrl(sub.getFixedUrl())
+                    val dataSourceFactory = if (isLocal) {
+                        offlineSourceFactory
+                    } else {
+                        createOnlineSource(sub.headers, interceptor)
+                    } ?: return@mapNotNull null
+
+                    activeSubtitles.add(sub)
+                    SingleSampleMediaSource.Factory(dataSourceFactory)
+                        .createMediaSource(subConfig, TIME_UNSET)
                 }
             }
         }
