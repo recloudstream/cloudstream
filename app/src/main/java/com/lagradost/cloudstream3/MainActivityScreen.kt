@@ -166,8 +166,9 @@ object MainActivityScreen : Screen {
 
             is GithubUpdateDialogState.UpdateFound -> {
                 val updateFocusRequester = remember { FocusRequester() }
-                LaunchedEffect(Unit) {
-                    if (isLayout(TV or EMULATOR)) {
+                val isTv = isLayout(TV or EMULATOR)
+                LaunchedEffect(isTv) {
+                    if (isTv) {
                         updateFocusRequester.requestFocus()
                     }
                 }
