@@ -565,6 +565,17 @@ class MALApi : SyncAPI() {
         score: Int? = null,
         numWatchedEpisodes: Int? = null,
     ): Boolean {
+        if (status == MalStatusType.None) {
+            val res = app.delete(
+                "$apiUrl/v2/anime/$id/my_list_status",
+                headers = mapOf(
+                    "Authorization" to "Bearer ${token.accessToken}"
+                )
+            )
+            if (res.isSuccessful) allTitles.remove(id)
+            return res.isSuccessful
+        }
+
         val res = setScoreRequest(
             token,
             id,
