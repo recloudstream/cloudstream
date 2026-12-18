@@ -3,7 +3,9 @@ package com.lagradost.cloudstream3.ui.library
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
+import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.databinding.SearchResultGridExpandedBinding
 import com.lagradost.cloudstream3.syncproviders.SyncAPI
 import com.lagradost.cloudstream3.ui.AutofitRecyclerView
@@ -12,6 +14,8 @@ import com.lagradost.cloudstream3.ui.NoStateAdapter
 import com.lagradost.cloudstream3.ui.ViewHolderState
 import com.lagradost.cloudstream3.ui.search.SearchClickCallback
 import com.lagradost.cloudstream3.ui.search.SearchResultBuilder
+import com.lagradost.cloudstream3.ui.settings.Globals.TV
+import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import kotlin.math.roundToInt
 
 class PageAdapter(
@@ -28,13 +32,18 @@ class PageAdapter(
     private val coverHeight: Int get() = (resView.itemWidth / 0.68).roundToInt()
 
     override fun onCreateContent(parent: ViewGroup): ViewHolderState<Any> {
-        return ViewHolderState(
-            SearchResultGridExpandedBinding.inflate(
-                LayoutInflater.from(parent.context),
-                parent,
-                false
-            )
+        val binding = SearchResultGridExpandedBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
         )
+        if (isLayout(TV)) {
+            binding.root.foreground = ContextCompat.getDrawable(
+                parent.context,
+                R.drawable.outline_drawable_library_tv
+            )
+        }
+        return ViewHolderState(binding)
     }
 
     override fun onClearView(holder: ViewHolderState<Any>) {
