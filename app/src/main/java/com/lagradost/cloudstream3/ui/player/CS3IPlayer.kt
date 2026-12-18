@@ -184,6 +184,10 @@ class CS3IPlayer : IPlayer {
     private var currentDownloadedFile: ExtractorUri? = null
     private var hasUsedFirstRender = false
 
+    private val parsingRetryHandler = Handler(Looper.getMainLooper())
+    private var parsingRetryRunnable: Runnable? = null
+    private var parsingRetryCount = 0
+
     /** Loads the previews of the current link, once it plays */
     private var pendingPreview: (() -> Unit)? = null
 
@@ -624,8 +628,46 @@ class CS3IPlayer : IPlayer {
         }
     }
 
+    private fun cancelPendingParsingRetry() {
+        parsingRetryRunnable?.let { parsingRetryHandler.removeCallbacks(it) }
+        parsingRetryRunnable = null
+    }
+
+    private fun resetPendingParsingRetry() {
+        cancelPendingParsingRetry()
+        parsingRetryCount = 0
+    }
+
+    private fun isPermanentHttpError(error: Throwable?): Boolean {
+        val seen = HashSet<Throwable>()
+        var cause = error
+        while (cause != null && seen.add(cause)) {
+            if (cause is HttpDataSource.InvalidResponseCodeException &&
+                cause.responseCode in PERMANENT_HTTP_ERROR_CODES
+            ) {
+                return true
+            }
+            cause = cause.cause
+        }
+        return false
+    }
+
+    private fun scheduleParsingRetry(targetPlayer: ExoPlayer) {
+        cancelPendingParsingRetry()
+        parsingRetryCount += 1
+        val runnable = Runnable {
+            parsingRetryRunnable = null
+            if (exoPlayer !== targetPlayer) return@Runnable
+            Log.i(TAG, "Retrying after transient parsing error, attempt $parsingRetryCount")
+            targetPlayer.prepare()
+        }
+        parsingRetryRunnable = runnable
+        parsingRetryHandler.postDelayed(runnable, PARSING_ERROR_RETRY_DELAY_MS)
+    }
+
     private fun releasePlayer(saveTime: Boolean = true) {
         Log.i(TAG, "releasePlayer")
+        resetPendingParsingRetry()
         eventLooperIndex += 1
         if (saveTime)
             updatedTime()
@@ -694,6 +736,7 @@ class CS3IPlayer : IPlayer {
     }
 
     override fun setPlaybackSpeed(speed: Float) {
+        cancelPendingParsingRetry()
         exoPlayer?.setPlaybackSpeed(speed)
         playBackSpeed = speed
     }
@@ -701,6 +744,9 @@ class CS3IPlayer : IPlayer {
     companion object {
         private const val CRONET_TIMEOUT_MS = 15_000
         private const val SKIP_CHAPTER_END_MARGIN_MS = 500L
+        private const val MAX_PARSING_ERROR_RETRIES = 2
+        private const val PARSING_ERROR_RETRY_DELAY_MS = 2_500L
+        private val PERMANENT_HTTP_ERROR_CODES = setOf(401, 403, 404)
 
         /**
          * Single shared engine, to minimize the overhead of maintaining many as:
@@ -961,10 +1007,12 @@ class CS3IPlayer : IPlayer {
     }
 
     override fun seekTime(time: Long, source: PlayerEventSource) {
+        cancelPendingParsingRetry()
         exoPlayer?.seekTime(time, source)
     }
 
     override fun seekTo(time: Long, source: PlayerEventSource) {
+        cancelPendingParsingRetry()
         if (isMediaSeekable) {
             updatedTime(time, source)
             exoPlayer?.seekTo(time)
@@ -984,6 +1032,7 @@ class CS3IPlayer : IPlayer {
 
     override fun handleEvent(event: CSPlayerEvent, source: PlayerEventSource) {
         Log.i(TAG, "handleEvent ${event.name}")
+        cancelPendingParsingRetry()
         try {
             exoPlayer?.apply {
                 when (event) {
@@ -1128,6 +1177,8 @@ class CS3IPlayer : IPlayer {
         /** External audio tracks to merge with the video */
         audioSources: List<MediaSource> = emptyList()
     ): ExoPlayer {
+        resetPendingParsingRetry()
+
         // One libass instance per player
         assSupport?.release()
         val libass = LibassSubtitleSupport.createIfEnabled(context)
@@ -1650,6 +1701,8 @@ class CS3IPlayer : IPlayer {
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
+                    cancelPendingParsingRetry()
+                    val player = exoPlayer
                     // If the Network fails then ignore the exception if the stream has started playing.
                     // This is to switch mirrors automatically if the stream has not been fetched, but
                     // allow playing the buffer without internet. The duration alone does not tell:
@@ -1684,6 +1737,14 @@ class CS3IPlayer : IPlayer {
                             exoPlayer?.prepare()
                         }
 
+                        error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED &&
+                                player != null &&
+                                parsingRetryCount < MAX_PARSING_ERROR_RETRIES &&
+                                !isPermanentHttpError(error) -> {
+                            // On-demand live streams can return a transient parse error while the
+                            // source is still starting. Retry a couple of times before surfacing it.
+                            scheduleParsingRetry(player)
+                        }
 
                         else -> {
                             event(ErrorEvent(error))
