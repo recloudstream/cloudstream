@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fleeksoft.ksoup.Ksoup
 import com.lagradost.cloudstream3.AudioFile
 import com.lagradost.cloudstream3.IDownloadableMinimum
+import com.lagradost.cloudstream3.Prerelease
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.app
@@ -514,6 +515,56 @@ suspend fun newExtractorLink(
             type = type ?: INFER_TYPE
         )
 
+    builder.initializer()
+    return builder
+}
+
+/** Extractor link backed by a manually constructed M3U8 playlist string. */
+@Suppress("DEPRECATION")
+@Prerelease
+class RawM3u8ExtractorLink internal constructor(
+    source: String,
+    name: String,
+    url: String,
+    val playlist: String,
+) : ExtractorLink(
+    source = source,
+    name = name,
+    url = url,
+    referer = "",
+    quality = Qualities.Unknown.value,
+    headers = mapOf(),
+    extractorData = null,
+    type = ExtractorLinkType.M3U8,
+    audioTracks = emptyList(),
+)
+
+/** Creates an M3U8 [ExtractorLink] from a manually constructed playlist string,
+ * without needing to serve it through a local proxy.
+ *
+ * @param source Name of the media source.
+ * @param name Title of the media, appears on player layout.
+ * @param playlist Raw M3U8 playlist content.
+ * @param baseUrl Optional absolute URL used as the base for relative playlist entries.
+ * When omitted, the playlist should only contain absolute URLs.
+ * @param initializer Lambda to configure additional properties like headers, referer and quality.
+ */
+@Prerelease
+suspend fun newM3u8ExtractorLink(
+    source: String,
+    name: String,
+    playlist: String,
+    baseUrl: String? = null,
+    initializer: suspend ExtractorLink.() -> Unit = { }
+): ExtractorLink {
+    val url = baseUrl?.takeIf { it.isNotBlank() }
+        ?: "https://cloudstream.invalid/raw-m3u8/${playlist.hashCode()}-${playlist.length}"
+    val builder = RawM3u8ExtractorLink(
+        source = source,
+        name = name,
+        url = url,
+        playlist = playlist,
+    )
     builder.initializer()
     return builder
 }

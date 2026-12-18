@@ -1,4 +1,5 @@
 @file:Suppress("DEPRECATION")
+@file:OptIn(com.lagradost.cloudstream3.Prerelease::class)
 
 package com.lagradost.cloudstream3.ui.player
 
@@ -109,13 +110,19 @@ import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkPlayList
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.PLAYREADY_DRM_UUID
+import com.lagradost.cloudstream3.utils.RawM3u8ExtractorLink
 import com.lagradost.cloudstream3.utils.SubtitleHelper.fromTagToLanguageName
 import com.lagradost.cloudstream3.utils.WIDEVINE_DRM_UUID
 import com.lagradost.cloudstream3.utils.videoskip.VideoSkipStamp
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.SoftwareDecoding
 import kotlinx.coroutines.delay
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.chromium.net.CronetEngine
 import java.io.File
 import java.security.SecureRandom
@@ -876,6 +883,25 @@ class CS3IPlayer : IPlayer {
             }
         }
 
+        private fun rawPlaylistInterceptor(url: String, playlist: String): Interceptor {
+            val target = url.toHttpUrlOrNull()
+            val mediaType = "application/vnd.apple.mpegurl".toMediaType()
+            return Interceptor { chain ->
+                val request = chain.request()
+                if (target != null && request.url == target) {
+                    Response.Builder()
+                        .request(request)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(playlist.toResponseBody(mediaType))
+                        .build()
+                } else {
+                    chain.proceed(request)
+                }
+            }
+        }
+
         private fun createVideoSource(
             link: ExtractorLink,
             engine: CronetEngine?,
@@ -885,7 +911,8 @@ class CS3IPlayer : IPlayer {
                 it.key.equals("User-Agent", ignoreCase = true)
             }?.value ?: USER_AGENT
 
-            val source = if (interceptor == null) {
+            val rawPlaylist = (link as? RawM3u8ExtractorLink)?.playlist
+            val source = if (rawPlaylist == null && interceptor == null) {
                 if (engine == null) {
                     Log.d(TAG, "Using DefaultHttpDataSource for $link")
                     OkHttpDataSource.Factory(app.baseClient).setUserAgent(userAgent)
@@ -900,9 +927,12 @@ class CS3IPlayer : IPlayer {
                 }
             } else {
                 Log.d(TAG, "Using OkHttpDataSource for $link")
-                val client = app.baseClient.newBuilder()
-                    .addInterceptor(interceptor)
-                    .build()
+                val client = app.baseClient.newBuilder().apply {
+                    if (interceptor != null) addInterceptor(interceptor)
+                    if (rawPlaylist != null) {
+                        addInterceptor(rawPlaylistInterceptor(link.url, rawPlaylist))
+                    }
+                }.build()
                 OkHttpDataSource.Factory(client).setUserAgent(userAgent)
             }
 
