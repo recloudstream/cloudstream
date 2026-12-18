@@ -140,12 +140,13 @@ import com.lagradost.cloudstream3.utils.txt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** This starts at 1 */
 data class EpisodeRange(
@@ -1153,8 +1154,7 @@ class ResultViewModel2 : ViewModel() {
     }
 
     fun cancelLinks() {
-        currentLoadLinkJob?.cancel()
-        currentLoadLinkJob = null
+        cancelCurrentLoadLinks()
         _loadedLinks.postValue(null)
     }
 
@@ -1191,6 +1191,48 @@ class ResultViewModel2 : ViewModel() {
         )
     }
 
+    private class LinkLoadingSession(
+        val work: suspend CoroutineScope.(LinkLoadingResult) -> Unit,
+    ) {
+        val links: MutableSet<ExtractorLink> = ConcurrentHashMap.newKeySet()
+        val subs: MutableSet<SubtitleData> = ConcurrentHashMap.newKeySet()
+        val delivered = AtomicBoolean(false)
+    }
+
+    @Volatile
+    private var currentLoadLinkSession: LinkLoadingSession? = null
+    private var currentLoadLinkJob: Job? = null
+
+    private fun cancelCurrentLoadLinks() {
+        currentLoadLinkSession?.delivered?.set(true)
+        currentLoadLinkSession = null
+        currentLoadLinkJob?.cancel()
+        currentLoadLinkJob = null
+    }
+
+    private fun createLinkLoadingResult(
+        links: Set<ExtractorLink>,
+        subs: Set<SubtitleData>
+    ): LinkLoadingResult {
+        return LinkLoadingResult(
+            sortUrls(links.toSet()),
+            sortSubs(subs.toSet()),
+            HashMap(currentResponse?.syncData ?: emptyMap())
+        )
+    }
+
+    private suspend fun CoroutineScope.deliverLoadLinks(
+        session: LinkLoadingSession,
+        result: LinkLoadingResult
+    ) {
+        if (!session.delivered.compareAndSet(false, true)) return
+        if (currentLoadLinkSession === session) {
+            currentLoadLinkSession = null
+        }
+        val work = session.work
+        work(result)
+    }
+
     private fun loadLinks(
         result: ResultEpisode,
         isVisible: Boolean,
@@ -1199,7 +1241,9 @@ class ResultViewModel2 : ViewModel() {
         isCasting: Boolean = false,
         work: suspend (CoroutineScope.(LinkLoadingResult) -> Unit)
     ) {
-        currentLoadLinkJob?.cancel()
+        cancelCurrentLoadLinks()
+        val session = LinkLoadingSession(work)
+        currentLoadLinkSession = session
         currentLoadLinkJob = ioSafe {
             val parentJob = this.coroutineContext.job
             launch {
@@ -1208,19 +1252,18 @@ class ResultViewModel2 : ViewModel() {
                     isVisible = isVisible,
                     sourceTypes = sourceTypes,
                     clearCache = clearCache,
-                    isCasting = isCasting
+                    isCasting = isCasting,
+                    session = session
                 )
-                // Cancel child = skip link loading
-                // Cancel parent = dismiss dialog
+                // Cancelled loads are either skipped (delivered by skipLoading)
+                // or dismissed (cancelled with the session marked delivered).
                 if (parentJob.isCancelled) {
                     return@launch
                 }
-                work(links)
+                deliverLoadLinks(session, links)
             }
         }
     }
-
-    private var currentLoadLinkJob: Job? = null
     private fun acquireSingleLink(
         result: ResultEpisode,
         sourceTypes: Set<ExtractorLinkType>,
@@ -1261,8 +1304,20 @@ class ResultViewModel2 : ViewModel() {
     }
 
     fun skipLoading() {
-        currentLoadLinkJob?.cancelChildren()
+        val session = currentLoadLinkSession
+        if (session == null) {
+            cancelCurrentLoadLinks()
+            return
+        }
+        currentLoadLinkJob?.cancel()
         currentLoadLinkJob = null
+        if (currentLoadLinkSession === session) {
+            currentLoadLinkSession = null
+        }
+        _loadedLinks.postValue(null)
+        ioSafe {
+            deliverLoadLinks(session, createLinkLoadingResult(session.links, session.subs))
+        }
     }
 
     private suspend fun CoroutineScope.loadLinks(
@@ -1270,12 +1325,13 @@ class ResultViewModel2 : ViewModel() {
         isVisible: Boolean,
         sourceTypes: Set<ExtractorLinkType> = LOADTYPE_ALL,
         clearCache: Boolean = false,
-        isCasting: Boolean = false
+        isCasting: Boolean = false,
+        session: LinkLoadingSession? = null
     ): LinkLoadingResult {
         val tempGenerator = RepoLinkGenerator(listOf(result))
 
-        val links: MutableSet<ExtractorLink> = mutableSetOf()
-        val subs: MutableSet<SubtitleData> = mutableSetOf()
+        val links: MutableSet<ExtractorLink> = session?.links ?: mutableSetOf()
+        val subs: MutableSet<SubtitleData> = session?.subs ?: mutableSetOf()
         fun updatePage() {
             if (isVisible && isActive) {
                 _loadedLinks.postValue(LinkProgress(links.size, subs.size))
@@ -1307,11 +1363,7 @@ class ResultViewModel2 : ViewModel() {
             _loadedLinks.postValue(null)
         }
 
-        return LinkLoadingResult(
-            sortUrls(links),
-            sortSubs(subs),
-            HashMap(currentResponse?.syncData ?: emptyMap())
-        )
+        return createLinkLoadingResult(links, subs)
     }
 
     fun handleAction(click: EpisodeClickEvent) =
