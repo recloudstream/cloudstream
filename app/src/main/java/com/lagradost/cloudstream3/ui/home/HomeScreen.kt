@@ -1936,7 +1936,7 @@ object HomeScreen : Screen {
                                 .animateContentSize()
                                 .height(
                                     if (hasFocus) {
-                                        300.dp
+                                        250.dp
                                     } else {
                                         200.dp
                                     }
@@ -2248,7 +2248,7 @@ object HomeScreen : Screen {
         )
     }
 
-    @OptIn(ExperimentalFoundationApi::class)
+    //@OptIn(ExperimentalFoundationApi::class)
     @Composable
     fun TvBookmarkRow(
         data: SearchableDataState<Int, ImmutableSearchResponse, ImmutableBookmarkSet>,
@@ -2259,8 +2259,8 @@ object HomeScreen : Screen {
             modifier = Modifier.focusGroup(),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium)
         ) {
-            val pxValue = with(LocalDensity.current) { MaterialTheme.padding.medium.toPx() }
-            val newBringIntoViewSpec = remember(pxValue) { LeftAlignedFocusFollower(pxValue) }
+            //al pxValue = with(LocalDensity.current) { MaterialTheme.padding.medium.toPx() }
+            //val newBringIntoViewSpec = remember(pxValue) { LeftAlignedFocusFollower(pxValue) }
 
             var focusedIndex by rememberSaveable {
                 mutableIntStateOf(
