@@ -518,8 +518,22 @@ class CS3IPlayer : IPlayer {
         }
     }
 
-    private fun trackIdFor(format: Format, groupIndex: Int, formatIndex: Int): String {
-        val realId = format.id?.stripTrackId()?.takeIf { it.isNotBlank() }
+    /**
+     * Audio track ids keep the MergingMediaSource source prefix because separate external
+     * audio sources can each report the same local id (for example "1"); stripping it would
+     * make tracks from different sources indistinguishable when selecting an override.
+     * Video and subtitle ids strip the prefix so they stay comparable with exoPlayer.videoFormat
+     * and embedded subtitle ids, as before.
+     */
+    private fun trackIdFor(
+        format: Format,
+        groupType: Int,
+        groupIndex: Int,
+        formatIndex: Int,
+    ): String {
+        val realId = format.id
+            ?.let { if (groupType == TRACK_TYPE_AUDIO) it else it.stripTrackId() }
+            ?.takeIf { it.isNotBlank() }
         return realId ?: "cs3:$groupIndex:$formatIndex"
     }
 
@@ -539,7 +553,7 @@ class CS3IPlayer : IPlayer {
             IndexedTrackFormat(
                 format = format,
                 formatIndex = formatIndex,
-                trackId = trackIdFor(format, groupIndex, formatIndex),
+                trackId = trackIdFor(format, group.type, groupIndex, formatIndex),
                 isSelected = group.isTrackSelected(formatIndex),
             )
         }
