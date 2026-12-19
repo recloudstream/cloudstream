@@ -347,6 +347,7 @@ dokka {
     dokkaSourceSets {
         configureEach {
             suppress = name != "prereleaseDebug"
+            includes.setFrom("packages.md")
             analysisPlatform = KotlinPlatform.JVM
             displayName = "JVM"
             documentedVisibilities(
