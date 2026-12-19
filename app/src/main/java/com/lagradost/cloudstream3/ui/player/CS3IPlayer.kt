@@ -884,6 +884,8 @@ class CS3IPlayer : IPlayer {
         }
 
         fun tryCreateEngine(context: Context, diskCacheSize: Long): CronetEngine? {
+            if (AppSettings(context).general.splitTls.get()) return null
+
             // Fast case, no need to recreate it
             cronetEngine?.let {
                 return it

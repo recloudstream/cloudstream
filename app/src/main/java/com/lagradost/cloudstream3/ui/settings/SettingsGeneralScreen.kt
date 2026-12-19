@@ -240,6 +240,21 @@ object SettingsGeneralScreen : SearchableSettings {
                         },
                     ),
                     Preference.PreferenceItem.SwitchPreference(
+                        title = stringResource(R.string.split_tls_pref),
+                        subtitle = stringResource(R.string.split_tls_pref_summary),
+                        icon = painterResource(R.drawable.baseline_network_ping_24),
+                        preference = settings.general.splitTls,
+                        onValueChanged = { newValue ->
+                            settings.general.splitTls.set(newValue)
+                            CloudStreamApp.context?.let { ctx ->
+                                app.initClient(ctx, ignoreSSL = false)
+                                @OptIn(UnsafeSSL::class)
+                                insecureApp.initClient(ctx, ignoreSSL = true)
+                            }
+                            return@SwitchPreference true
+                        },
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
                         title = stringResource(R.string.jsdelivr_proxy),
                         subtitle = stringResource(R.string.jsdelivr_proxy_summary),
                         icon = painterResource(R.drawable.wifi_proxy_24px),
