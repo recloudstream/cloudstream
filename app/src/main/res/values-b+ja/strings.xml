@@ -74,7 +74,9 @@
     <string name="sort_save">保存</string>
     <string name="sort_clear">消去</string>
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$sエピ%2$d</string>
-    <string name="cast_format" formatted="true">出演者：%s</string>
+    <plurals name="cast_format">
+        <item quantity="other">出演者：%s</item>
+    </plurals>
     <string name="search_poster_img_des">ポスター</string>
     <string name="episode_poster_img_des">エピソードポスター</string>
     <string name="home_main_poster_img_des">主要ポスター</string>

@@ -2,7 +2,9 @@
 <resources>
     <!-- FORMAT MIGHT TRANSLATE, WILL CAUSE CRASH IF APPLIED WRONG -->
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s epizoda %2$d</string>
-    <string name="cast_format" formatted="true">Glumačka postava: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Glumačka postava: %s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">Epizoda %d će izaći za</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dd %2$dh %3$dmin</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dh %2$dmin</string>

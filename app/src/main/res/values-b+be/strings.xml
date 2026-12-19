@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s серыя %2$d</string>
-    <string name="cast_format" formatted="true">Склад: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Склад: %s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">Серыя %d будзе выпушчана праз</string>
     <string name="next_season_episode_format" formatted="true">Серыя %2$d сезона %1$d будзе выпушчана праз</string>
     <string name="next_episode_time_day_format" formatted="true">%1$d д %2$d гадз %3$d хв</string>
