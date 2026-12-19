@@ -3,10 +3,10 @@
     <!-- FORMAT MIGHT TRANSLATE, WILL CAUSE CRASH IF APPLIED WRONG -->
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s Ep %2$d</string>
     <string name="cast_format" formatted="true">Cast: %s</string>
-    <string name="next_episode_format" formatted="true">L\'episodio %d uscirà in</string>
+    <string name="next_episode_format" formatted="true">L\'episodio %d uscirà tra</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dd %2$dh %3$dm</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dh %2$dm</string>
-    <string name="next_episode_time_min_format" formatted="true">%d min</string>
+    <string name="next_episode_time_min_format" formatted="true">%d min</string>
     <!-- IS NOT NEEDED TO TRANSLATE AS THEY ARE ONLY USED FOR SCREEN READERS AND WONT SHOW UP TO NORMAL USERS -->
     <string name="result_poster_img_des">Poster</string>
     <string name="search_poster_img_des">Poster</string>
@@ -19,8 +19,7 @@
     <!-- TRANSLATE, BUT DON'T FORGET FORMAT -->
     <string name="player_speed_text_format" formatted="true">Velocità (%.2fx)</string>
     <string name="rated_format" formatted="true">Valutato: %.1f</string>
-    <string name="new_update_format" formatted="true">Nuovo aggiornamento trovato!
-\n%1$s -&gt; %2$s</string>
+    <string name="new_update_format" formatted="true">Nuovo aggiornamento trovato! \n%1$s -&gt; %2$s</string>
     <string name="filler" formatted="true">Filler</string>
     <string name="duration_format" formatted="true">%d min</string>
     <!-- <string name="app_name">CloudStream</string> -->
@@ -186,10 +185,8 @@
     <string name="resume">Riprendi</string>
     <string name="go_back_30">-30</string>
     <string name="go_forward_30">+30</string>
-    <string name="delete_message" formatted="true">Stai per eliminare permanentemente %s
-\nSei sicuro?</string>
-    <string name="resume_time_left" formatted="true">%dm
-\nrimanenti</string>
+    <string name="delete_message" formatted="true">Stai per eliminare permanentemente %s \nSei sicuro?</string>
+    <string name="resume_time_left" formatted="true">%dm \nrimanenti</string>
     <string name="status_ongoing">In corso</string>
     <string name="status_completed">Completato</string>
     <string name="status">Stato</string>
@@ -228,7 +225,7 @@
     <string name="live_singular">Livestream</string>
     <string name="nsfw_singular">NSFW</string>
     <string name="other_singular">Altro</string>
-    <string name="source_error">Errore sorgente</string>
+    <string name="source_error">Errore fonte</string>
     <string name="remote_error">Errore remoto</string>
     <string name="render_error">Errore del renderer</string>
     <string name="unexpected_error">Errore imprevisto del lettore</string>
@@ -250,7 +247,7 @@
     <string name="check_for_update">Controlla aggiornamenti</string>
     <string name="video_lock">Blocca</string>
     <string name="video_aspect_ratio_resize">Ridimensiona</string>
-    <string name="video_source">Sorgente</string>
+    <string name="video_source">Fonte</string>
     <string name="video_skip_op">Salta OP</string>
     <string name="dont_show_again">Non mostrare di nuovo</string>
     <string name="skip_update">Salta questo aggiornamento</string>
@@ -349,12 +346,12 @@
     <string name="actor_main">Protagonista</string>
     <string name="actor_supporting">Supporto</string>
     <string name="actor_background">Secondario</string>
-    <string name="home_source">Sorgente</string>
+    <string name="home_source">Fonte</string>
     <string name="home_random">Casuale</string>
     <string name="coming_soon">Prossimamente…</string>
     <string name="quality_cam">Cam</string>
-    <string name="quality_cam_rip">Cam</string>
-    <string name="quality_cam_hd">Cam</string>
+    <string name="quality_cam_rip">CamRip</string>
+    <string name="quality_cam_hd">CamHD</string>
     <string name="quality_hq">HQ</string>
     <string name="quality_hd">HD</string>
     <string name="quality_ts">TS</string>
@@ -412,17 +409,15 @@
     <string name="plugins_disabled" formatted="true">Disabilitato: %d</string>
     <string name="plugins_not_downloaded" formatted="true">Non scaricato: %d</string>
     <string name="plugins_updated" formatted="true">Aggiornati %d plugin</string>
-    <string name="blank_repo_message">CloudStream non ha siti installati per impostazione predefinita. È necessario installare i siti dai repository.
-\n
-\nUnisciti al nostro Discord o cerca online.</string>
+    <string name="blank_repo_message">CloudStream non ha siti installati per impostazione predefinita. È necessario installare i siti dai repository. \n \nUnisciti al nostro Discord o cerca online.</string>
     <string name="view_public_repositories_button">Visualizza i repository della comunità</string>
     <string name="view_public_repositories_button_short">Lista pubblica</string>
     <string name="uppercase_all_subtitles">Tutti i sottotitoli in maiuscolo</string>
     <string name="download_all_plugins_from_repo">Attenzione: CloudStream non si assume alcuna responsabilità per l\'utilizzo di estensioni di terze parti e non fornisce alcun supporto per esse!</string>
     <string name="single_plugin_disabled" formatted="true">%s (Disabilitato)</string>
     <string name="tracks">Tracce</string>
-    <string name="audio_tracks">Traccia audio</string>
-    <string name="video_tracks">Traccia video</string>
+    <string name="audio_tracks">Tracce audio</string>
+    <string name="video_tracks">Tracce video</string>
     <string name="apply_on_restart">Riavvia app per visualizzare le modifiche.</string>
     <string name="safe_mode_title">Safe mode attiva</string>
     <string name="safe_mode_description">Tutte le estensioni sono state disabilitate a causa di un arresto anomalo per aiutarti a trovare l\'estensione che causa il problema.</string>
@@ -447,7 +442,7 @@
     <string name="skip_type_recap">Riassunto</string>
     <!--<string name="skip_type_mixed_ed">Mixed ending</string>-->
     <!--<string name="skip_type_mixed_op">Mixed opening</string>-->
-    <string name="skip_type_creddits">Crediti</string>
+    <string name="skip_type_credits">Crediti</string>
     <!--<string name="skip_type_intro">Intro</string>-->
     <string name="clear_history">Cancella cronologia</string>
     <string name="history">Cronologia</string>
@@ -460,7 +455,7 @@
     <string name="skip_type_mixed_op">Opening misto</string>
     <string name="update_notification_installing">Installazione aggiornamento dell\'app…</string>
     <string name="subtitles_remove_captions">Rimuovi le didascalie chiuse dai sottotitoli</string>
-    <string name="subtitles_remove_bloat">Rimuovi il bloat dai sottotitoli</string>
+    <string name="subtitles_remove_bloat">Rimuovere gli annunci dai sottotitoli</string>
     <string name="skip_type_op">Opening</string>
     <string name="skip_type_ed">Ending</string>
     <string name="skip_type_mixed_ed">Ending misto</string>
@@ -502,15 +497,13 @@
     <string name="sort_updated_old">Aggiornato (Da vecchio a nuovo)</string>
     <string name="sort_alphabetical_a">Alfabetico (A - Z)</string>
     <string name="sort_alphabetical_z">Alfabetico (Z - A)</string>
-    <string name="empty_library_no_accounts_message">La tua libreria è vuota :(
-\nAccedi a un account di libreria o aggiungi degli show alla tua libreria locale.</string>
+    <string name="empty_library_no_accounts_message">La tua libreria è vuota :( \nAccedi a un account di libreria o aggiungi degli show alla tua libreria locale.</string>
     <string name="select_library">Seleziona libreria</string>
     <string name="open_with">Apri con</string>
     <string name="library">Libreria</string>
     <string name="sort">Ordina</string>
     <string name="empty_library_logged_in_message">Questo elenco è vuoto. Prova a passare a un altro.</string>
-    <string name="safe_mode_file">File \"safe mode\" trovato!
-\nAll\'avvio non sarà caricata alcuna estensione finchè il file non verrà rimosso.</string>
+    <string name="safe_mode_file">File \"safe mode\" trovato! \nAll\'avvio non sarà caricata alcuna estensione finchè il file non verrà rimosso.</string>
     <string name="android_tv_interface_off_seek_settings_summary">Intervallo di ricerca utilizzato quando il lettore è nascosto</string>
     <string name="pref_category_android_tv">TV Android</string>
     <string name="android_tv_interface_on_seek_settings_summary">Intervallo di ricerca utilizzato quando il lettore è visibile</string>
@@ -534,13 +527,7 @@
     <string name="subscription_in_progress_notification">Aggiornando shows a cui sei iscritto</string>
     <string name="subscription_episode_released">L\'episodio %d è stato rilasciato!</string>
     <string name="watch_quality_pref_data">Qualità di visualizzazione preferita (Dati mobili)</string>
-    <string name="quality_profile_help">Qui puoi cambiare l\'ordine delle fonti. Se un video ha una priorità maggiore, apparirà più in alto nella selezione delle fonti. La somma tra la priorità della fonte e la priorità della qualità è la priorità video.
-\n
-\nFonte A: 3
-\nQualità B: 7
-\nAvranno una priorità video combinata di 10.
-\n
-\nNOTA: se la somma è pari o superiore a 10, il lettore salterà automaticamente il caricamento quando viene caricato quel link!</string>
+    <string name="quality_profile_help">Qui puoi cambiare l\'ordine delle fonti. Se un video ha una priorità maggiore, apparirà più in alto nella selezione delle fonti. La somma tra la priorità della fonte e la priorità della qualità è la priorità video. \n \nFonte A: 3 \nQualità B: 7 \nAvranno una priorità video combinata di 10. \n \nNOTA: se la somma è pari o superiore a 10, il lettore salterà automaticamente il caricamento quando viene caricato quel link!</string>
     <string name="profile_number">Profilo %d</string>
     <string name="wifi">Wi-Fi</string>
     <string name="set_default">Imposta predefinito</string>
@@ -560,11 +547,7 @@
     <string name="favorite_removed">%s rimosso dai preferiti</string>
     <string name="favorites_list_name">Preferiti</string>
     <string name="favorite_added">%s aggiunto ai preferiti</string>
-    <string name="duplicate_message_multiple" formatted="true">Dei possibili duplicati sono stati trovati nella tua libreria:
-\n
-\n%s
-\n
-\nVorresti aggiungere l\'oggetto alla libreria comunque, rimpiazzare l\'esistente, o cancellare l\'azione?</string>
+    <string name="duplicate_message_multiple" formatted="true">Dei possibili duplicati sono stati trovati nella tua libreria: \n \n%s \n \nVorresti aggiungere l\'oggetto alla libreria comunque, rimpiazzare l\'esistente, o cancellare l\'azione?</string>
     <string name="backup_frequency">Frequenza di backup</string>
     <string name="duplicate_title">Trovato Possibile Duplicato</string>
     <string name="action_add_to_favorites">Aggiungi ai preferiti</string>
@@ -577,9 +560,7 @@
     <string name="action_subscribe">Iscriviti</string>
     <string name="action_remove_from_favorites">Rimuovi dai preferiti</string>
     <string name="select_an_account">Seleziona un account</string>
-    <string name="duplicate_message_single">Sembra che nella tua libreria esista già un elemento potenzialmente duplicato: \'%s.\'
-\n
-\nDesideri aggiungere comunque questo elemento, sostituire quello esistente o annullare l\'azione?</string>
+    <string name="duplicate_message_single">Sembra che nella tua libreria esista già un elemento potenzialmente duplicato: \'%s.\' \n \nDesideri aggiungere comunque questo elemento, sostituire quello esistente o annullare l\'azione?</string>
     <string name="enter_pin">Inserisci PIN</string>
     <string name="pin">PIN</string>
     <string name="enter_current_pin">Inserisci PIN corrente</string>
@@ -609,8 +590,7 @@
     <string name="biometric_prompt_description">Dopo alcuni tentativi falliti, il prompt si chiuderà. Riavvia semplicemente l\'app per riprovare.</string>
     <string name="biometric_warning">È stato eseguito il backup dei tuoi dati CloudStream. Sebbene questa possibilità sia molto bassa, tutti i dispositivi possono comportarsi in modo diverso. Nel raro caso in cui ti venga bloccato l\'accesso all\'app, cancella completamente i dati dell\'app e ripristina da un backup. Siamo molto spiacenti per qualsiasi inconveniente derivanti da questo.</string>
     <string name="unfavorite">Non preferito</string>
-    <string name="resume_remaining" formatted="true">%s
-\nresiduo</string>
+    <string name="resume_remaining" formatted="true">%s \nresiduo</string>
     <string name="favorite">Preferito</string>
     <string name="repo_copy_label">Nome e URL del repository</string>
     <string name="toast_copied">copiato!</string>
@@ -619,10 +599,10 @@
     <string name="ok">OK</string>
     <string name="battery_dialog_title">Disabilita ottimizzazione della batteria</string>
     <string name="app_info_intent_error">Impossibile aprire le informazioni sull\'app CloudStream.</string>
-    <string name="custom_media_singluar">Media</string>
+    <string name="custom_media_singular">Media</string>
     <string name="battery_dialog_message">Per garantire download e notifiche ininterrotti per le serie TV a cui si è abbonati, CloudStream necessita dell\'autorizzazione per funzionare in background. Premendo OK, verrà mostrata una finestra di dialogo di richiesta. Premi \"Consenti\".\n\nNota che questa autorizzazione non significa che CS3 scaricherà la batteria. Funzionerà in background solo quando necessario, ad esempio quando si ricevono notifiche o si scaricano video da estensioni ufficiali.</string>
     <string name="app_unrestricted_toast">L\'utilizzo della batteria dell\'app è già impostato su \"Senza restrizioni\"</string>
-    <string name="music_singlar">Musica</string>
+    <string name="music_singular">Musica</string>
     <string name="audio_book_singular">Audiolibro</string>
     <string name="reset_btn">Reimposta</string>
     <string name="episode_upcoming_format" formatted="true">Prossimamente tra %s</string>
@@ -634,7 +614,7 @@
     <string name="pref_category_security">Sicurezza</string>
     <string name="auth_locally">Autenticazione locale</string>
     <string name="qr_image">Immagine codice QR</string>
-    <string name="dismiss">Respingi</string>
+    <string name="dismiss">Chiudi</string>
     <string name="open_downloaded_repo">Apri repository</string>
     <string name="device_pin_url_message">Visita <b>%s</b> sul tuo smartphone o computer e inserisci il codice sopra</string>
     <string name="device_pin_error_message">Impossibile ottenere il codice PIN del dispositivo, prova l\'autenticazione locale</string>
@@ -652,20 +632,12 @@
     <string name="select_all">Seleziona tutto</string>
     <string name="deselect_all">Deseleziona tutto</string>
     <string name="delete_format" formatted="true">Elimina (%1$d | %2$s)</string>
-    <string name="delete_message_series_episodes" formatted="true">Sei sicuro di voler eliminare definitivamente i seguenti episodi in %1$s?
-\n
-\n%2$s</string>
-    <string name="delete_message_series_section" formatted="true">Eliminerai definitivamente anche tutti gli episodi delle seguenti serie:
-\n
-\n%s</string>
-    <string name="delete_message_series_only" formatted="true">Sei sicuro di voler eliminare definitivamente tutti gli episodi delle seguenti serie?
-\n
-\n%s</string>
+    <string name="delete_message_series_episodes" formatted="true">Sei sicuro di voler eliminare definitivamente i seguenti episodi in %1$s? \n \n%2$s</string>
+    <string name="delete_message_series_section" formatted="true">Eliminerai definitivamente anche tutti gli episodi delle seguenti serie: \n \n%s</string>
+    <string name="delete_message_series_only" formatted="true">Sei sicuro di voler eliminare definitivamente tutti gli episodi delle seguenti serie? \n \n%s</string>
     <string name="sort_release_date_old">Data di rilascio (dal più vecchio)</string>
     <string name="delete_files">Elimina file</string>
-    <string name="delete_message_multiple" formatted="true">Sei sicuro di voler eliminare definitivamente i seguenti elementi?
-\n
-\n%s</string>
+    <string name="delete_message_multiple" formatted="true">Sei sicuro di voler eliminare definitivamente i seguenti elementi? \n \n%s</string>
     <string name="preview_seekbar">Anteprima barra di avanzamento</string>
     <string name="preview_seekbar_desc">Abilita miniatura di anteprima sulla barra di avanzamento</string>
     <string name="no_subtitles_loaded">Nessun sottotitolo caricato</string>
@@ -677,8 +649,8 @@
     <string name="custom">Personalizzato</string>
     <string name="torrent_info">Questo video è un Torrent, il che significa che la tua attività video può essere tracciata.\nAssicurati di aver capito il significato di scaricare tramite Torrent prima di continuare.</string>
     <string name="subs_edge_size">Dimensione bordo</string>
-    <string name="audio_singluar">Audio</string>
-    <string name="podcast_singluar">Podcast</string>
+    <string name="audio_singular">Audio</string>
+    <string name="podcast_singular">Podcast</string>
     <string name="unsupported_error">Errore non supportato</string>
     <string name="encoding_error">Errore di codifica</string>
     <string name="player_load_one_subtitle_online">Carica il primo disponibile</string>
@@ -698,7 +670,7 @@
     <string name="sort_episodes_date_oldest">Data di messa in onda (più vecchia)</string>
     <string name="sort_button_rating">Valutazione %s</string>
     <string name="starting_plugin_update_manually">Avvio del processo di aggiornamento plugin!</string>
-    <string name="plugins_updated_manually">%d plugin aggiornati con successo!</string>
+    <string name="plugins_updated_manually">%d plugin aggiornati correttamente</string>
     <string name="no_plugins_updated_manually">Nessun plugin è stato aggiornato.</string>
     <string name="player_notification_channel_name">Notifiche lettore</string>
     <string name="player_notification_channel_description">La notifica del lettore per controllare la riproduzione in background</string>
@@ -761,7 +733,7 @@
     <string name="clear_suggestions">Cancella suggerimenti</string>
     <string name="show_cast_in_details">Mostra pannello cast</string>
     <string name="video_info">Info sui media</string>
-    <string name="source_name">Nome sorgente</string>
+    <string name="source_name">Nome fonte</string>
     <string name="extra_brightness_settings">Luminosità extra</string>
     <string name="extra_brightness_settings_des">Attiva il filtro di luminosità quando viene superato il 100% della luminosità dello schermo</string>
     <string name="extra_brightness_key">extra_brightness_enabled</string>
@@ -781,7 +753,53 @@
         <item quantity="many">%d download in coda</item>
         <item quantity="other">%d download in coda</item>
     </plurals>
-    <string name="source_priority">Priorità sorgente</string>
-    <string name="source_priority_help">Decidi come le sorgenti video devono essere ordinate nel lettore</string>
+    <string name="source_priority">Priorità fonti</string>
+    <string name="source_priority_help">Decidi come le fonti video devono essere ordinate nel lettore</string>
     <string name="show_player_metadata_overlay">Mostra sovrapposizione metadati lettore</string>
+    <string name="video_singular">Video</string>
+    <string name="skip_type_preview">Anteprima</string>
+    <string name="player_is_live">Live</string>
+    <string name="profile_settings">Impostazioni profilo</string>
+    <string name="profile_hide_negative_sources">Nascondi fonti con priorità negativa</string>
+    <string name="profile_hide_error_sources">Nascondi fonti con errori</string>
+    <plurals name="links_hidden">
+        <item quantity="one">%d collegamento nascosto</item>
+        <item quantity="many">%d collegamenti nascosti</item>
+        <item quantity="other">%d collegamenti nascosti</item>
+    </plurals>
+    <string name="tv_layout_clock_settings">Mostra orologio in tempo reale</string>
+    <string name="tv_layout_clock_settings_des">Mostra un orologio in tempo reale nella parte superiore dello schermo. Si applica alla homepage e al lettore</string>
+    <string name="log_cat">Logcat 🐈</string>
+    <string name="start_paused_settings">Avvia video in pausa</string>
+    <string name="start_paused_settings_des">Riduci lo stress nella scelta delle fonti</string>
+    <string name="background">Sfondo</string>
+    <string name="subs_edge">Bordo</string>
+    <string name="compressor">Compressore</string>
+    <string name="compressor_setting_summary">Mostra i controlli del compressore nel player (aiuta a bilanciare l\'audio elevato/debole)</string>
+    <string name="compressor_on">Attivo</string>
+    <string name="compressor_on_format">Attivo · %1$d dB / +%2$d dB</string>
+    <string name="compressor_off">Disattivato</string>
+    <string name="compressor_preset_light">Chiaro</string>
+    <string name="compressor_preset_dialog">Aumento dialoghi</string>
+    <string name="compressor_preset_heavy">Intenso</string>
+    <string name="compressor_threshold_label">Soglia: %d dB</string>
+    <string name="compressor_setting">Compressore gamma dinamica</string>
+    <string name="compressor_makeup_label">Guadagno compensazione: +%d dB</string>
+    <string name="compressor_threshold_hint">I suoni più forti di %d dB vengono abbassati</string>
+    <string name="compressor_makeup_hint">Aumenta il volume generale di +%d dB</string>
+    <string name="edit_profile_image_url">URL</string>
+    <string name="edit_profile_image_picker">Selettore immagini</string>
+    <string name="edit_profile_image_default">Immagini predefinite</string>
+    <string name="installed_plugins">Plugin installati</string>
+    <string name="error_file_io_toast">Errore durante il salvataggio del file. Prova a impostare una nuova cartella di download.</string>
+    <string name="error_file_unknown_toast">Errore durante il download del file. Riprova.</string>
+    <string name="error_file_invalid_toast">Fonte di download non valida. Prova un\'altra fonte.</string>
+    <string name="error_settings_invalid_toast">Impostazioni di download non valide.</string>
+    <string name="hardware_decoding">Decodifica hardware</string>
+    <string name="hardware_then_software_decoding">Preferisci hardware a software</string>
+    <string name="software_decoding_video">Decodifica software video</string>
+    <string name="software_decoding_audio">Decodifica software audio</string>
+    <string name="software_decoding_audio_desc">La decodifica software audio abilita più formati audio e risolve alcuni problemi di assenza di audio</string>
+    <string name="tunneled_playback">Riproduzione tunneled</string>
+    <string name="tunneled_playback_desc">La riproduzione con tunneling può ridurre gli scatti nei video in 4K, ma può anche causare problemi di riproduzione sui dispositivi non supportati</string>
 </resources>

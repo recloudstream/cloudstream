@@ -31,4 +31,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "CloudStream"
-include(":app", ":library", ":docs")
+include(":app", ":shared", ":library", ":docs", ":desktopApp")

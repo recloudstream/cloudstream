@@ -83,8 +83,7 @@
     <string name="next_episode_time_day_format" formatted="true">%1$dt %2$dh %3$dm</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dh %2$dm</string>
     <string name="next_episode_time_min_format" formatted="true">%dm</string>
-    <string name="new_update_format" formatted="true">Nova ĝisdatigo trovita!
-\n%1$s -&gt; %2$s</string>
+    <string name="new_update_format" formatted="true">Nova ĝisdatigo trovita! \n%1$s -&gt; %2$s</string>
     <string name="filler" formatted="true">Speciala epizodo</string>
     <string name="app_name">CloudStream</string>
     <string name="download_started">Elŝuto Komencite</string>
@@ -132,7 +131,7 @@
     <string name="download_time_left_sec_format" formatted="true">%1$ds</string>
     <string name="next_season_episode_format" formatted="true">Sezono %1$d epizodo %2$d publikiĝos en</string>
     <string name="play_from_beginning_img_des">Legi ekde la komenco</string>
-    <string name="download_queue">Elsûtovico</string>
+    <string name="download_queue">Elŝutovico</string>
     <string name="speech_recognition_unavailable">La parolrekono ne haveblas</string>
     <string name="begin_speaking">Komencu paroli…</string>
     <string name="downloads_empty">Ne estas elŝuto ĉimomente.</string>
@@ -182,4 +181,5 @@
     <string name="duration">Daŭro</string>
     <string name="synopsis">Sinoptiko</string>
     <string name="no_subtitles">Neniu Subteksto</string>
+    <string name="library">Biblioteko</string>
 </resources>

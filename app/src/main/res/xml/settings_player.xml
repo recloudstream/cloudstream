@@ -53,6 +53,12 @@
             android:key="@string/subtitle_settings_chromecast_key"
             android:title="@string/chromecast_subtitles_settings"
             app:summary="@string/chromecast_subtitles_settings_des" />
+        <SwitchPreference
+            android:icon="@drawable/ic_outline_subtitles_24"
+            android:summary="@string/libass_subtitles_settings_des"
+            android:title="@string/libass_subtitles_settings"
+            app:defaultValue="true"
+            app:key="@string/libass_subtitles_key" />
     </PreferenceCategory>
 
 
@@ -80,6 +86,12 @@
             android:title="@string/eigengraumode_settings"
             app:defaultValue="false"
             app:key="@string/playback_speed_enabled_key" />
+        <SwitchPreference
+            android:icon="@drawable/ic_compressor_24"
+            android:summary="@string/compressor_setting_summary"
+            android:title="@string/compressor_setting"
+            app:defaultValue="false"
+            app:key="@string/compressor_enabled_key" />
         <SwitchPreference
             android:icon="@drawable/speedup"
             android:summary="@string/speedup_summary"
