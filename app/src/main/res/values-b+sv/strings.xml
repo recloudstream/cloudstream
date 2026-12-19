@@ -2,8 +2,7 @@
 <resources>
     <string name="rated_format">Betygsatt: %.1f</string>
     <string name="player_speed_text_format">Hastighet (%.2fx)</string>
-    <string name="new_update_format">Ny uppdatering hittad!
-\n%1$s -&gt; %2$s</string>
+    <string name="new_update_format">Ny uppdatering hittad! \n%1$s -&gt; %2$s</string>
     <string name="app_name">CloudStream</string>
     <string name="title_home">Hem</string>
     <string name="title_search">Sök</string>
@@ -117,8 +116,7 @@
     <string name="delete_file">Ta bort nerladdad fil</string>
     <string name="delete">Ta bort</string>
     <string name="cancel">Avbryt</string>
-    <string name="delete_message">%s kommer att raderas permanent
-\nÄr du helt säker?</string>
+    <string name="delete_message">%s kommer att raderas permanent \nÄr du helt säker?</string>
     <string name="status_ongoing">Pågående</string>
     <string name="status_completed">Färdig</string>
     <string name="status">Status</string>
@@ -231,8 +229,7 @@
     <string name="episode_format" formatted="true">%1$d %2$s</string>
     <string name="season_format">%1$s %2$d%3$s</string>
     <string name="go_back_30">-30</string>
-    <string name="resume_time_left" formatted="true">%dm
-\nåterstår</string>
+    <string name="resume_time_left" formatted="true">%dm \nåterstår</string>
     <string name="nsfw">NSFW</string>
     <string name="ova_singular">OVA</string>
     <string name="torrent_singular">Torrent</string>
@@ -317,7 +314,7 @@
     <string name="trailer">Trailer</string>
     <string name="app_layout">Applayout</string>
     <string name="pref_category_ui_features">Funktioner</string>
-    <string name="example_site_url">https://example.com</string>
+    <string name="example_site_url">https://exempel.se</string>
     <string name="example_lang_name">Språkkod (en)</string>
     <string name="video_buffer_disk_settings">Videocache på disken</string>
     <string name="video_buffer_clear_settings">Rensa video- och bildcache</string>
@@ -425,7 +422,7 @@
     <string name="safe_mode_title">Felsäkert läge på</string>
     <string name="apply_on_restart">Starta om appen för att se ändringar.</string>
     <string name="player_settings_play_in_app">Intern spelare</string>
-    <string name="quality_cam_hd">Kamera HD</string>
+    <string name="quality_cam_hd">CamHD</string>
     <string name="plugin_downloaded">Tillägg nedladdad</string>
     <string name="repository_url_hint">Lager URL eller Shortcode</string>
     <string name="batch_download_start_format" formatted="true">Börjat hämta %1$d %2$s…</string>
@@ -484,16 +481,12 @@
     <string name="view_public_repositories_button">Visa community databaser</string>
     <string name="skip_type_mixed_op">Blandad inledning</string>
     <string name="skip_type_format" formatted="true">Skippa %s</string>
-    <string name="blank_repo_message">CloudStream har inga webbplatser installerade som standard. Du måste installera webbplatser från arkiv.
-\n
-\nGå med i vår Discord eller sök online.</string>
+    <string name="blank_repo_message">CloudStream har inga webbplatser installerade som standard. Du måste installera webbplatser från arkiv. \n \nGå med i vår Discord eller sök online.</string>
     <string name="select_library">Välj bibliotek</string>
-    <string name="empty_library_no_accounts_message">Ditt bibliotek är tomt :(
-\nLogga in på ett bibliotekskonto eller lägg till program i ditt lokala bibliotek.</string>
+    <string name="empty_library_no_accounts_message">Ditt bibliotek är tomt :( \nLogga in på ett bibliotekskonto eller lägg till program i ditt lokala bibliotek.</string>
     <string name="enable_skip_op_from_database_des">Visa hoppa över popups för introduktion/eftertexter</string>
     <string name="action_remove_from_watched">Ta bort från sett</string>
-    <string name="safe_mode_file">Fil i säkertläge hittades!
-\nLaddar inte några tillägg vid start tills filen har tagits bort.</string>
+    <string name="safe_mode_file">Fil i säkertläge hittades! \nLaddar inte några tillägg vid start tills filen har tagits bort.</string>
     <string name="subscription_in_progress_notification">Uppdaterar prenumererade program</string>
     <string name="subscription_list_name">Prenumererad</string>
     <string name="action_subscribe">Prenumerera</string>
@@ -508,7 +501,7 @@
     <string name="duplicate_replace_all">Ersätt alla</string>
     <string name="filler" formatted="true">Filler</string>
     <string name="pref_category_bypass">Förbikoppla ISP</string>
-    <string name="quality_cam_rip">Kamera</string>
+    <string name="quality_cam_rip">CamRip</string>
     <string name="quality_cam">Kamera</string>
     <string name="safe_mode_description">Alla tillägg stängdes av på grund av en krasch för att hjälpa dig hitta det tillägget som orsakar problem.</string>
     <string name="extension_size">Storlek</string>
@@ -534,7 +527,7 @@
     <string name="pref_category_gestures">Gester</string>
     <string name="authenticated_user" formatted="true">%s autentiserad</string>
     <string name="extras">Statister</string>
-    <string name="network_adress_example">https://example.com/example.mp4</string>
+    <string name="network_adress_example">https://exempel.se/example.mp4</string>
     <string name="delete_repository">Radera databasen</string>
     <string name="profile_background_des">Profil bakgrund</string>
     <string name="quality_workprint">WP</string>
@@ -549,7 +542,7 @@
     <string name="setup_extensions_subtext">Ladda ner listan över webbplatser du vill använda</string>
     <string name="single_plugin_disabled" formatted="true">%s (Inaktiverad)</string>
     <string name="extension_description">Beskrivning</string>
-    <string name="skip_type_creddits">Eftertexter</string>
+    <string name="skip_type_credits">Eftertexter</string>
     <string name="skip_type_intro">Introduktion</string>
     <string name="favorites_list_name">Favoriter</string>
     <string name="set_default">Ange standard</string>
@@ -558,21 +551,9 @@
     <string name="use_default_account">Använd standard konto</string>
     <string name="pin">PIN-kod</string>
     <string name="android_tv_interface_off_seek_settings_summary">Sök mängden som används när spelaren är dold</string>
-    <string name="duplicate_message_multiple" formatted="true">Det verkar som om ett potentiellt duplicerat objekt redan finns i ditt bibliotek:
-\n
-\n\'%s.\'
-\n
-\nVill du lägga till det här objektet ändå, ersätta det befintliga eller avbryta åtgärden?</string>
-    <string name="duplicate_message_single" formatted="true">Det verkar som om ett potentiellt duplicerat objekt redan finns i ditt bibliotek: \'%s.\'
-\n
-\nVill du lägga till det här objektet ändå, ersätta det befintliga eller avbryta åtgärden?</string>
-    <string name="quality_profile_help">Här kan du ändra hur källorna ska sorteras, om en video har högre prioritet visas den högre upp i källvalet. Summan av källprioriteten och kvalitetsprioriteten är videoprioriteten.
-\n
-\nKälla A: 3
-\nKvalitet B: 7
-\nKommer att ha en kombinerad videoprioritet på 10.
-\n
-\nOBS: Om summan är 10 eller mer kommer spelaren automatiskt att hoppa över laddningen när den länken laddas!</string>
+    <string name="duplicate_message_multiple" formatted="true">Det verkar som om ett potentiellt duplicerat objekt redan finns i ditt bibliotek: \n \n\'%s.\' \n \nVill du lägga till det här objektet ändå, ersätta det befintliga eller avbryta åtgärden?</string>
+    <string name="duplicate_message_single" formatted="true">Det verkar som om ett potentiellt duplicerat objekt redan finns i ditt bibliotek: \'%s.\' \n \nVill du lägga till det här objektet ändå, ersätta det befintliga eller avbryta åtgärden?</string>
+    <string name="quality_profile_help">Här kan du ändra hur källorna ska sorteras, om en video har högre prioritet visas den högre upp i källvalet. Summan av källprioriteten och kvalitetsprioriteten är videoprioriteten. \n \nKälla A: 3 \nKvalitet B: 7 \nKommer att ha en kombinerad videoprioritet på 10. \n \nOBS: Om summan är 10 eller mer kommer spelaren automatiskt att hoppa över laddningen när den länken laddas!</string>
     <string name="subscribe_tooltip">Avisering om nytt avsnitt</string>
     <string name="result_search_tooltip">Sök i andra tillägg</string>
     <string name="recommendations_tooltip">Visa rekommendationer</string>
@@ -587,8 +568,7 @@
     <string name="biometric_prompt_description">Efter några misslyckade försök stängs prompten. Starta bara om appen för att försöka igen.</string>
     <string name="favorite">Favorit</string>
     <string name="unfavorite">Ta bort från favoriter</string>
-    <string name="resume_remaining" formatted="true">%s
-\nkvarstår</string>
+    <string name="resume_remaining" formatted="true">%s \nkvarstår</string>
     <string name="toast_copied">kopierad!</string>
     <string name="repo_copy_label">Lagringsnamn och URL</string>
     <string name="battery_dialog_message">För att säkerställa oavbrutna nedladdningar och aviseringar för prenumererade tv-program behöver CloudStream tillstånd att köras i bakgrunden. Genom att trycka på OK kommer du få en förfrågningsdialogruta. Tryck då på \'Tillåt\'.\n\nObservera att denna behörighet inte betyder att CS3 kommer att tömma ditt batteri. Den fungerar bara i bakgrunden när det behövs, till exempel när du tar emot aviseringar eller laddar ner videor från officiella tillägg.</string>
@@ -599,11 +579,11 @@
     <string name="battery_dialog_title">Inaktivera batterioptimering</string>
     <string name="app_unrestricted_toast">Appens batterianvändning är redan inställd på obegränsad</string>
     <string name="app_info_intent_error">Det gick inte att öppna CloudStreams appinformation.</string>
-    <string name="music_singlar">Musik</string>
+    <string name="music_singular">Musik</string>
     <string name="reset_btn">Återställ</string>
     <string name="episode_upcoming_format" formatted="true">Kommer ut om %s</string>
     <string name="clipboard_unknown_error">Fel vid kopiering, kopiera logcat och kontakta appsupport.</string>
-    <string name="custom_media_singluar">Media</string>
+    <string name="custom_media_singular">Media</string>
     <string name="episode_action_cast_mirror">Cast mirror</string>
     <string name="next_season_episode_format" formatted="true">Säsong %1$d Avsnitt %2$d kommer att släppas om</string>
     <string name="player_settings_select_cast_device">Välj cast-enhet</string>
@@ -617,9 +597,7 @@
     <string name="auth_locally">Autentisera lokalt</string>
     <string name="qr_image">QR-kodbild</string>
     <string name="device_pin_expired_message">PIN-koden har upphört att gälla!</string>
-    <string name="delete_message_series_episodes" formatted="true">Är du säker på att du vill radera följande avsnitt permanent i %1$s?
-\n
-\n%2$s</string>
+    <string name="delete_message_series_episodes" formatted="true">Är du säker på att du vill radera följande avsnitt permanent i %1$s? \n \n%2$s</string>
     <string name="preview_seekbar_desc">Aktivera förhandsgranskningsminiatyr i sökfältet</string>
     <string name="preview_seekbar">Förhandsgranskning av sökfältet</string>
     <string name="play_from_beginning_img_des">Spela från början</string>
@@ -633,15 +611,9 @@
     <string name="deselect_all">Avmarkera alla</string>
     <string name="delete_files">Radera Filer</string>
     <string name="delete_format" formatted="true">Radera (%1$d | %2$s)</string>
-    <string name="delete_message_multiple" formatted="true">Är du säker på att du vill ta bort följande objekt permanent?
-\n
-\n%s</string>
-    <string name="delete_message_series_section" formatted="true">Du kommer också permanent att radera alla avsnitt i följande serie:
-\n
-\n%s</string>
-    <string name="delete_message_series_only" formatted="true">Är du säker på att du permanent vill radera alla avsnitt i följande serie?
-\n
-\n%s</string>
+    <string name="delete_message_multiple" formatted="true">Är du säker på att du vill ta bort följande objekt permanent? \n \n%s</string>
+    <string name="delete_message_series_section" formatted="true">Du kommer också permanent att radera alla avsnitt i följande serie: \n \n%s</string>
+    <string name="delete_message_series_only" formatted="true">Är du säker på att du permanent vill radera alla avsnitt i följande serie? \n \n%s</string>
     <string name="delete_plugin">Ta bort insticksprogram</string>
     <string name="hide_player_control_names">Dölj namnen på spelarens kontroller</string>
     <string name="device_pin_url_message">Besök <b>%s</b> på din smartphone eller dator och ange koden ovan</string>
@@ -653,14 +625,14 @@
     <string name="backup_path_title">Säkerhetskopieringsmapp</string>
     <string name="confirm_before_exiting_desc">Visa dialogruta innan stängning av appen</string>
     <string name="software_decoding_desc">Mjukvaruavkodning tillåter spelaren att spela upp videofiler som inte stöds av din enhet, men kan orsaka ostadig uppspelning vid hög upplösning.</string>
-    <string name="audio_singluar">Ljud</string>
-    <string name="podcast_singluar">Podcast</string>
+    <string name="audio_singular">Ljud</string>
+    <string name="podcast_singular">Podcast</string>
     <string name="software_decoding">Mjukvaruavkodning</string>
     <string name="torrent_not_accepted">Starta om appen och acceptera popup-fönstret för Stream Torrent för att fortsätta.</string>
     <string name="torrent_preferred_media">Aktivera torrent i Inställningar/Leverantörer/Föredragen media</string>
     <string name="encoding_error">Avkodningsfel</string>
     <string name="player_load_one_subtitle_online">Ladda in första möjliga</string>
-    <string name="dont_show">Dölj</string>
+    <string name="dont_show">Visa inte</string>
     <string name="subs_edge_size">Kantstorlek</string>
     <string name="custom">Egen</string>
     <string name="unsupported_error">Stöds ej</string>
@@ -750,7 +722,7 @@
     <string name="no_account">Inget konto</string>
     <string name="slide_up_again_to_exceed_100">Dra uppåt igen för att gå över 100%</string>
     <string name="starting_plugin_update_manually">Startar plugin uppdateringsprocessen!</string>
-    <string name="plugins_updated_manually">%d plugin(s) har uppdaterats!</string>
+    <string name="plugins_updated_manually">%d plugin(s) har uppdaterats</string>
     <string name="no_plugins_updated_manually">Inga plugins blev uppdaterade.</string>
     <string name="player_notification_channel_name">Spelarnotiser</string>
     <string name="player_notification_channel_description">Spelarnotisen för att styra uppspelningen i bakgrunden</string>
@@ -760,4 +732,49 @@
     <string name="all_subtitles_italic">Gör alla undertexter kursivstila</string>
     <string name="background_radius">Bakgrundsradie</string>
     <string name="show_player_metadata_overlay">Visa spelarens metadata överlägg</string>
+    <string name="video_singular">Video</string>
+    <string name="skip_type_preview">Förhandsvisning</string>
+    <string name="player_is_live">Live</string>
+    <string name="tv_layout_clock_settings">Visa realtidsklocka</string>
+    <string name="tv_layout_clock_settings_des">Visa en realtidsklocka högst upp på skärmen. Gäller startsidan och spelaren</string>
+    <string name="profile_settings">Profilinställningar</string>
+    <string name="profile_hide_negative_sources">Dölj källor med negativ prioritet</string>
+    <string name="profile_hide_error_sources">Dölj källor med fel</string>
+    <plurals name="links_hidden">
+        <item quantity="one">%d dold länk</item>
+        <item quantity="other">%d dolda länkar</item>
+    </plurals>
+    <string name="log_cat">Logcat 🐈</string>
+    <string name="subs_edge">Edge</string>
+    <string name="start_paused_settings">Starta videor pausade</string>
+    <string name="start_paused_settings_des">Reducera stress vid val av källor</string>
+    <string name="compressor">Kompressor</string>
+    <string name="compressor_setting">Dynamisk omfångskompressor</string>
+    <string name="compressor_setting_summary">Visa kompressorkontroller i spelaren (hjälper till att balansera högt/lågt ljud)</string>
+    <string name="compressor_on">På</string>
+    <string name="compressor_on_format">På · %1$d dB / +%2$d dB</string>
+    <string name="compressor_off">Av</string>
+    <string name="compressor_preset_light">Låg</string>
+    <string name="compressor_preset_dialog">Dialogförstärkning</string>
+    <string name="compressor_preset_heavy">Hög</string>
+    <string name="compressor_threshold_label">Tröskelvärde: %d dB</string>
+    <string name="compressor_makeup_label">Skapa förstärkning: +%d dB</string>
+    <string name="compressor_threshold_hint">Ljud som är högre än %d dB sänks</string>
+    <string name="compressor_makeup_hint">Höjer den totala volymen med +%d dB</string>
+    <string name="background">Bakgrund</string>
+    <string name="edit_profile_image_url">Url</string>
+    <string name="edit_profile_image_picker">Bildväljare</string>
+    <string name="edit_profile_image_default">Standard bilder</string>
+    <string name="installed_plugins">Installerade insticksmoduler</string>
+    <string name="error_file_io_toast">Ett fel uppstod vid skrivning till filen. Prova att ange en ny nedladdningskatalog.</string>
+    <string name="error_file_unknown_toast">Ett fel uppstod vid nedladdning av filen. Försök igen.</string>
+    <string name="error_file_invalid_toast">Nedladdningskälla är ogiltig. Prova en annan källa.</string>
+    <string name="error_settings_invalid_toast">Ogiltiga nedladdningsinställningar.</string>
+    <string name="hardware_decoding">Hårdvaruavkodning</string>
+    <string name="hardware_then_software_decoding">Föredra hårdvara framför mjukvara</string>
+    <string name="software_decoding_video">Mjukvaruavkodning av video</string>
+    <string name="software_decoding_audio">Mjukvarubaserad ljudavkodning</string>
+    <string name="software_decoding_audio_desc">Mjukvarubaserad ljudavkodning möjliggör stöd för fler ljudformat och åtgärdar vissa problem där ljud saknas</string>
+    <string name="tunneled_playback">Tunnlad uppspelning</string>
+    <string name="tunneled_playback_desc">Tunnlad uppspelning kan förbättra hackighet i 4K-videor, men kan även orsaka uppspelningsproblem på enheter som inte stöds</string>
 </resources>
