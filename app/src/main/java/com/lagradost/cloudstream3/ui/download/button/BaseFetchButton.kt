@@ -81,6 +81,12 @@ abstract class BaseFetchButton(context: Context, attributeSet: AttributeSet) :
             val savedData = VideoDownloadManager.getDownloadFileInfo(context, id)
 
             mainWork {
+                // The view may have been recycled and bound to another episode while the
+                // file info was being fetched. In that case this result is stale and must
+                // not be applied, otherwise we could overwrite the current episode's status
+                // (e.g. showing a progress ring instead of the downloaded icon).
+                if (persistentId != id) return@mainWork
+
                 if (savedData != null) {
                     val downloadedBytes = savedData.fileLength
                     val totalBytes = savedData.totalBytes
@@ -95,9 +101,17 @@ abstract class BaseFetchButton(context: Context, attributeSet: AttributeSet) :
     abstract fun setStatus(status: VideoDownloadManager.DownloadType?)
 
     fun getStatus(id: Int, downloadedBytes: Long, totalBytes: Long): DownloadStatusTell {
-        // some extra padding for just in case
+        // totalBytes can be an estimate (notably for HLS) and may end up slightly larger
+        // than the finished file, so allow a small margin before reporting a download as
+        // paused. This mirrors the >98% completeness check used when queueing downloads.
+        val isDone = downloadedBytes > 1024L && (
+                // some extra padding for just in case
+                downloadedBytes + 1024L >= totalBytes ||
+                        downloadedBytes * 100L >= totalBytes * 98L
+                )
+
         return VideoDownloadManager.downloadStatus[id]
-            ?: if (downloadedBytes > 1024L && downloadedBytes + 1024L >= totalBytes) {
+            ?: if (isDone) {
                 DownloadStatusTell.IsDone
             } else DownloadStatusTell.IsPaused
     }
