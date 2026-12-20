@@ -2,7 +2,7 @@
 # https://docs.gradle.org/current/userguide/dependency_versions.html#sec:strict-version
 [versions]
 activity = "1.13.0"
-androidGradlePlugin = "9.1.1"
+androidGradlePlugin = "9.5.3"
 animeDb = "1.0.2"
 annotation = "1.10.0"
 appcompat = "1.7.1"
@@ -35,12 +35,13 @@ kotlinxIOCore = "0.9.1"
 kotlinxSerializationJson = "1.11.0"
 ksoup = "0.2.6"
 ktor = "3.5.0"
+libass = "1.0.0"
 lifecycleKtx = "2.10.0"
 material = "1.14.0"
-media3 = "1.9.3"
+media3 = "1.11.1"
 navigationKtx = "2.9.8"
 newpipeextractor = "v0.26.3"
-nextlibMedia3 = "1.9.3-0.12.0"
+nextlibMedia3 = "1.11.1-0.19.0"
 nicehttp = "0.4.18"
 overlappingpanels = "0.1.5"
 paletteKtx = "1.0.0"
@@ -115,6 +116,7 @@ ktor-client-android = { module = "io.ktor:ktor-client-android", version.ref = "k
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 ktor-client-java = { module = "io.ktor:ktor-client-java", version.ref = "ktor" }
 ktor-http = { module = "io.ktor:ktor-http", version.ref = "ktor" }
+libass = { module = "com.github.recloudstream:libass", version.ref = "libass" }
 lifecycle-livedata-ktx = { module = "androidx.lifecycle:lifecycle-livedata-ktx", version.ref = "lifecycleKtx" }
 lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycleKtx" }
 material = { module = "com.google.android.material:material", version.ref = "material" }
