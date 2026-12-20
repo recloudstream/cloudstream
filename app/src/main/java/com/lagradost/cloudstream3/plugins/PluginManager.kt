@@ -277,8 +277,7 @@ object PluginManager {
         assertNonRecursiveCallstack()
 
         // Load all plugins as fast as possible!
-        ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(activity)
-        afterPluginsLoadedEvent.invoke(false)
+        ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(activity, false)
 
         val urls = (getKey<Array<RepositoryData>>(REPOSITORIES_KEY)
             ?: emptyArray()) + PREBUILT_REPOSITORIES
@@ -462,7 +461,7 @@ object PluginManager {
     @Suppress("FunctionName")
     @InternalAPI
     @Throws
-    suspend fun ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(context: Context) {
+    suspend fun ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(context: Context, finish : Boolean) {
         assertNonRecursiveCallstack()
 
         // Load all plugins as fast as possible!
@@ -472,6 +471,10 @@ object PluginManager {
                 File(pluginData.filePath),
                 pluginData
             )
+        }
+        afterPluginsLoadedEvent.invoke(false)
+        if(finish) {
+            loadedOnlinePlugins = true
         }
     }
 
@@ -834,8 +837,7 @@ object PluginManager {
 
         showToast(activity.getString(R.string.starting_plugin_update_manually), Toast.LENGTH_LONG)
 
-        ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(activity)
-        afterPluginsLoadedEvent.invoke(false)
+        ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(activity,false)
 
         val urls = (getKey<Array<RepositoryData>>(REPOSITORIES_KEY)
             ?: emptyArray()) + PREBUILT_REPOSITORIES

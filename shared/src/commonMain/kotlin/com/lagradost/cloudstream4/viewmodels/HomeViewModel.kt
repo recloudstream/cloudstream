@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.collections.get
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
@@ -268,28 +269,28 @@ data class DerivedMainAPIState(
 }
 
 @Immutable
-data class FilterAPI(
+data class FilterMainPageAPI(
     val tvTypes: PersistentSet<TvType> = TvType.entries.toSet().toPersistentSet(),
     val query: FilterByQuery<ImmutableAPI> = FilterByQuery("") { it.name },
 ) : Function1<ImmutableAPI, Boolean> {
-    override fun invoke(api: ImmutableAPI): Boolean =
-        query(api) &&
-                /** Filter by type */
-                (if (api.supportedTypes.isEmpty()) {
-                    /**
-                     * This is a strange edge-case, but if no tv-types are recognized they
-                     * automatically should be treated as "Other" to avoid always filtering them
-                     */
-                    tvTypes.contains(TvType.Others)
-                } else {
-                    api.supportedTypes.any(tvTypes::contains)
-                })
+    override fun invoke(api: ImmutableAPI): Boolean = api.hasMainPage &&
+            query(api) &&
+            /** Filter by type */
+            (if (api.supportedTypes.isEmpty()) {
+                /**
+                 * This is a strange edge-case, but if no tv-types are recognized they
+                 * automatically should be treated as "Other" to avoid always filtering them
+                 */
+                tvTypes.contains(TvType.Others)
+            } else {
+                api.supportedTypes.any(tvTypes::contains)
+            })
 }
 
 @Immutable
 data class SelectAPIDialog(
     val data: SearchableDataState<Uuid, ImmutableAPI, DerivedMainAPIState>,
-    val filter: FilterAPI,
+    val filter: FilterMainPageAPI,
 )
 
 @Immutable
@@ -329,6 +330,7 @@ data class ImmutableAPI(
     val language: String,
     val supportedTypes: PersistentSet<TvType>,
     val isPinned: Boolean,
+    val hasMainPage: Boolean,
     override val uuid: Uuid = Uuid.random()
 ) : UniqueItem
 
@@ -415,7 +417,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
 
             OpenApiDialog -> {
                 val apis = repository.getAllApis(db)
-                val filter = FilterAPI(tvTypes = db.account.home.selectedTvTypes.get())
+                val filter = FilterMainPageAPI(tvTypes = db.account.home.selectedTvTypes.get())
                 val data = SearchableDataState.from(
                     state = DerivedMainAPIState.zero,
                     data = apis.associateBy { it.uuid }.toPersistentMap(),
@@ -518,7 +520,13 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
                     updateState {
                         copy(
                             popup = ImmutableResponsePopup(
-                                response = action.response,
+                                response = action.response.copy(
+                                    bookmark = getBookmarkStatus(
+                                        bookmarks,
+                                        accountIndex,
+                                        action.response.id
+                                    )
+                                ),
                                 isLoading = false,
                                 error = null
                             )
@@ -574,7 +582,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
                 copy(
                     popup = ImmutableResponsePopup(
                         response = newResponse.copy(
-                            bookmark = bookmarks[accountIndex]?.data[newResponse.id]?.bookmark ?: -1
+                            bookmark = getBookmarkStatus(bookmarks, accountIndex, newResponse.id)
                         ),
                         isLoading = false,
                         error = null
@@ -582,6 +590,14 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
                 )
             }
         }
+    }
+
+    private fun getBookmarkStatus(
+        bookmarks: PersistentMap<Int, SearchableDataState<Int, ImmutableSearchResponse, ImmutableBookmarkSet>>,
+        accountIndex: Int?,
+        id: Int?
+    ): Int? = id?.let { id ->
+        bookmarks[accountIndex]?.data[id]?.bookmark ?: BOOKMARK_COUNT
     }
 
     private fun updatePin(updater: PersistentSet<String>.() -> PersistentSet<String>) {
@@ -763,7 +779,11 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
         api.load(currentHero.response.url).onFailure { error ->
             updateState {
                 copy(hero = hero.updating(uuid) {
-                    copy(error = error, isLoading = false)
+                    copy(
+                        error = error, isLoading = false,
+                        /** hasLoaded = true is not strictly true, but prevents glitchy loading */
+                        hasLoaded = true
+                    )
                 })
             }
         }.onSuccess { response ->
@@ -811,7 +831,9 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
         heroDispatcher.cancelAll()
 
         val api =
-            repository.getApi(apiName)?.let(::ImmutableAPIRepository) ?: return@launch showNoApi(apiName)
+            repository.getApi(apiName)?.let(::ImmutableAPIRepository) ?: return@launch showNoApi(
+                apiName
+            )
 
         val pages = api.api.mainPage
         val rowsRemoved = db.account.home.removedRows.get().toPersistentSet()
@@ -918,7 +940,9 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
             })
         }
         val api =
-            repository.getApi(apiName)?.let(::ImmutableAPIRepository) ?: return@launch showNoApi(apiName)
+            repository.getApi(apiName)?.let(::ImmutableAPIRepository) ?: return@launch showNoApi(
+                apiName
+            )
 
         val nextPage = activeList.page + 1
 

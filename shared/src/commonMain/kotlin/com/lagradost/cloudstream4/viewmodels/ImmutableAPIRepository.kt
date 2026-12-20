@@ -183,7 +183,8 @@ interface PlatformRepository {
                     language = api.lang,
                     sourcePlugin = api.sourcePlugin,
                     supportedTypes = api.supportedTypes.toPersistentSet(),
-                    isPinned = pinnedSet.contains(api.name)
+                    isPinned = pinnedSet.contains(api.name),
+                    hasMainPage = api.hasMainPage
                 )
             }
         }

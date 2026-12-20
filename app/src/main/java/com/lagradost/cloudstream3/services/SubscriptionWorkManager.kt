@@ -25,6 +25,7 @@ import com.lagradost.cloudstream3.utils.UIHelper.colorFromAttribute
 import com.lagradost.cloudstream3.utils.downloader.DownloadUtils.getImageBitmapFromUrl
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.milliseconds
 
 const val SUBSCRIPTION_CHANNEL_ID = "cloudstream3.subscriptions"
 const val SUBSCRIPTION_WORK_NAME = "work_subscription"
@@ -128,7 +129,7 @@ class SubscriptionWorkManager(val context: Context, workerParams: WorkerParamete
             updateProgress(max, progress, true)
 
             // We need all plugins loaded.
-            PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(context)
+            PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(context, false)
             PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_loadAllLocalPlugins(context, false)
 
             subscriptions.amap { savedData ->
@@ -137,7 +138,7 @@ class SubscriptionWorkManager(val context: Context, workerParams: WorkerParamete
                     val api = getApiFromNameNull(savedData.apiName) ?: return@amap null
 
                     // Reasonable timeout to prevent having this worker run forever.
-                    val response = withTimeoutOrNull(60_000) {
+                    val response = withTimeoutOrNull(60_000.milliseconds) {
                         api.load(savedData.url) as? EpisodeResponse
                     } ?: return@amap null
 

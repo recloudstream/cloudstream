@@ -266,7 +266,8 @@ data class ImmutableSearchResponse(
                 actors = response.actors?.toPersistentList() ?: persistentListOf(),
                 type = response.type,
                 recommendations = response.recommendations?.map { from(it) }?.toPersistentList()
-                    ?: persistentListOf()
+                    ?: persistentListOf(),
+                syncData = response.syncData.toPersistentMap(),
             )
         }
     }

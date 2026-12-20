@@ -51,13 +51,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonColors
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ProvideTextStyle
@@ -72,6 +71,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -130,10 +130,8 @@ import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.TvType
-import com.lagradost.cloudstream3.metaproviders.TmdbProvider
 import com.lagradost.cloudstream3.mvvm.Resource
 import com.lagradost.cloudstream3.mvvm.throwAbleToResource
-import com.lagradost.cloudstream3.plugins.BasePlugin
 import com.lagradost.cloudstream3.plugins.Plugin
 import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.syncproviders.AccountManager
@@ -147,7 +145,6 @@ import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.AccountPin
 import com.lagradost.cloudstream3.ui.settings.SettingsProvidersScreen.toStringRes
 import com.lagradost.cloudstream3.ui.settings.extensions.ExtensionsScreen.contentTypes
-import com.lagradost.cloudstream3.utils.AppContextUtils.getShortSeasonText
 import com.lagradost.cloudstream3.utils.AppContextUtils.loadResult
 import com.lagradost.cloudstream3.utils.DOWNLOAD_HEADER_CACHE
 import com.lagradost.cloudstream3.utils.DOWNLOAD_HEADER_CACHE_BACKUP
@@ -211,7 +208,7 @@ import com.lagradost.cloudstream4.state.sortByInt
 import com.lagradost.cloudstream4.state.sortByUuid
 import com.lagradost.cloudstream4.theme.CloudStreamPreviewTheme
 import com.lagradost.cloudstream4.viewmodels.DerivedMainAPIState
-import com.lagradost.cloudstream4.viewmodels.FilterAPI
+import com.lagradost.cloudstream4.viewmodels.FilterMainPageAPI
 import com.lagradost.cloudstream4.viewmodels.HomeAction
 import com.lagradost.cloudstream4.viewmodels.HomeEffect
 import com.lagradost.cloudstream4.viewmodels.HomeState
@@ -388,6 +385,7 @@ object Bookmarks : PlatformAccountRepository {
             url = response.url,
             apiName = response.apiName,
             type = response.type,
+            year = response.year,
             posterUrl = response.posterUrl,
             posterHeaders = response.posterHeaders?.toPersistentMap()
                 ?: persistentMapOf(),
@@ -496,6 +494,9 @@ object AndroidRepository : PlatformRepository {
         MainActivity.afterPluginsLoadedEvent += {
             waitForLoad.trySend(Unit)
         }
+        MainActivity.mainPluginsLoadedEvent += {
+            waitForLoad.trySend(Unit)
+        }
     }
 
     override suspend fun getApi(name: String): MainAPI? {
@@ -507,6 +508,10 @@ object AndroidRepository : PlatformRepository {
         /** Use the waitForLoad channel as a condition variable, to check when loadedOnlinePlugins */
         while (!PluginManager.loadedOnlinePlugins && !PluginManager.isSafeMode()) {
             waitForLoad.receive()
+            val api = getApiFromNameNull(name)
+            if (api != null) {
+                return api
+            }
         }
 
         return getApiFromNameNull(name)
@@ -531,17 +536,19 @@ fun Preview() {
                             name = "movie api",
                             language = "en",
                             supportedTypes = persistentSetOf(TvType.Movie),
-                            isPinned = true
+                            isPinned = true,
+                            hasMainPage = true,
                         ), ImmutableAPI(
                             name = "series api",
                             language = "en",
                             supportedTypes = persistentSetOf(TvType.TvSeries),
-                            isPinned = false
+                            isPinned = false,
+                            hasMainPage = true,
                         )
                     ).associateBy { it.uuid }.toPersistentMap(),
                     sortedBy = SortByPin,
                     filteredBy = null,
-                ), filter = FilterAPI(TvType.entries.toPersistentSet())
+                ), filter = FilterMainPageAPI(TvType.entries.toPersistentSet())
             )
 
             val popup = ImmutableResponsePopup(
@@ -1145,7 +1152,7 @@ object HomeScreen : Screen {
 
             val watchEpisode = state.response.watchEpisode
             val (icon, text) = if (watchEpisode != null) {
-                val text = LocalContext.current.getShortSeasonText(
+                val text = seasonName(
                     episode = watchEpisode.episode,
                     season = watchEpisode.season
                 )
@@ -1410,10 +1417,9 @@ object HomeScreen : Screen {
                         }
                     }
                     item("hero") {
-                        Spacer(Modifier.height(MaterialTheme.padding.medium))
-
                         val heroEnabled by settings.home.heroEnabled.collectAsState()
                         if (heroEnabled) {
+                            Spacer(Modifier.height(MaterialTheme.padding.medium))
                             if (isLayout(PHONE or EMULATOR)) {
                                 if (state.isLoading) {
                                     PhoneHeroLoading()
@@ -1456,6 +1462,7 @@ object HomeScreen : Screen {
                             val bookmarks = state.bookmarks[state.accountIndex]
 
                             if (bookmarksEnabled && bookmarks != null && bookmarks.state.visibleOrder.isNotEmpty()) {
+                                Spacer(Modifier.height(MaterialTheme.padding.small))
                                 val activeInternalId = state.bookmarksActive.firstOrNull() ?: 0
                                 if (isLayout(PHONE or EMULATOR)) {
                                     PhoneBookmarkRow(
@@ -1612,20 +1619,31 @@ object HomeScreen : Screen {
                                         modifier
                                     }
                                 }
-                                .clickable(
+                                .combinedClickable(
                                     onClickLabel = stringResource(R.string.home_more_info),
                                     role = Role.Image,
-                                    interactionSource = interactionSource
-                                ) {
-                                    onAction(
-                                        HomeAction.ResultAction(
-                                            SearchResponseAction(
-                                                response = hero.response,
-                                                SearchResponseOperation.Open
+                                    interactionSource = interactionSource,
+                                    onClick = {
+                                        onAction(
+                                            HomeAction.ResultAction(
+                                                data = SearchResponseAction(
+                                                    response = hero.response,
+                                                    operation = SearchResponseOperation.Open
+                                                )
                                             )
                                         )
-                                    )
-                                }/*.graphicsLayer {
+                                    },
+                                    onLongClick = {
+                                        onAction(
+                                            HomeAction.ResultAction(
+                                                data = SearchResponseAction(
+                                                    response = hero.response,
+                                                    operation = SearchResponseOperation.Metadata
+                                                )
+                                            )
+                                        )
+                                    }
+                                ) /*.graphicsLayer {
                                 val offset = pagerState.currentPageOffsetFraction + pagerState.currentPage - page
                                 this.translationX = maxOf(offset, 0.0f) * 300.dp.toPx()
                             }*/
@@ -1852,7 +1870,7 @@ object HomeScreen : Screen {
                     Text(
                         text = plot,
                         style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 8,
+                        maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .padding(horizontal = MaterialTheme.padding.small)
@@ -2304,7 +2322,7 @@ object HomeScreen : Screen {
                         },
                         colors =
                             if (focusedIndex == index) {
-                                if(hasFocus.value) {
+                                if (hasFocus.value) {
                                     Colors.whiteButton
                                 } else {
                                     Colors.blackButton
@@ -2588,7 +2606,7 @@ object HomeScreen : Screen {
                                         }
                                     )
                                     .focusOutline(),
-                                customText = response.watchEpisode?.let { watchEpisode ->
+                                bottomContent = response.watchEpisode?.let { watchEpisode ->
                                     {
                                         CustomText(
                                             response = response,
@@ -2708,7 +2726,7 @@ object HomeScreen : Screen {
                                     }
                                 }
                                 .animateItem(),
-                            customText = response.watchEpisode?.let { watchEpisode ->
+                            bottomContent = response.watchEpisode?.let { watchEpisode ->
                                 {
                                     CustomText(
                                         response = response,
@@ -2894,7 +2912,7 @@ object HomeScreen : Screen {
                                             } + FOCUS_EXTRA_WIDTH
                                         )
                                         .background(MaterialTheme.colorScheme.background),
-                                    customText = overlayResponse.watchEpisode?.let { watchEpisode ->
+                                    bottomContent = overlayResponse.watchEpisode?.let { watchEpisode ->
                                         {
                                             CustomText(
                                                 response = overlayResponse,
@@ -2911,8 +2929,23 @@ object HomeScreen : Screen {
     }
 
     @Composable
+    @ReadOnlyComposable
+    fun seasonName(episode: Int?, season: Int?): String? {
+        val rEpisode = if (episode == null || episode <= 0) null else episode
+        val rSeason = if (season == null || season <= 0) null else season
+        return if (rEpisode != null && rSeason != null) {
+            val seasonNameShort = stringResource(R.string.season_short)
+            val episodeNameShort = stringResource(R.string.episode_short)
+            "$seasonNameShort${rSeason} · $episodeNameShort${rEpisode}"
+        } else if (rEpisode != null) {
+            val episodeName = stringResource(R.string.episode)
+            "$episodeName $rEpisode"
+        } else null
+    }
+
+    @Composable
     fun CustomText(response: ImmutableSearchResponse, watchEpisode: ImmutableWatchEpisode) {
-        val text = LocalContext.current.getShortSeasonText(
+        val text = seasonName(
             episode = watchEpisode.episode,
             season = watchEpisode.season
         )
@@ -2937,32 +2970,54 @@ object HomeScreen : Screen {
             }
         Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (text != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
+                    horizontalArrangement = Arrangement.Start,
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    Spacer(modifier = Modifier.width(MaterialTheme.padding.small))
                     Icon(
-                        painter = painterResource(R.drawable.resume),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        painter = painterResource(R.drawable.netflix_play),
+                        tint = MaterialTheme.colorScheme.onBackground,
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(14.dp)
                     )
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         textAlign = TextAlign.Center,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.width(24.dp))
                 }
             }
-            Text(
+
+            val progress = response.watchPosition?.let { watchPosition ->
+                if (watchPosition.duration.isPositive()) {
+                    watchPosition.position / watchPosition.duration
+                } else {
+                    null
+                }
+            }?.toFloat() ?: 0.0f
+
+            LinearProgressIndicator(
+                progress = {
+                    progress
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(MaterialTheme.padding.small),
+                color = MaterialTheme.colorScheme.onBackground,
+                trackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f),
+                gapSize = 0.dp,
+                drawStopIndicator = {}
+            )
+
+            /*Text(
                 text = response.name,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -2973,7 +3028,7 @@ object HomeScreen : Screen {
                 },
                 textAlign = TextAlign.Center,
                 overflow = TextOverflow.Ellipsis
-            )
+            )*/
         }
     }
 
