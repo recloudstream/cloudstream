@@ -9,7 +9,6 @@
          <key-server uri="https://keys.openpgp.org"/>
       </key-servers>
       <trusted-artifacts>
-         <trust group="com.android.tools.build" name="aapt2" reason="ships OS specific artifacts (win/linux) - temp global trust"/>
          <trust group="com.fasterxml.jackson" name="jackson-base" reason="parent POM only, no artifact to checksum"/>
          <trust group="com.google.guava" name="guava-parent" reason="parent POM only, no artifact to checksum"/>
          <trust group="gradle" name="gradle"/>
