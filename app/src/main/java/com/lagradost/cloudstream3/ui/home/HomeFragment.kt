@@ -636,7 +636,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
     private var toggleRandomButton = false
 
     private var bottomSheetDialog: BottomSheetDialog? = null
-    private var homeMasterAdapter: HomeParentItemAdapterPreview? = null
 
     var lastSavedHomepage: String? = null
 
@@ -693,7 +692,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                 activity?.showAccountSelectLinear()
             }
 
-            homeMasterAdapter = HomeParentItemAdapterPreview(
+            val homeMasterAdapter = HomeParentItemAdapterPreview(
                 homeViewModel, accountViewModel
             )
             homeMasterRecycler.setRecycledViewPool(ParentItemAdapter.sharedPool)

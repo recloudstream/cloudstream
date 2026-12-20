@@ -765,4 +765,19 @@
     <string name="compressor_makeup_label">Компензациско засилување: +%d dB</string>
     <string name="compressor_threshold_hint">Звуци погласни од %d dB се стишуваат</string>
     <string name="compressor_makeup_hint">Ја зголемува вкупната јачина на звукот за +%d dB</string>
+    <string name="edit_profile_image_url">Линк</string>
+    <string name="edit_profile_image_picker">Избор на слика</string>
+    <string name="edit_profile_image_default">Стандардни слики</string>
+    <string name="installed_plugins">Инсталирани приклучоци</string>
+    <string name="error_file_io_toast">Грешка при запишување во датотеката. Пробај да поставиш нова папка за преземања.</string>
+    <string name="error_file_unknown_toast">Грешка при преземање на датотеката. Обиди се повторно.</string>
+    <string name="error_file_invalid_toast">Изворот за преземање е неважечки. Пробај друг извор.</string>
+    <string name="error_settings_invalid_toast">Неважечки поставки за преземање.</string>
+    <string name="hardware_decoding">Хардверско декодирање</string>
+    <string name="hardware_then_software_decoding">Прво хардверско, па софтверско</string>
+    <string name="software_decoding_video">Софтверско декодирање на видео</string>
+    <string name="software_decoding_audio">Софтверско декодирање на аудио</string>
+    <string name="software_decoding_audio_desc">Софтверското декодирање на аудио овозможува повеќе аудио формати и решава некои проблеми кога нема звук</string>
+    <string name="tunneled_playback">Тунелирана репродукција</string>
+    <string name="tunneled_playback_desc">Тунелираната репродукција може да го намали сецкањето кај 4K видеа, но може и да предизвика проблеми со репродукцијата на неподдржани уреди</string>
 </resources>
