@@ -12,9 +12,9 @@ class PlaybackPreferencesTest {
         for (flags in 0..7) {
             assertFalse(PlaybackPreferences.isManualSubtitleImport(
                 explicitlyPicked = false,
-                seriesMemory = (flags and 1) != 0,
-                hideMatchingAudio = (flags and 2) != 0,
-                orderedSubtitles = (flags and 4) != 0,
+                seriesMemory = flags and 1 != 0,
+                hideMatchingAudio = flags and 2 != 0,
+                orderedSubtitles = flags and 4 != 0,
             ))
         }
     }
