@@ -252,6 +252,8 @@ fun DubSubLabel(
     }
 }
 
+val whiteColor = Color(0xFFE9EAEE)
+
 @Composable
 fun SearchResponseItem(
     response: ImmutableSearchResponse,
@@ -403,7 +405,7 @@ fun SearchResponseItem(
                                 modifier = Modifier.fillMaxWidth(),
                                 text = response.name,
                                 style = MaterialTheme.typography.bodyMediumEmphasized,
-                                color = MaterialTheme.colorScheme.onBackground,
+                                color = whiteColor,
                                 maxLines = 2,
                                 textAlign = TextAlign.Center,
                                 overflow = TextOverflow.Ellipsis

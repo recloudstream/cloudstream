@@ -191,6 +191,7 @@ import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.compose.loading
 import com.lagradost.cloudstream4.compose.rounded
 import com.lagradost.cloudstream4.compose.shimmerColor
+import com.lagradost.cloudstream4.compose.whiteColor
 import com.lagradost.cloudstream4.compose.whiteOutline
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.no_results_found
@@ -1711,7 +1712,7 @@ object HomeScreen : Screen {
                                     text = hero.response.name,
                                     /** Hardcode the color as we always want white on black
                                      * no matter the theme */
-                                    color = Color(0xFFE9EAEE),
+                                    color = whiteColor,
                                     style = MaterialTheme.typography.titleLargeEmphasized,
                                     textAlign =
                                         if (isHorizontal) {
@@ -2980,7 +2981,7 @@ object HomeScreen : Screen {
                     Spacer(modifier = Modifier.width(MaterialTheme.padding.small))
                     Icon(
                         painter = painterResource(R.drawable.netflix_play),
-                        tint = MaterialTheme.colorScheme.onBackground,
+                        tint = whiteColor,
                         contentDescription = null,
                         modifier = Modifier.size(14.dp)
                     )
@@ -2988,7 +2989,7 @@ object HomeScreen : Screen {
                     Text(
                         text = text,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = whiteColor,
                         maxLines = 1,
                         textAlign = TextAlign.Center,
                         overflow = TextOverflow.Ellipsis
@@ -3011,8 +3012,8 @@ object HomeScreen : Screen {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(MaterialTheme.padding.small),
-                color = MaterialTheme.colorScheme.onBackground,
-                trackColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f),
+                color = whiteColor,
+                trackColor = whiteColor.copy(alpha = 0.2f),
                 gapSize = 0.dp,
                 drawStopIndicator = {}
             )
