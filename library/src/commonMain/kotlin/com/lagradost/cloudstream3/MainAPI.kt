@@ -1305,7 +1305,6 @@ data class HomePageList(
  * @property items list of [SearchResponse] items that will be added to the search row.
  * @property hasNext if there is a next page or not.
  * */
-@Serializable
 data class SearchResponseList
 @Deprecated("Use newSearchResponseList method", level = DeprecationLevel.ERROR)
 constructor(
@@ -1422,13 +1421,15 @@ fun MainAPI.updateUrl(url: String): String {
 
 object SearchResponseSerializer : JsonContentPolymorphicSerializer<SearchResponse>(SearchResponse::class) {
     override fun selectDeserializer(element: JsonElement): DeserializationStrategy<SearchResponse> {
-        val json = element.jsonObject
-        val type = json["type"]?.jsonPrimitive?.contentOrNull
+        val obj = element.jsonObject
+        val tvType = obj["type"]?.jsonPrimitive?.contentOrNull?.let { name ->
+            TvType.entries.firstOrNull { it.name == name }
+        }
         return when {
-            type == "Torrent" -> TorrentSearchResponse.serializer()
-            type == "Live" || json.containsKey("lang") -> LiveSearchResponse.serializer()
-            json.containsKey("dubStatus") || type == "Anime" || type == "AnimeMovie" || type == "OVA" -> AnimeSearchResponse.serializer()
-            json.containsKey("episodes") || type == "TvSeries" || type == "Cartoon" || type == "Documentary" || type == "AsianDrama" -> TvSeriesSearchResponse.serializer()
+            tvType == TvType.Torrent -> TorrentSearchResponse.serializer()
+            tvType == TvType.Live || "lang" in obj -> LiveSearchResponse.serializer()
+            "dubStatus" in obj || tvType in setOf(TvType.Anime, TvType.AnimeMovie, TvType.OVA) -> AnimeSearchResponse.serializer()
+            "episodes" in obj || tvType in setOf(TvType.TvSeries, TvType.Cartoon, TvType.Documentary, TvType.AsianDrama) -> TvSeriesSearchResponse.serializer()
             else -> MovieSearchResponse.serializer()
         }
     }

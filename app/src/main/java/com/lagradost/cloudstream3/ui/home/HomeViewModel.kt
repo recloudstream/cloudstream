@@ -316,14 +316,15 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    private fun load(api: MainAPI, forceReload: Boolean = false): Job = ioSafe {
-        repo = //if (api != null) {
-            APIRepository(api)
-        //} else {
-        //    autoloadRepo()
-        //}
+    private fun postNoPreview() {
+        _preview.postValue(Resource.Failure(false, "No homepage responses"))
+    }
 
-        _apiName.postValue(repo?.name)
+    private fun load(api: MainAPI, forceReload: Boolean = false): Job = ioSafe {
+        val repository = APIRepository(api)
+        repo = repository
+
+        _apiName.postValue(repository.name)
         _randomItems.postValue(listOf())
         _preview.postValue(Resource.Loading())
         previewResponses.clear()
@@ -331,18 +332,19 @@ class HomeViewModel : ViewModel() {
         currentShuffledList = emptyList()
         addJob?.cancel()
 
-        if (repo?.hasMainPage != true) {
+        if (!repository.hasMainPage) {
             _page.postValue(Resource.Success(emptyMap()))
             _preview.postValue(Resource.Failure(false, "No homepage"))
             return@ioSafe
         }
 
+        val data = (if (!forceReload) repository.getCachedMainPage(1, null)?.let { Resource.Success(it) } else null)
+            ?: run {
+                _page.postValue(Resource.Loading())
+                repository.getMainPage(1, null, forceReload)
+            }
 
-        if (forceReload || !APIRepository.hasHomePageCache(api.name, api.maxHomepageCacheTime)) {
-            _page.postValue(Resource.Loading())
-        }
-
-        when (val data = repo?.getMainPage(1, null, forceReload)) {
+        when (data) {
             is Resource.Success -> {
                 try {
                     expandable.clear()
@@ -361,27 +363,16 @@ class HomeViewModel : ViewModel() {
                         }
                     }
 
-                    _page.postValue(Resource.Success(expandable))
+                    _page.postValue(Resource.Success(expandable.toMap()))
 
-                    val items = data.value.mapNotNull { it?.items }.flatten()
-
-
-                    previewResponses.clear()
-                    previewResponsesAdded.clear()
-
-                    val randomItems = items.shuffled()
-                        .filter { it.list.isNotEmpty() }
+                    val randomItems = data.value.asSequence()
+                        .filterNotNull()
+                        .flatMap { it.items }
                         .flatMap { it.list }
                         .distinctBy { it.url }
                         .toList()
-                        .let { currentList ->
-                            if (currentList.isNotEmpty()) {
-                                val shuffled = currentList.shuffled()
-                                context?.filterSearchResultByFilmQuality(shuffled) ?: shuffled
-                            } else {
-                                emptyList()
-                            }
-                        }
+                        .shuffled()
+                        .let { context?.filterSearchResultByFilmQuality(it) ?: it }
 
                     if (randomItems.isNotEmpty()) {
                         _randomItems.postValue(randomItems)
@@ -397,41 +388,28 @@ class HomeViewModel : ViewModel() {
                             )
 
                             if (previewResponses.isEmpty()) {
+                                postNoPreview()
+                            } else {
                                 _preview.postValue(
-                                    Resource.Failure(
-                                        false,
-                                        "No homepage responses"
+                                    Resource.Success(
+                                        (previewResponsesAdded.size < currentShuffledList.size) to previewResponses.toList()
                                     )
                                 )
-                            } else {
-                                _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size) to previewResponses))
                             }
                         }
                     } else {
-                        _preview.postValue(
-                            Resource.Failure(
-                                false,
-                                "No homepage responses"
-                            )
-                        )
+                        postNoPreview()
                     }
                 } catch (e: Exception) {
                     _randomItems.postValue(emptyList())
-                    _preview.postValue(
-                        Resource.Failure(
-                            false,
-                            "No homepage responses"
-                        )
-                    )
+                    postNoPreview()
                     logError(e)
                 }
             }
 
             is Resource.Failure -> {
-                @Suppress("UNNECESSARY_NOT_NULL_ASSERTION")
-                _page.postValue(data!!)
-                @Suppress("UNNECESSARY_NOT_NULL_ASSERTION")
-                _preview.postValue(data!!)
+                _page.postValue(data)
+                _preview.postValue(data)
             }
 
             else -> Unit
@@ -535,8 +513,11 @@ class HomeViewModel : ViewModel() {
             val currentPage = page.value
 
             // if we don't need to reload and we have a valid homepage or currently loading the same thing then return
-            val currentLoading = isCurrentlyLoadingName
-            if (!forceReload && ((_apiName.value == preferredApiName && currentPage is Resource.Success && currentPage.value.isNotEmpty()) || (currentLoading != null && currentLoading == preferredApiName))) {
+            val alreadyLoaded = _apiName.value == preferredApiName &&
+                currentPage is Resource.Success &&
+                currentPage.value.isNotEmpty()
+            val alreadyLoading = isCurrentlyLoadingName != null && isCurrentlyLoadingName == preferredApiName
+            if (!forceReload && (alreadyLoaded || alreadyLoading)) {
                 return@ioSafe
             }
 
