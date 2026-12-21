@@ -369,45 +369,60 @@ class HomeViewModel : ViewModel() {
                     previewResponses.clear()
                     previewResponsesAdded.clear()
 
-                    //val home = data.value
-                    if (items.isNotEmpty()) {
-                        val currentList =
-                            items.shuffled().filter { it.list.isNotEmpty() }
-                                .flatMap { it.list }
-                                .distinctBy { it.url }.toList()
-
-                        if (currentList.isNotEmpty()) {
-                            val randomItems =
-                                context?.filterSearchResultByFilmQuality(currentList.shuffled())
-                                    ?: currentList.shuffled()
-
-                            _randomItems.postValue(randomItems)
-                            currentShuffledList = randomItems
-
-                            addJob?.cancel()
-                            addJob = ioSafe {
-                                updatePreviewResponses(
-                                    previewResponses,
-                                    previewResponsesAdded,
-                                    randomItems,
-                                    3
-                                )
-
-                                if (previewResponses.isEmpty()) {
-                                    _preview.postValue(
-                                        Resource.Failure(
-                                            false,
-                                            "No homepage responses"
-                                        )
-                                    )
-                                } else {
-                                    _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size) to previewResponses))
-                                }
+                    val randomItems = items.shuffled()
+                        .filter { it.list.isNotEmpty() }
+                        .flatMap { it.list }
+                        .distinctBy { it.url }
+                        .toList()
+                        .let { currentList ->
+                            if (currentList.isNotEmpty()) {
+                                val shuffled = currentList.shuffled()
+                                context?.filterSearchResultByFilmQuality(shuffled) ?: shuffled
+                            } else {
+                                emptyList()
                             }
                         }
+
+                    if (randomItems.isNotEmpty()) {
+                        _randomItems.postValue(randomItems)
+                        currentShuffledList = randomItems
+
+                        addJob?.cancel()
+                        addJob = ioSafe {
+                            updatePreviewResponses(
+                                previewResponses,
+                                previewResponsesAdded,
+                                randomItems,
+                                3
+                            )
+
+                            if (previewResponses.isEmpty()) {
+                                _preview.postValue(
+                                    Resource.Failure(
+                                        false,
+                                        "No homepage responses"
+                                    )
+                                )
+                            } else {
+                                _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size) to previewResponses))
+                            }
+                        }
+                    } else {
+                        _preview.postValue(
+                            Resource.Failure(
+                                false,
+                                "No homepage responses"
+                            )
+                        )
                     }
                 } catch (e: Exception) {
                     _randomItems.postValue(emptyList())
+                    _preview.postValue(
+                        Resource.Failure(
+                            false,
+                            "No homepage responses"
+                        )
+                    )
                     logError(e)
                 }
             }
@@ -445,7 +460,7 @@ class HomeViewModel : ViewModel() {
     }
 
     private fun afterPluginsLoaded(forceReload: Boolean) {
-        loadAndCancel(DataStoreHelper.currentHomePage, false)
+        loadAndCancel(DataStoreHelper.currentHomePage, forceReload)
     }
 
     private fun afterMainPluginsLoaded(unused: Boolean = false) {

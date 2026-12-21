@@ -834,9 +834,7 @@
     <string name="tunneled_playback">Tunneled playback</string>
     <string name="tunneled_playback_desc">Tunneled playback may improve stuttering on 4k videos, but may also cause playback issues on unsupported devices</string>
 
-    <string name="cache_time_key">cache_time_key</string>
     <string name="cache_time_settings">Cache Expiry Time</string>
-    <string name="cache_time_summary">Control how long Home &amp; Detail data is cached. Set to 0 to disable cache and always fetch latest updates.</string>
 
     <string-array name="cache_time_names">
         <item>Off (Default - Always Reload)</item>

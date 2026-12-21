@@ -18,9 +18,10 @@ import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.safeApiCall
 import com.lagradost.cloudstream3.newSearchResponseList
 import com.lagradost.cloudstream3.CloudStreamApp
-import com.lagradost.cloudstream3.utils.DataStoreHelper
 import com.lagradost.cloudstream3.utils.Coroutines.atomicListOf
+import com.lagradost.cloudstream3.utils.DataStore
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream4.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -93,17 +94,58 @@ class APIRepository(val api: MainAPI) {
                 homeCache.withLock {
                     homeCache.removeAll { it.hash.first == apiName }
                 }
+                val prefix = DataStore.getFolderName(HOME_CACHE_FOLDER, "${apiName}_")
                 CloudStreamApp.getKeys(HOME_CACHE_FOLDER)?.forEach { key ->
-                    if (key.startsWith("${apiName}_")) {
-                        CloudStreamApp.removeKey(HOME_CACHE_FOLDER, key)
+                    if (key.startsWith(prefix)) {
+                        CloudStreamApp.removeKey(key)
                     }
                 }
             }
         }
 
         fun getEffectiveHomepageCacheTtl(maxHomepageCacheTimeMs: Long?): Long {
-            val userTtl = DataStoreHelper.cacheTimeSeconds.coerceAtLeast(0L)
+            val userTtl = (CloudStreamApp.context?.let {
+                AppSettings(it).player.homepageCacheMinutes.get() * 60L
+            } ?: 0L).coerceAtLeast(0L)
             return maxHomepageCacheTimeMs?.let { minOf(userTtl, it / 1000L).coerceAtLeast(0L) } ?: userTtl
+        }
+
+        private fun putHomeCache(entry: SavedHomePageResponse) {
+            homeCache.withLock {
+                val existingIndex = homeCache.indexOfFirst { it.hash == entry.hash }
+                if (existingIndex >= 0) {
+                    homeCache[existingIndex] = entry
+                } else if (homeCache.size >= HOME_CACHE_SIZE) {
+                    homeCache[homeCacheIndex] = entry // rolling cache
+                    homeCacheIndex = (homeCacheIndex + 1) % HOME_CACHE_SIZE
+                } else {
+                    homeCache.add(entry)
+                }
+            }
+        }
+
+        private fun getCachedHomePage(
+            apiName: String,
+            maxHomepageCacheTimeMs: Long? = null,
+            page: Int = 1,
+            nameIndex: Int? = null
+        ): List<HomePageResponse?>? {
+            val cacheTtl = getEffectiveHomepageCacheTtl(maxHomepageCacheTimeMs)
+            if (cacheTtl <= 0L) return null
+            val lookingForHash = Pair(apiName, Pair(page, nameIndex))
+            homeCache.withLock {
+                homeCache.firstOrNull { item -> item.hash == lookingForHash && unixTime - item.unixTime < cacheTtl }?.response
+            }?.let { return it }
+
+            val cachedOnDisk = CloudStreamApp.getKey<SavedHomePageResponse>(
+                HOME_CACHE_FOLDER,
+                "${apiName}_${page}_${nameIndex}"
+            )
+            if (cachedOnDisk != null && unixTime - cachedOnDisk.unixTime < cacheTtl) {
+                putHomeCache(cachedOnDisk)
+                return cachedOnDisk.response
+            }
+            return null
         }
 
         fun hasHomePageCache(
@@ -111,15 +153,7 @@ class APIRepository(val api: MainAPI) {
             maxHomepageCacheTimeMs: Long? = null,
             page: Int = 1,
             nameIndex: Int? = null
-        ): Boolean {
-            val cacheTtl = getEffectiveHomepageCacheTtl(maxHomepageCacheTimeMs)
-            if (cacheTtl <= 0L) return false
-            val lookingForHash = Pair(apiName, Pair(page, nameIndex))
-            return homeCache.withLock {
-                homeCache.any { it.hash == lookingForHash && unixTime - it.unixTime < cacheTtl }
-            } || CloudStreamApp.getKey<SavedHomePageResponse>(HOME_CACHE_FOLDER, "${apiName}_${page}_${nameIndex}")
-                ?.let { unixTime - it.unixTime < cacheTtl } == true
-        }
+        ): Boolean = getCachedHomePage(apiName, maxHomepageCacheTimeMs, page, nameIndex) != null
     }
 
     val hasMainPage = api.hasMainPage
@@ -136,28 +170,31 @@ class APIRepository(val api: MainAPI) {
                 if (isInvalidData(url)) throw ErrorLoadingException()
                 val fixedUrl = api.fixUrl(url)
                 val lookingForHash = Pair(api.name, fixedUrl)
-                val cacheTtl = DataStoreHelper.cacheTimeSeconds
-                val isCacheEnabled = DataStoreHelper.isCacheEnabled
 
-                if (isCacheEnabled) {
-                    cache.withLock {
-                        cache.firstOrNull { item -> item.hash == lookingForHash && unixTime - item.unixTime < cacheTtl }?.response
-                    }?.let { return@withTimeout it }
+                val cached = cache.withLock {
+                    var found: LoadResponse? = null
+                    for (item in cache) {
+                        // 10 min save
+                        if (item.hash == lookingForHash && (unixTime - item.unixTime) < 60 * 10) {
+                            found = item.response
+                            break
+                        }
+                    }
+                    found
                 }
 
+                if (cached != null) return@withTimeout cached
                 api.load(fixedUrl)?.also { response ->
                     // Remove all blank tags as early as possible
                     response.tags = response.tags?.filter { it.isNotBlank() }
                     val add = SavedLoadResponse(unixTime, response, lookingForHash)
 
-                    if (isCacheEnabled) {
-                        cache.withLock {
-                            if (cache.size > CACHE_SIZE) {
-                                cache[cacheIndex] = add // rolling cache
-                                cacheIndex = (cacheIndex + 1) % CACHE_SIZE
-                            } else {
-                                cache.add(add)
-                            }
+                    cache.withLock {
+                        if (cache.size > CACHE_SIZE) {
+                            cache[cacheIndex] = add // rolling cache
+                            cacheIndex = (cacheIndex + 1) % CACHE_SIZE
+                        } else {
+                            cache.add(add)
                         }
                     }
                 } ?: throw ErrorLoadingException()
@@ -204,22 +241,9 @@ class APIRepository(val api: MainAPI) {
         val isCacheEnabled = cacheTtl > 0L
         val diskKey = "${api.name}_${page}_${nameIndex}"
 
-        if (isCacheEnabled && !forceReload) {
-            homeCache.withLock {
-                homeCache.firstOrNull { item -> item.hash == lookingForHash && unixTime - item.unixTime < cacheTtl }?.response
-            }?.let { return Resource.Success(it) }
-
-            val cachedOnDisk = CloudStreamApp.getKey<SavedHomePageResponse>(HOME_CACHE_FOLDER, diskKey)
-            if (cachedOnDisk != null && unixTime - cachedOnDisk.unixTime < cacheTtl) {
-                homeCache.withLock {
-                    if (homeCache.size > HOME_CACHE_SIZE) {
-                        homeCache[homeCacheIndex] = cachedOnDisk
-                        homeCacheIndex = (homeCacheIndex + 1) % HOME_CACHE_SIZE
-                    } else {
-                        homeCache.add(cachedOnDisk)
-                    }
-                }
-                return Resource.Success(cachedOnDisk.response)
+        if (!forceReload) {
+            getCachedHomePage(api.name, api.maxHomepageCacheTime, page, nameIndex)?.let {
+                return Resource.Success(it)
             }
         }
 
@@ -263,14 +287,7 @@ class APIRepository(val api: MainAPI) {
 
                 if (isCacheEnabled && res.isNotEmpty()) {
                     val add = SavedHomePageResponse(unixTime, res, lookingForHash)
-                    homeCache.withLock {
-                        if (homeCache.size > HOME_CACHE_SIZE) {
-                            homeCache[homeCacheIndex] = add // rolling cache
-                            homeCacheIndex = (homeCacheIndex + 1) % HOME_CACHE_SIZE
-                        } else {
-                            homeCache.add(add)
-                        }
-                    }
+                    putHomeCache(add)
                     CloudStreamApp.setKey(HOME_CACHE_FOLDER, diskKey, add)
                 }
 
