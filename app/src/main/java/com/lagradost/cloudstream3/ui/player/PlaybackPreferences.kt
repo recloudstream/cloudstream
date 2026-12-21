@@ -44,6 +44,14 @@ internal class PlaybackPreferences(private val account: String = currentAccount)
         fun primaryLanguage(order: List<String>): String? =
             order.firstOrNull()?.takeIf { it.isNotBlank() && !it.equals("und", true) }
 
+        // Keep the original non-persisting import behavior when all options are off.
+        fun isManualSubtitleImport(
+            explicitlyPicked: Boolean,
+            seriesMemory: Boolean,
+            hideMatchingAudio: Boolean,
+            orderedSubtitles: Boolean,
+        ): Boolean = explicitlyPicked && (seriesMemory || hideMatchingAudio || orderedSubtitles)
+
         fun matchesPrimary(audio: String?, primary: String?): Boolean {
             fun base(tag: String?) = tag?.substringBefore('-')?.substringBefore('_')?.lowercase()
             val language = base(audio)

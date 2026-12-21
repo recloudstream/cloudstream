@@ -928,7 +928,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                         }
                         dialog.dismissSafe()
                         runOnMainThread {
-                            addAndSelectSubtitles(*subtitles.toTypedArray())
+                            addAndSelectSubtitles(*subtitles.toTypedArray(), explicitlyPicked = true)
                         }
                     }
 
@@ -971,7 +971,8 @@ class GeneratorPlayer : FullScreenPlayer() {
 
     @MainThread
     private fun addAndSelectSubtitles(
-        vararg subtitleData: SubtitleData
+        vararg subtitleData: SubtitleData,
+        explicitlyPicked: Boolean
     ) {
         if (subtitleData.isEmpty()) return
         val ctx = context ?: return
@@ -985,7 +986,15 @@ class GeneratorPlayer : FullScreenPlayer() {
         player.saveData()
         player.reloadPlayer(ctx)
 
-        setSubtitles(selectedSubtitle, seriesKey != null || primaryAudio != null || subtitleOrder.isNotEmpty())
+        setSubtitles(
+            selectedSubtitle,
+            userInitiated = PlaybackPreferences.isManualSubtitleImport(
+                explicitlyPicked,
+                seriesMemory = seriesKey != null,
+                hideMatchingAudio = primaryAudio != null,
+                orderedSubtitles = subtitleOrder.isNotEmpty(),
+            )
+        )
 
         selectSourceDialog?.dismissSafe()
         selectSourceDialog = null
@@ -1025,7 +1034,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                     null
                 )
 
-                addAndSelectSubtitles(subtitleData)
+                addAndSelectSubtitles(subtitleData, explicitlyPicked = true)
             }
         }
 
@@ -1087,7 +1096,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                     if (this.isActive && !viewModel.state.subtitles.containsAll(subtitles) && !hasSelectASubtitle) {
                         hasSelectASubtitle = true
                         runOnMainThread {
-                            addAndSelectSubtitles(*subtitles.toTypedArray())
+                            addAndSelectSubtitles(*subtitles.toTypedArray(), explicitlyPicked = false)
                         }
                         break
                     }

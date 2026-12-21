@@ -8,6 +8,26 @@ import org.junit.Test
 
 class PlaybackPreferencesTest {
     @Test
+    fun automaticSubtitleImportsNeverCountAsManualPicks() {
+        for (flags in 0..7) {
+            assertFalse(PlaybackPreferences.isManualSubtitleImport(
+                explicitlyPicked = false,
+                seriesMemory = (flags and 1) != 0,
+                hideMatchingAudio = (flags and 2) != 0,
+                orderedSubtitles = (flags and 4) != 0,
+            ))
+        }
+    }
+
+    @Test
+    fun explicitImportsRespectEnabledOptionsAndKeepLegacyDefaults() {
+        assertTrue(PlaybackPreferences.isManualSubtitleImport(true, true, false, false))
+        assertTrue(PlaybackPreferences.isManualSubtitleImport(true, false, true, false))
+        assertTrue(PlaybackPreferences.isManualSubtitleImport(true, false, false, true))
+        assertFalse(PlaybackPreferences.isManualSubtitleImport(true, false, false, false))
+    }
+
+    @Test
     fun seriesKeysSeparateProvidersProfilesAndTitles() {
         val a = PlaybackPreferences("0")
         val b = PlaybackPreferences("1")
