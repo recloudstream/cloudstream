@@ -4,7 +4,24 @@ import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKey
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.utils.DataStoreHelper.currentAccount
 
-internal class PlaybackPreferences(private val account: String = currentAccount) {
+/** A single player can outlive the selected profile. Keep each operation scoped to one account. */
+internal class ActivePlaybackProfile(
+    private val selected: () -> String = { currentAccount },
+    private val create: (String) -> PlaybackPreferences = { PlaybackPreferences(it) },
+) {
+    private var cached: PlaybackPreferences? = null
+
+    fun current(): PlaybackPreferences {
+        val account = selected()
+        return cached?.takeIf { it.account == account } ?: create(account).also { cached = it }
+    }
+}
+
+internal class PlaybackPreferences(
+    val account: String,
+    private val readSeries: (String) -> String? = { getKey<String>(it) },
+    private val writeSeries: (String, String) -> Unit = { path, value -> setKey(path, value) },
+) {
     var channels: Int
         get() = getKey<Int>("$account/preferred_channels") ?: 0
         set(value) = setKey("$account/preferred_channels", value)
@@ -22,10 +39,10 @@ internal class PlaybackPreferences(private val account: String = currentAccount)
     fun seriesKey(provider: String, parentId: Int) =
         "$account/series_tracks/${provider.length}:$provider/$parentId"
 
-    fun series(key: String, kind: String): String? = getKey<String>("$key/$kind")
+    fun series(key: String, kind: String): String? = readSeries("$key/$kind")
 
     fun save(key: String, kind: String, tag: String) {
-        setKey("$key/$kind", tag)
+        writeSeries("$key/$kind", tag)
     }
 
     companion object {

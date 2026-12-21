@@ -32,7 +32,8 @@ internal fun Activity.editPlaybackPreferences() {
         val choices = listOf(labels, switches, switches)
         val rows = titles.mapIndexed { i, title -> "$title · ${choices[i][selected[i]]}" }
         showDialog(rows, 0, getString(R.string.playback_options), false, {}) { i ->
-            showDialog(choices[i], selected[i], titles[i], false, {}) { index ->
+            showDialog(choices[i], selected[i], titles[i], false, {}) saveOption@{ index ->
+                if (account != currentAccount) return@saveOption
                 when (i) {
                     0 -> prefs.channels = counts[index]
                     1 -> prefs.remember = index == 1
@@ -62,14 +63,16 @@ internal fun Activity.editLanguageOrder(order: TrackLanguageOrder) {
         if (isFinishing || isDestroyed || currentAccount != account) return
         val items = tags.mapIndexed { index, tag -> "${index + 1}. ${names[tag] ?: tag}" } +
             listOf(getString(R.string.add_track_language), getString(R.string.reset_track_languages))
-        showDialog(items, 0, title, false, {}) { index ->
+        showDialog(items, 0, title, false, {}) selectTag@{ index ->
+            if (account != currentAccount) return@selectTag
             when {
                 index < tags.size -> {
                     val actions = listOf(
                         getString(R.string.make_first_language),
                         getString(R.string.remove_track_language)
                     )
-                    showDialog(actions, 0, items[index], false, {}) { action ->
+                    showDialog(actions, 0, items[index], false, {}) changeTag@{ action ->
+                        if (account != currentAccount) return@changeTag
                         val tag = tags.removeAt(index)
                         if (action == 0) tags.add(0, tag)
                         order.save(account, tags)
@@ -81,7 +84,8 @@ internal fun Activity.editLanguageOrder(order: TrackLanguageOrder) {
                     if (available.isEmpty()) {
                         showOrder()
                     } else {
-                        showDialog(available.map { names.getValue(it) }, 0, title, false, {}) { choice ->
+                        showDialog(available.map { names.getValue(it) }, 0, title, false, {}) addTag@{ choice ->
+                            if (account != currentAccount) return@addTag
                             tags.add(available[choice])
                             order.save(account, tags)
                             showOrder()

@@ -8,6 +8,38 @@ import org.junit.Test
 
 class PlaybackPreferencesTest {
     @Test
+    fun samePlayerFollowsProfileSwitchesForBothSeriesTracks() {
+        var selected = "0"
+        val saved = mutableMapOf<String, String>()
+        val profiles = ActivePlaybackProfile(
+            selected = { selected },
+            create = { account ->
+                PlaybackPreferences(account, saved::get) { key, value -> saved[key] = value }
+            },
+        )
+        fun saveTracks(audio: String, subtitle: String) {
+            val prefs = profiles.current()
+            val key = prefs.seriesKey("provider", 42)
+            prefs.save(key, "audio", audio)
+            prefs.save(key, "subtitle", subtitle)
+        }
+        fun readTracks(): Pair<String?, String?> {
+            val prefs = profiles.current()
+            val key = prefs.seriesKey("provider", 42)
+            return prefs.series(key, "audio") to prefs.series(key, "subtitle")
+        }
+
+        saveTracks("ar", "en")
+        selected = "1"
+        assertEquals(null to null, readTracks())
+        saveTracks("ja", PlaybackPreferences.OFF)
+        selected = "0"
+        assertEquals("ar" to "en", readTracks())
+        selected = "1"
+        assertEquals("ja" to PlaybackPreferences.OFF, readTracks())
+    }
+
+    @Test
     fun automaticSubtitleImportsNeverCountAsManualPicks() {
         for (flags in 0..7) {
             assertFalse(PlaybackPreferences.isManualSubtitleImport(
