@@ -606,11 +606,6 @@ object VideoDownloadManager {
         private fun updateFileInfo() {
             if (id == null) return
             downloadFileInfoTemplate?.let { template ->
-                /** When the download is done the file has its final size, so store that instead
-                 * of any (possibly overestimated) estimate. For HLS [approxTotalBytes] is an
-                 * estimate that can end up slightly larger than the finished file, which would
-                 * make an already downloaded episode be detected as paused and shown with a
-                 * progress indicator instead of the downloaded icon. */
                 val totalBytesValue = if (internalType == DownloadType.IsDone) {
                     maxOf(bytesWritten, bytesDownloaded)
                 } else if (approxTotalBytes <= bytesDownloaded) {
