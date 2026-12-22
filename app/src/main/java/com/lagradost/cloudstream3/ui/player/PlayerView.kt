@@ -7,8 +7,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
+import android.graphics.drawable.Animatable2
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.AnimatedVectorDrawable
+import android.graphics.drawable.Drawable
 import android.media.metrics.PlaybackErrorEvent
 import android.os.Build
 import android.os.Handler
@@ -41,6 +43,7 @@ import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.SubtitleView
 import androidx.media3.ui.TimeBar
 import androidx.preference.PreferenceManager
+import androidx.vectordrawable.graphics.drawable.Animatable2Compat
 import androidx.vectordrawable.graphics.drawable.AnimatedVectorDrawableCompat
 import com.github.rubensousa.previewseekbar.PreviewBar
 import com.github.rubensousa.previewseekbar.media3.PreviewTimeBar
@@ -131,6 +134,8 @@ class PlayerView @JvmOverloads constructor(
         fun playerUpdated(player: Any?) {}
         /** Called on a short single-tap on empty player area (no swipe, no double-tap). */
         fun onSingleTap() {}
+        /** Called whenever the user interacts with the player controls (tap, button click, etc.). */
+        fun onPlayerInteraction() {}
         /** Called when the hold-for-speedup gesture starts (show=true) or ends (show=false). */
         fun onHoldSpeedUp(show: Boolean) {}
         /** Called during brightness swipe with the current extra-brightness alpha (0–1). */
@@ -330,7 +335,12 @@ class PlayerView @JvmOverloads constructor(
             }
 
             subView = exoPlayerView?.findViewById(androidx.media3.ui.R.id.exo_subtitles)
-            (player as? CS3IPlayer)?.initSubtitles(subView, subtitleHolder, CustomDecoder.style)
+            (player as? CS3IPlayer)?.initSubtitles(
+                subView,
+                subtitleHolder,
+                CustomDecoder.style,
+                exoPlayerView
+            )
             (player as? CS3IPlayer)?.let {
                 (it.imageGenerator as? PreviewGenerator)?.params =
                     ImageParams.new16by9(screenWidth)
@@ -375,6 +385,7 @@ class PlayerView @JvmOverloads constructor(
             exoFfwdText?.text = context.getString(R.string.ffw_text_regular_format).format(seekSecs)
 
             playerPausePlay?.setOnClickListener {
+                callbacks?.onPlayerInteraction()
                 scheduleAutoHide()
                 if (currentPlayerStatus == CSPlayerLoading.IsEnded && isLayout(PHONE)) {
                     player.handleEvent(CSPlayerEvent.Restart, PlayerEventSource.UI)
@@ -383,10 +394,12 @@ class PlayerView @JvmOverloads constructor(
                 }
             }
             playerRew?.setOnClickListener  {
+                callbacks?.onPlayerInteraction()
                 scheduleAutoHide()
                 gestureHelper.rewind()
             }
             playerFfwd?.setOnClickListener {
+                callbacks?.onPlayerInteraction()
                 scheduleAutoHide()
                 gestureHelper.fastForward()
             }
@@ -541,10 +554,36 @@ class PlayerView @JvmOverloads constructor(
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
+    // Defined outside updateIsPlaying to prevent redundant object creation.
+    private val pausePlayAnimatable2CompatCallback = object : Animatable2Compat.AnimationCallback() {
+        override fun onAnimationEnd(drawable: Drawable?) {
+            playerPausePlay?.setImageResource(
+                if (player.getIsPlaying()) R.drawable.netflix_pause else R.drawable.netflix_play
+            )
+            super.onAnimationEnd(drawable)
+        }
+    }
+
+    private val pausePlayAnimatable2Callback = object : Animatable2.AnimationCallback() {
+        override fun onAnimationEnd(drawable: Drawable?) {
+            playerPausePlay?.setImageResource(
+                if (player.getIsPlaying()) R.drawable.netflix_pause else R.drawable.netflix_play
+            )
+            super.onAnimationEnd(drawable)
+        }
+    }
+
     fun updateIsPlaying(wasPlaying: CSPlayerLoading, isPlaying: CSPlayerLoading) {
         val isPlayingRightNow = CSPlayerLoading.IsPlaying == isPlaying
         val isBuffering = CSPlayerLoading.IsBuffering == isPlaying
         currentPlayerStatus = isPlaying
+
+        val currentPlayerDrawable = playerPausePlay?.drawable
+        if (currentPlayerDrawable is Animatable2Compat) {
+            currentPlayerDrawable.clearAnimationCallbacks()
+        } else if (currentPlayerDrawable is Animatable2) {
+            currentPlayerDrawable.clearAnimationCallbacks()
+        }
 
         keepScreenOn(isPlayingRightNow || isBuffering)
 
@@ -573,6 +612,14 @@ class PlayerView @JvmOverloads constructor(
                     playerPausePlay?.setImageResource(
                         if (isPlayingRightNow) R.drawable.netflix_pause else R.drawable.netflix_play
                     )
+                } else {
+                    // Some devices cannot animate SVGs well. They get a pixel-wide gap in the play icon.
+                    // Therefore, we need to manually set a static SVG on animation end
+                    if (drawable is Animatable2Compat) {
+                        drawable.registerAnimationCallback(pausePlayAnimatable2CompatCallback)
+                    } else if (drawable is Animatable2) {
+                        drawable.registerAnimationCallback(pausePlayAnimatable2Callback)
+                    }
                 }
             } else {
                 playerPausePlay?.setImageResource(
@@ -780,7 +827,11 @@ class PlayerView @JvmOverloads constructor(
                     player.handleEvent(CSPlayerEvent.NextEpisode, source = PlayerEventSource.Player)
                 }
             }
-            is PauseEvent -> Unit
+            is PauseEvent -> {
+                if (event.source == PlayerEventSource.UI) {
+                    callbacks?.onPlayerInteraction()
+                }
+            }
             is PlayEvent -> Unit
         }
     }

@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.utils
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.APIHolder.unixTimeMS
@@ -33,6 +34,8 @@ import com.lagradost.cloudstream3.ui.result.VideoWatchState
 import com.lagradost.cloudstream3.utils.AppContextUtils.filterProviderByPreferredMedia
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
 import com.lagradost.cloudstream3.utils.serializers.WriteOnlySerializer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
@@ -161,6 +164,7 @@ object DataStoreHelper {
         }
 
     @Serializable
+    @Immutable
     data class Account(
         @JsonProperty("keyIndex") @SerialName("keyIndex") val keyIndex: Int,
         @JsonProperty("name") @SerialName("name") val name: String,
@@ -180,6 +184,10 @@ object DataStoreHelper {
     var selectedKeyIndex by PreferenceDelegate("$TAG/account_key_index", 0)
     val currentAccount: String get() = selectedKeyIndex.toString()
 
+    private val _selectedAccountNumberFlow = MutableStateFlow(0)
+    /** What account instance we are on, this number changes whenever anything about local accounts changes */
+    val selectedAccountNumberFlow : StateFlow<Int> = _selectedAccountNumberFlow
+
     /**
      * Get or set the current account homepage.
      * Setting this does not automatically reload the homepage.
@@ -195,11 +203,13 @@ object DataStoreHelper {
             }
         }
 
-    fun setAccount(account: Account) {
+    fun setAccount(account: Account, showToast : Boolean = true) {
         val homepage = currentHomePage
         selectedKeyIndex = account.keyIndex
         AccountManager.updateAccountIds()
-        showToast(context?.getString(R.string.logged_account, account.name) ?: account.name)
+        if(showToast) {
+            showToast(context?.getString(R.string.logged_account, account.name) ?: account.name)
+        }
         MainActivity.bookmarksUpdatedEvent(true)
         MainActivity.reloadLibraryEvent(true)
         val oldAccount = accounts.find { it.keyIndex == account.keyIndex }
@@ -207,6 +217,7 @@ object DataStoreHelper {
             // This is not a new account, and the homepage has changed, reload it
             MainActivity.reloadHomeEvent(true)
         }
+        _selectedAccountNumberFlow.value += 1
     }
 
     fun getDefaultAccount(context: Context): Account {
@@ -694,11 +705,18 @@ object DataStoreHelper {
         setKey("$currentAccount/$VIDEO_POS_DUR", id.toString(), PosDur(pos, dur))
     }
 
+    /** To prevent some issues with set key, we just use a dirty cache to prevent duplicate calls */
+    var oldData = listOf<Any?>()
     /**
      * Sets the position, duration, and resume data of an episode/movie,
      * If nextEpisode is not specified it will not be able to set the next episode as resumable if progress > NEXT_WATCH_EPISODE_PERCENTAGE
      */
     fun setViewPosAndResume(id: Int?, position: Long, duration: Long, currentEpisode: Any?, nextEpisode: Any?) {
+        val newData = listOf(id,position,duration,currentEpisode,nextEpisode)
+        if(newData == oldData) {
+            return
+        }
+        oldData = newData
         setViewPos(id, position, duration)
         if (id != null) {
             when (val meta = currentEpisode) {

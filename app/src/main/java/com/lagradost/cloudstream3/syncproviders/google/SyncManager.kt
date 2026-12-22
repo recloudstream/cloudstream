@@ -3,6 +3,7 @@ package com.lagradost.cloudstream3.syncproviders.google
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.Log
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
@@ -46,6 +47,7 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
@@ -297,7 +299,7 @@ object SyncManager {
         }
     }
 
-    private fun parseShard(json: String): Shard {
+    internal fun parseShard(json: String): Shard {
         val obj = JSONObject(json)
         val dataObj = obj.getJSONObject("data")
         val dataMap = mutableMapOf<String, Any>()
@@ -308,28 +310,40 @@ object SyncManager {
     }
 
     private fun applyShard(context: Context, shard: Shard, isDataStore: Boolean) {
-        if (isDataStore) {
-            val prefs = context.getSharedPreferences("rebuild_preference", Context.MODE_PRIVATE)
-            prefs.edit {
-                shard.data.forEach { (key, value) ->
+        val prefs = if (isDataStore) {
+            context.getSharedPreferences("rebuild_preference", Context.MODE_PRIVATE)
+        } else {
+            PreferenceManager.getDefaultSharedPreferences(context)
+        }
+        applyShardToPrefs(prefs, shard, isDataStore)
+    }
+
+    internal fun applyShardToPrefs(prefs: SharedPreferences, shard: Shard, isDataStore: Boolean) {
+        prefs.edit {
+            shard.data.forEach { (key, value) ->
+                if (isDataStore) {
                     Log.d(TAG, "Applying datastore key: $key")
                     if (value is String) {
                         putString(key, value)
                     } else {
                         putString(key, value.toString())
                     }
-                }
-            }
-        } else {
-            val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-            prefs.edit {
-                shard.data.forEach { (key, value) ->
+                } else {
                     when (value) {
                         is Boolean -> putBoolean(key, value)
                         is Int -> putInt(key, value)
                         is Long -> putLong(key, value)
                         is Float -> putFloat(key, value)
                         is String -> putString(key, value)
+                        is JSONArray -> {
+                            val stringSet = (0 until value.length())
+                                .mapNotNull { if (value.isNull(it)) null else value.get(it).toString() }
+                                .toSet()
+                            putStringSet(key, stringSet)
+                        }
+                        is Set<*> -> {
+                            putStringSet(key, value.mapNotNull { it?.toString() }.toSet())
+                        }
                         else -> putString(key, value.toString())
                     }
                 }

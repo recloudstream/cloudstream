@@ -180,6 +180,8 @@ import com.lagradost.cloudstream3.utils.downloader.DownloadQueueManager
 import com.lagradost.cloudstream3.utils.setText
 import com.lagradost.cloudstream3.utils.setTextHtml
 import com.lagradost.cloudstream3.utils.txt
+import com.lagradost.cloudstream4.compose.CloudStreamThemeAppSettings
+import com.lagradost.cloudstream4.theme.CloudStreamTheme
 import com.lagradost.safefile.SafeFile
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -356,8 +358,13 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             R.id.navigation_search
                     } else if (safeURI(str)?.scheme == APP_STRING_PLAYER) {
                         val uri = str.toUri()
+                        // "cloudstreamplayer:x" and "cloudstreamplayer:/x" have no authority, and
+                        // getQueryParameter throws on the first, so check before reading either
+                        val authority = uri.authority ?: return false
                         val name = uri.getQueryParameter("name")
-                        val url = URLDecoder.decode(uri.authority, "UTF-8")
+                        // uri.authority is decoded already, and decoding it again fails on a "%"
+                        // that isn't an escape, like in ".../100%.mp4": then it is used as it is
+                        val url = safe { URLDecoder.decode(authority, "UTF-8") } ?: authority
 
                         navigate(
                             R.id.global_to_navigation_player,
@@ -1316,6 +1323,14 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 padRight = false,
                 padTop = false
             )
+
+            composeView.apply {
+                setContent {
+                    CloudStreamThemeAppSettings {
+                        MainActivityScreen.Content()
+                    }
+                }
+            }
         }
 
         // overscan
@@ -1388,7 +1403,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     }
 
                     //Automatically download not existing plugins, using mode specified.
-                    val autoDownloadPlugin = AutoDownloadMode.getEnum(
+                    /*val autoDownloadPlugin = AutoDownloadMode.getEnum(
                         settingsManager.getInt(
                             getString(R.string.auto_download_plugins_key),
                             0
@@ -1399,7 +1414,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             this@MainActivity,
                             autoDownloadPlugin
                         )
-                    }
+                    }*/
                 }
 
                 ioSafe {
@@ -1998,9 +2013,9 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
         handleAppIntent(intent)
 
-        ioSafe {
-            runAutoUpdate()
-        }
+        //ioSafe {
+        //    runAutoUpdate()
+        //}
 
         FcastManager().init(this, false)
 
