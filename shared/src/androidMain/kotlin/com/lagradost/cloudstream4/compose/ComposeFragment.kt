@@ -11,6 +11,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import com.lagradost.cloudstream4.generated.resources.Res
+import com.lagradost.cloudstream4.generated.resources.poster
+import com.lagradost.cloudstream4.generated.resources.poster_horizontal
+import com.lagradost.cloudstream4.generated.resources.star_filled
 import com.lagradost.cloudstream4.rememberAppSettings
 import com.lagradost.cloudstream4.theme.CloudStreamTheme
 import com.lagradost.cloudstream4.theme.perfToColor
@@ -70,7 +74,18 @@ fun CloudStreamThemeAppSettings(content: @Composable () -> Unit) {
                 episode = posterShowEpisode,
                 posterSize = posterSize,
                 rating = posterShowRating,
-                bottomTitle = bottomTitle
+                bottomTitle = bottomTitle,
+                star = rememberVectorAsBitmap(Res.drawable.star_filled, TINY_SIZE, TINY_SIZE),
+                verticalFallbackPoster = rememberVectorAsBitmap(
+                    Res.drawable.poster,
+                    VERTICAL_POSTER_WIDTH,
+                    VERTICAL_POSTER_WIDTH / VERTICAL_ASPECT_RATIO
+                ),
+                horizontalFallbackPoster = rememberVectorAsBitmap(
+                    Res.drawable.poster_horizontal,
+                    HORIZONTAL_POSTER_WIDTH,
+                    HORIZONTAL_POSTER_WIDTH / HORIZONTAL_ASPECT_RATIO
+                )
             )
         ) {
             content()

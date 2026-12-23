@@ -14,6 +14,11 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.lagradost.cloudstream4.compose.ItemConfiguration
 import com.lagradost.cloudstream4.compose.LocalItemConfiguration
+import com.lagradost.cloudstream4.compose.rememberVectorAsBitmap
+import com.lagradost.cloudstream4.generated.resources.Res
+import com.lagradost.cloudstream4.generated.resources.poster
+import com.lagradost.cloudstream4.generated.resources.poster_horizontal
+import com.lagradost.cloudstream4.generated.resources.star_filled
 import com.mihon.presentation.LocalBackPress
 
 enum class CloudStreamThemeMode {
@@ -124,7 +129,10 @@ fun CloudStreamPreviewTheme(content: @Composable () -> Unit) {
             episode = true,
             posterSize = 0,
             rating = true,
-            bottomTitle = true
+            bottomTitle = true,
+            star = rememberVectorAsBitmap(Res.drawable.star_filled),
+            verticalFallbackPoster = rememberVectorAsBitmap(Res.drawable.poster),
+            horizontalFallbackPoster = rememberVectorAsBitmap(Res.drawable.poster_horizontal)
         )
     ) {
         CloudStreamTheme(content = content)

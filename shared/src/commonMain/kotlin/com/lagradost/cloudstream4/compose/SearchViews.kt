@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
@@ -60,9 +62,6 @@ import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.arrow_downward
 import com.lagradost.cloudstream4.generated.resources.no_results_found
-import com.lagradost.cloudstream4.generated.resources.poster
-import com.lagradost.cloudstream4.generated.resources.poster_horizontal
-import com.lagradost.cloudstream4.generated.resources.star_filled
 import com.lagradost.cloudstream4.theme.CloudStreamPreviewTheme
 import com.mihon.material.padding
 import kotlinx.collections.immutable.ImmutableList
@@ -99,6 +98,12 @@ private fun Preview() {
 
 const val HORIZONTAL_ASPECT_RATIO: Float = 1.0f / 0.63f
 const val VERTICAL_ASPECT_RATIO: Float = 0.63f
+val VERTICAL_POSTER_WIDTH = 120.dp
+val HORIZONTAL_POSTER_WIDTH = 240.dp
+val FOCUS_EXTRA_WIDTH = 20.dp
+val TINY_SIZE = 14.dp
+/** The white color on a poster/shadow/backdrop that should **not** change with theme */
+val whiteColor = Color(0xFFE9EAEE)
 
 /**
  * This is a custom override to fix issues with long press on TV,
@@ -252,8 +257,6 @@ fun DubSubLabel(
     }
 }
 
-val whiteColor = Color(0xFFE9EAEE)
-
 @Composable
 fun SearchResponseItem(
     response: ImmutableSearchResponse,
@@ -360,11 +363,13 @@ fun SearchResponseItem(
                     model = imageRequest,
                     contentDescription = response.name,
                     error =
-                        if (isHorizontal) {
-                            painterResource(Res.drawable.poster_horizontal)
-                        } else {
-                            painterResource(Res.drawable.poster)
-                        },
+                        BitmapPainter(
+                            if (isHorizontal) {
+                                settings.horizontalFallbackPoster
+                            } else {
+                                settings.verticalFallbackPoster
+                            }
+                        ),
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -467,17 +472,15 @@ fun SearchResponseItem(
                                 )
                                 Spacer(Modifier.width(MaterialTheme.padding.extraSmall * 0.5f))
                                 Icon(
-                                    painter = painterResource(Res.drawable.star_filled),
+                                    painter = BitmapPainter(settings.star),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.height(14.dp)
+                                    modifier = Modifier.size(TINY_SIZE)
                                 )
                             }
                         }
                     }
             }
-
-
         }
 
         if (settings.title && settings.bottomTitle) {

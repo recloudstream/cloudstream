@@ -94,6 +94,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -159,9 +160,11 @@ import com.lagradost.cloudstream4.compose.BlackButton
 import com.lagradost.cloudstream4.compose.Colors
 import com.lagradost.cloudstream4.compose.DotsIndicator
 import com.lagradost.cloudstream4.compose.EMULATOR
+import com.lagradost.cloudstream4.compose.FOCUS_EXTRA_WIDTH
 import com.lagradost.cloudstream4.compose.FocusButton
 import com.lagradost.cloudstream4.compose.FocusIconButton
 import com.lagradost.cloudstream4.compose.HORIZONTAL_ASPECT_RATIO
+import com.lagradost.cloudstream4.compose.HORIZONTAL_POSTER_WIDTH
 import com.lagradost.cloudstream4.compose.HorizontalTab
 import com.lagradost.cloudstream4.compose.ImmutableHomePageList
 import com.lagradost.cloudstream4.compose.ImmutableSearchResponse
@@ -178,8 +181,10 @@ import com.lagradost.cloudstream4.compose.SearchResponseAction
 import com.lagradost.cloudstream4.compose.SearchResponseItem
 import com.lagradost.cloudstream4.compose.SearchResponseOperation
 import com.lagradost.cloudstream4.compose.SingleSelectDialog
+import com.lagradost.cloudstream4.compose.TINY_SIZE
 import com.lagradost.cloudstream4.compose.TV
 import com.lagradost.cloudstream4.compose.VERTICAL_ASPECT_RATIO
+import com.lagradost.cloudstream4.compose.VERTICAL_POSTER_WIDTH
 import com.lagradost.cloudstream4.compose.WhiteButton
 import com.lagradost.cloudstream4.compose.WhiteFilterChip
 import com.lagradost.cloudstream4.compose.fadedOutline
@@ -621,10 +626,6 @@ fun Preview() {
 }
 
 object HomeScreen : Screen {
-    val VERTICAL_POSTER_WIDTH = 120.dp
-    val HORIZONTAL_POSTER_WIDTH = 240.dp
-    val FOCUS_EXTRA_WIDTH = 20.dp
-
     @Composable
     fun translation(status: DubStatus, episodes: Int?): String {
         val dubText = stringResource(
@@ -2114,7 +2115,7 @@ object HomeScreen : Screen {
                     painter = org.jetbrains.compose.resources.painterResource(Res.drawable.star_filled),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.height(14.dp)
+                    modifier = Modifier.height(TINY_SIZE)
                 )
             }
         }
@@ -2783,7 +2784,7 @@ object HomeScreen : Screen {
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     val isPreview = LocalInspectionMode.current
-                    var lastFocusIndex by rememberSaveable {
+                    val lastFocusIndex = rememberSaveable {
                         mutableIntStateOf(0)
                     }
                     var hasFocus by remember { mutableStateOf(false) }
@@ -2818,9 +2819,8 @@ object HomeScreen : Screen {
                         verticalAlignment = Alignment.CenterVertically) {
                         itemsIndexed(items, key = key) { index, t ->
                             val response = transform(t)
-                            val isFocused =
-                                (hasFocus || isPreview) && lastFocusIndex == index
-                            val isFirstItem = lastFocusIndex == index
+                            val isFirstItem = 0 == index
+                            var isFocused by remember { mutableStateOf(false) }
                             SearchResponseItem(
                                 translation = ::translation,
                                 response = response,
@@ -2848,8 +2848,9 @@ object HomeScreen : Screen {
                                         }
                                     )
                                     .onFocusChanged { newFocus ->
+                                        isFocused = newFocus.hasFocus
                                         if (newFocus.isFocused) {
-                                            lastFocusIndex = index
+                                            lastFocusIndex.intValue = index
                                         }
                                     }
                                     .let { modifier ->
@@ -2871,8 +2872,9 @@ object HomeScreen : Screen {
                         }
                     }
 
-                    val overlayResponse = lastFocusIndex.let(items::getOrNull)?.let(transform)
+                    val overlayResponse : ImmutableSearchResponse? = lastFocusIndex.intValue.let(items::getOrNull)?.let(transform)
                     if ((hasFocus || isPreview) && overlayResponse != null) {
+                        val settings = LocalItemConfiguration.current
                         Row {
                             Spacer(modifier = Modifier.width(MaterialTheme.padding.medium))
                             Column {
@@ -2885,15 +2887,13 @@ object HomeScreen : Screen {
                                                 model = target.imageRequest(),
                                                 contentDescription = target.name,
                                                 error =
-                                                    if (isHorizontal) {
-                                                        org.jetbrains.compose.resources.painterResource(
-                                                            Res.drawable.poster_horizontal
-                                                        )
-                                                    } else {
-                                                        org.jetbrains.compose.resources.painterResource(
-                                                            Res.drawable.poster
-                                                        )
-                                                    },
+                                                    BitmapPainter(
+                                                        if (isHorizontal) {
+                                                            settings.horizontalFallbackPoster
+                                                        } else {
+                                                            settings.verticalFallbackPoster
+                                                        }
+                                                    ),
                                                 modifier = Modifier.fillMaxSize()
                                             )
                                         }
@@ -2983,7 +2983,7 @@ object HomeScreen : Screen {
                         painter = painterResource(R.drawable.netflix_play),
                         tint = whiteColor,
                         contentDescription = null,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(TINY_SIZE)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
