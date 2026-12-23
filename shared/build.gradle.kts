@@ -39,6 +39,11 @@ kotlin {
             implementation(project(":library"))
         }
 
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
+
         androidMain.dependencies {
             implementation(libs.activity.compose)
             implementation(libs.preference.ktx)
