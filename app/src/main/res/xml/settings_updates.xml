@@ -34,13 +34,6 @@
 
     <PreferenceCategory
         android:title="@string/pref_category_backup">
-        
-        <Preference
-            app:icon="@drawable/ic_google_drive"
-            app:iconSpaceReserved="true"
-            android:key="@string/sync_category_account"
-            android:title="@string/sync_category_account"
-            android:summary="@string/sync_connect_summary" />
 
         <Preference
             app:icon="@drawable/baseline_save_as_24"

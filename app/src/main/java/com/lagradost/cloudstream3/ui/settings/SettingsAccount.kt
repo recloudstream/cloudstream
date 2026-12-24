@@ -14,6 +14,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
+import androidx.navigation.fragment.findNavController
 import androidx.preference.PreferenceManager
 import androidx.preference.SwitchPreference
 import androidx.recyclerview.widget.RecyclerView
@@ -40,6 +41,7 @@ import com.lagradost.cloudstream3.syncproviders.AuthUser
 import com.lagradost.cloudstream3.syncproviders.PlainAuthRepo
 import com.lagradost.cloudstream3.syncproviders.SubtitleRepo
 import com.lagradost.cloudstream3.syncproviders.SyncRepo
+import com.lagradost.cloudstream3.syncproviders.google.SyncManager
 import com.lagradost.cloudstream3.ui.BasePreferenceFragmentCompat
 import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
 import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
@@ -448,6 +450,11 @@ class SettingsAccount : BasePreferenceFragmentCompat(), BiometricCallback {
         //Hides the security  category on TV as it's only Biometric for now
         getPref(R.string.pref_category_security_key)?.hideOn(TV or EMULATOR)
 
+        getPref(R.string.sync_category_account)?.setOnPreferenceClickListener {
+            findNavController().navigate(R.id.action_navigation_global_to_navigation_settings_sync)
+            return@setOnPreferenceClickListener true
+        }
+
         getPref(R.string.biometric_key)?.hideOn(TV or EMULATOR)?.setOnPreferenceClickListener {
             val ctx = context ?: return@setOnPreferenceClickListener false
 
@@ -493,5 +500,13 @@ class SettingsAccount : BasePreferenceFragmentCompat(), BiometricCallback {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val isConnected = context?.let { SyncManager.getConnectedEmail(it) } != null
+        getPref(R.string.sync_category_account)?.setIcon(
+            if (isConnected) R.drawable.ic_google_drive_connected else R.drawable.ic_google_drive
+        )
     }
 }
