@@ -671,6 +671,7 @@ class CS3IPlayer : IPlayer {
     }
 
     override fun getSubtitleCues(): List<SubtitleCue> {
+        if (exoPlayer == null) return emptyList()
         return currentSubtitleDecoder?.getSubtitleCues() ?: emptyList()
     }
 
@@ -710,7 +711,6 @@ class CS3IPlayer : IPlayer {
             updatedTime()
 
         currentTextRenderer = null
-        currentSubtitleDecoder = null
 
         exoPlayer?.apply {
             playWhenReady = false
