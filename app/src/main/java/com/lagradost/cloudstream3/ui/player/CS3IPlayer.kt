@@ -145,7 +145,8 @@ class CS3IPlayer : IPlayer {
 
     /** libass for ASS/SSA subtitles, null if disabled */
     private var assSupport: LibassSubtitleSupport? = null
-
+    private var currentSubtitleDecoder: CustomSubtitleDecoderFactory? = null
+    private var currentTextRenderer: TextRenderer? = null
     private var isPlaying = false
     private var exoPlayer: ExoPlayer? = null
         set(value) {
@@ -1001,9 +1002,6 @@ class CS3IPlayer : IPlayer {
                 .build()
             return trackSelector
         }
-
-        private var currentSubtitleDecoder: CustomSubtitleDecoderFactory? = null
-        private var currentTextRenderer: TextRenderer? = null
     }
 
     private fun getCurrentTimestamp(writePosition: Long? = null): VideoSkipStamp? {
