@@ -375,6 +375,18 @@ data class ExtensionsState(
     val derivedRepositoryState: DerivedRepositoryState =
         pluginFilter.repository?.let(plugins.state.repositories::get)
             ?: plugins.state.sumOfRepositories
+
+    companion object {
+        /** Start with the type and language filters from the last time */
+        fun from(settings: AppSettings): ExtensionsState {
+            val filter = FilterPlugin(
+                tvTypes = (TvType.entries - settings.plugins.hiddenTypes.get()).toPersistentSet(),
+                removeLanguages = settings.plugins.hiddenLanguages.get().toPersistentSet(),
+            )
+            val state = ExtensionsState(pluginFilter = filter)
+            return state.copy(plugins = state.plugins.filteringBy(filter))
+        }
+    }
 }
 
 @Immutable
@@ -462,7 +474,7 @@ class ExtensionsViewModel2(
     private val settings: AppSettings,
     private val manager: RepositoryManager,
     private val localUuid: Uuid = Uuid.random(),
-) : ViewModel(), StateContainer<ExtensionsState> by DefaultStateContainer(ExtensionsState()),
+) : ViewModel(), StateContainer<ExtensionsState> by DefaultStateContainer(ExtensionsState.from(settings)),
     EffectContainer<ExtensionsEffect> by DefaultEffectContainer(),
     ActionHandler<ExtensionsAction> {
     private val localRepository = Repository(
@@ -592,13 +604,17 @@ class ExtensionsViewModel2(
 
             is ExtensionsAction.FilterByInverseLanguages -> {
                 updateState {
+                    /** Only the languages in this repository can be selected, so keep the rest */
+                    val otherLanguages =
+                        pluginFilter.removeLanguages.removingAll(derivedRepositoryState.languageCount.keys)
                     val newPluginFilter =
-                        pluginFilter.copy(removeLanguages = action.removeLanguages)
+                        pluginFilter.copy(removeLanguages = otherLanguages.addingAll(action.removeLanguages))
                     copy(
                         plugins = plugins.filteringBy(newPluginFilter),
                         pluginFilter = newPluginFilter
                     )
                 }
+                settings.plugins.hiddenLanguages.set(state.value.pluginFilter.removeLanguages)
             }
 
             is ExtensionsAction.Search -> {
@@ -651,6 +667,7 @@ class ExtensionsViewModel2(
                         pluginFilter = newPluginFilter
                     )
                 }
+                settings.plugins.hiddenTypes.set(TvType.entries.toSet() - state.value.pluginFilter.tvTypes)
             }
         }
     }
