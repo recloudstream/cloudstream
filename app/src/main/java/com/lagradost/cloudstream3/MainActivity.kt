@@ -1381,6 +1381,10 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         )
                     } else {
                         ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(this@MainActivity)
+                        // What the update above does when it is done. Home, Search and the
+                        // download queue wait for these.
+                        PluginManager.loadedOnlinePlugins = true
+                        afterPluginsLoadedEvent.invoke(false)
                     }
 
                     //Automatically download not existing plugins, using mode specified.
