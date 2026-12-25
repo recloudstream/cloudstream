@@ -32,6 +32,13 @@
             android:icon="@drawable/animeskip"
             android:key="@string/animeskip_key" />
 
+        <Preference
+            app:icon="@drawable/ic_google_drive"
+            app:iconSpaceReserved="true"
+            android:key="@string/sync_category_account"
+            android:title="@string/sync_category_account"
+            android:summary="@string/sync_connect_summary" />
+
         <SwitchPreference
             android:defaultValue="false"
             android:icon="@drawable/ic_outline_account_circle_24"
