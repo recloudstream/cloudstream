@@ -11,6 +11,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import com.lagradost.cloudstream4.generated.resources.Res
+import com.lagradost.cloudstream4.generated.resources.poster
+import com.lagradost.cloudstream4.generated.resources.poster_horizontal
+import com.lagradost.cloudstream4.generated.resources.star_filled
 import com.lagradost.cloudstream4.rememberAppSettings
 import com.lagradost.cloudstream4.theme.CloudStreamTheme
 import com.lagradost.cloudstream4.theme.perfToColor
@@ -38,6 +42,19 @@ fun CloudStreamThemeAppSettings(content: @Composable () -> Unit) {
     val layout by settings.ui.layout.collectAsState()
     val layoutFlag = DeviceLayout.layoutToFlag(LocalContext.current, layout)
 
+    /**
+     * Because these settings are rarely changes,
+     * we do this here to prevent each and every poster from collecting this state
+     * */
+    val posterShowDub by settings.ui.posterShowDub.collectAsState()
+    val posterShowHd by settings.ui.posterShowHd.collectAsState()
+    val posterShowSub by settings.ui.posterShowSub.collectAsState()
+    val posterShowTitle by settings.ui.posterShowTitle.collectAsState()
+    val posterShowEpisode by settings.ui.posterShowEpisode.collectAsState()
+    val posterSize by settings.ui.posterSize.collectAsState()
+    val posterShowRating by settings.ui.posterShowRating.collectAsState()
+    val bottomTitle by settings.ui.bottomTitle.collectAsState()
+
     CloudStreamTheme(
         mode = perfToMode(mode),
         primaryColor = perfToColor(primaryColor),
@@ -48,7 +65,28 @@ fun CloudStreamThemeAppSettings(content: @Composable () -> Unit) {
 
         CompositionLocalProvider(
             LocalBackPress provides backDispatcher::onBackPressed,
-            DeviceLayout.LocalLayout provides layoutFlag
+            DeviceLayout.LocalLayout provides layoutFlag,
+            LocalItemConfiguration provides ItemConfiguration(
+                dub = posterShowDub,
+                hd = posterShowHd,
+                sub = posterShowSub,
+                title = posterShowTitle,
+                episode = posterShowEpisode,
+                posterSize = posterSize,
+                rating = posterShowRating,
+                bottomTitle = bottomTitle,
+                star = rememberVectorAsBitmap(Res.drawable.star_filled, TINY_SIZE, TINY_SIZE),
+                verticalFallbackPoster = rememberVectorAsBitmap(
+                    Res.drawable.poster,
+                    VERTICAL_POSTER_WIDTH,
+                    VERTICAL_POSTER_WIDTH / VERTICAL_ASPECT_RATIO
+                ),
+                horizontalFallbackPoster = rememberVectorAsBitmap(
+                    Res.drawable.poster_horizontal,
+                    HORIZONTAL_POSTER_WIDTH,
+                    HORIZONTAL_POSTER_WIDTH / HORIZONTAL_ASPECT_RATIO
+                )
+            )
         ) {
             content()
         }

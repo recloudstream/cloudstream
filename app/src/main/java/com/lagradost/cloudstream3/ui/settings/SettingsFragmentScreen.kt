@@ -4,8 +4,13 @@ import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.os.Bundle
 import androidx.activity.result.ActivityResultLauncher
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,12 +24,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +69,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import coil3.compose.AsyncImage
@@ -100,12 +107,12 @@ import java.util.Locale
 import java.util.TimeZone
 
 object SettingsFragmentScreen : Screen {
-    fun <I> ActivityResultLauncher<I>.launchSafe(input : I, options: ActivityOptionsCompat? = null) {
+    fun <I> ActivityResultLauncher<I>.launchSafe(input: I, options: ActivityOptionsCompat? = null) {
         try {
             this.launch(input = input, options = options)
-        } catch (_ : ActivityNotFoundException) {
+        } catch (_: ActivityNotFoundException) {
             showToast(R.string.app_not_found_error)
-        } catch (t : Throwable) {
+        } catch (t: Throwable) {
             /** This should not ever happen, but again Java is wack */
             showToast(t.toString())
             logError(t)
@@ -196,6 +203,85 @@ object SettingsFragmentScreen : Screen {
         val subtitle: PersistentList<Int>,
     )
 
+    @Composable
+    fun AccountPin(size: Dp) {
+        val default = DataStoreHelper.getDefaultAccount(
+            LocalContext.current
+        )
+        val flow by DataStoreHelper.selectedAccountNumberFlow.collectAsState()
+        val account = remember(flow) {
+            DataStoreHelper.getCurrentAccount() ?: default
+        }
+
+        val image =
+            account.customImage ?: profileImages.getOrNull(account.defaultImageIndex)
+            ?: profileImages.first()
+
+        AsyncImage(
+            contentScale = ContentScale.Crop,
+            model = image,
+            modifier = Modifier
+                .focusOutline(shape = CircleShape)
+                .circleBorder(size)
+                .clickable {
+                    activity.navigate(
+                        R.id.accountSelectActivity,
+                        Bundle().apply { putBoolean("isFromMainActivity", true) }
+                    )
+                },
+            contentDescription = null,
+        )
+    }
+
+    @Composable
+    fun Account() {
+        val default = DataStoreHelper.getDefaultAccount(
+            LocalContext.current
+        )
+        val flow by DataStoreHelper.selectedAccountNumberFlow.collectAsState()
+        val account = remember(flow) {
+            DataStoreHelper.getCurrentAccount() ?: default
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .focusOutline()
+                .clickable {
+                    activity.navigate(
+                        R.id.accountSelectActivity,
+                        Bundle().apply { putBoolean("isFromMainActivity", true) }
+                    )
+                }
+                .padding(
+                    vertical = MaterialTheme.padding.large,
+                    horizontal = MaterialTheme.padding.medium
+                )
+        ) {
+            val image =
+                account.customImage ?: profileImages.getOrNull(account.defaultImageIndex)
+                ?: profileImages.first()
+
+            AsyncImage(
+                contentScale = ContentScale.Crop,
+                model = image,
+                modifier = Modifier.circleBorder(50.dp),
+                contentDescription = null,
+            )
+            Spacer(modifier = Modifier.width(MaterialTheme.padding.medium))
+            Column {
+                Text(
+                    text = account.name,
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(
+                    text = stringResource(R.string.title_settings),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
@@ -223,51 +309,7 @@ object SettingsFragmentScreen : Screen {
             Column(modifier = Modifier.verticalScroll(outerListState)) {
                 Spacer(modifier = Modifier.height(MaterialTheme.padding.small))
 
-                val default = DataStoreHelper.getDefaultAccount(
-                    LocalContext.current
-                )
-                val flow by DataStoreHelper.selectedAccountNumberFlow.collectAsState()
-                val account = remember(flow) {
-                    DataStoreHelper.getCurrentAccount() ?: default
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .focusOutline()
-                        .clickable {
-                            activity.navigate(
-                                R.id.accountSelectActivity,
-                                Bundle().apply { putBoolean("isFromMainActivity", true) }
-                            )
-                        }
-                        .padding(
-                            vertical = MaterialTheme.padding.large,
-                            horizontal = MaterialTheme.padding.medium
-                        )
-                ) {
-                    val image =
-                        account.customImage ?: profileImages.getOrNull(account.defaultImageIndex)
-                        ?: profileImages.first()
-
-                    AsyncImage(
-                        contentScale = ContentScale.Crop,
-                        model = image,
-                        modifier = Modifier.circleBorder(50.dp),
-                        contentDescription = null,
-                    )
-                    Spacer(modifier = Modifier.width(MaterialTheme.padding.medium))
-                    Column {
-                        Text(
-                            text = account.name,
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                        Text(
-                            text = stringResource(R.string.title_settings),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
+                Account()
 
                 Spacer(modifier = Modifier.height(MaterialTheme.padding.small))
                 SettingsSearch(textFieldState = textFieldState)
@@ -308,9 +350,13 @@ object SettingsFragmentScreen : Screen {
             )
         }.toPersistentList()
 
-    @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
     @Composable
-    fun SettingsSearch(textFieldState: TextFieldState) {
+    fun SettingsSearch(
+        textFieldState: TextFieldState,
+        trailingIcon: @Composable (() -> Unit)? = null,
+        placeHolder: String = stringResource(R.string.search_hint),
+        onKeyboardAction: KeyboardActionHandler? = null,
+    ) {
         var hasFocus by remember { mutableStateOf(false) }
         var isWritable by remember { mutableStateOf(false) }
         val focusProgress by animateFloatAsState(targetValue = if (hasFocus) 1.0f else 0.0f)
@@ -328,8 +374,9 @@ object SettingsFragmentScreen : Screen {
                  * showKeyboardOnFocus is somewhat bugged, so need to change this to true when you
                  * press it, as otherwise no keyboard will show even with keyboardController
                  * */
-                showKeyboardOnFocus = if (isTv) isWritable else true
+                showKeyboardOnFocus = !isTv || isWritable,
             ),
+            onKeyboardAction = onKeyboardAction,
             lineLimits = TextFieldLineLimits.SingleLine,
             modifier = Modifier
                 .fillMaxWidth()
@@ -359,7 +406,7 @@ object SettingsFragmentScreen : Screen {
                     }
                 },
             placeholder = {
-                Text(text = stringResource(R.string.search_hint))
+                Text(text = placeHolder, maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
             shape = CircleShape,
             colors = TextFieldDefaults.colors(
@@ -403,11 +450,24 @@ object SettingsFragmentScreen : Screen {
                 }
             },
             trailingIcon = {
-                Crossfade(
+                /**
+                 * We use AnimatedContent as we want it to be Alignment.CenterEnd,
+                 * but the crossfade aligns it on the left if they are of different sizes causing
+                 * weird jumping UI
+                 * */
+                AnimatedContent(
                     targetState = hasFocus,
-                    label = "rightsearch",
-                ) { value ->
-                    if (value) {
+                    contentAlignment = Alignment.CenterEnd,
+                    transitionSpec = {
+                        ContentTransform(
+                            targetContentEnter = fadeIn(animationSpec = tween()),
+                            initialContentExit = fadeOut(animationSpec = tween()),
+                            sizeTransform = null
+                        )
+                    },
+                    label = "trailingIcon",
+                ) { state ->
+                    if (state) {
                         IconButton(onClick = {
                             textFieldState.edit { replace(0, length, "") }
                         }) {
@@ -416,6 +476,8 @@ object SettingsFragmentScreen : Screen {
                                 contentDescription = null
                             )
                         }
+                    } else {
+                        trailingIcon?.invoke()
                     }
                 }
             },
