@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.actions.VideoClickActionHolder
+import com.lagradost.cloudstream3.ui.player.TrackLanguageOrder
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityProfileDialog
 import com.lagradost.cloudstream3.ui.settings.SettingsFragment.Companion.getFolderSize
 import com.lagradost.cloudstream3.ui.subtitles.ChromecastSubtitlesFragment
@@ -101,6 +102,27 @@ object SettingsPlayerScreen : SearchableSettings {
                         icon = painterResource(R.drawable.play_arrow_24px),
                         preference = settings.player.defaultPlayer,
                         entries = players,
+                    ),
+
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.audio_language_order),
+                        subtitle = stringResource(R.string.track_language_order_help),
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                        onClick = { activity?.editLanguageOrder(TrackLanguageOrder.Audio) },
+                    ),
+
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.subtitle_language_order),
+                        subtitle = stringResource(R.string.track_language_order_help),
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                        onClick = { activity?.editLanguageOrder(TrackLanguageOrder.Subtitles) },
+                    ),
+
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.playback_options),
+                        subtitle = stringResource(R.string.playback_options_help),
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                        onClick = { activity?.editPlaybackPreferences() },
                     ),
 
                     Preference.PreferenceItem.TextPreference(
