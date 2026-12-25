@@ -355,6 +355,12 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
         ) {
             if (header == null) return
             val pairList = getPairList(header)
+            // Take the listeners of an earlier bind off first. Checking the chips below would
+            // run them, and they report the chips that are checked at that moment as the
+            // selection, while only some chips are set or shown.
+            for ((button, _) in pairList) {
+                button?.setOnCheckedChangeListener(null)
+            }
             for ((button, types) in pairList) {
                 val isValid = validTypes.any { types.contains(it) }
                 button?.isVisible = isValid
