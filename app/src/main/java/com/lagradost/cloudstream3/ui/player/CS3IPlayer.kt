@@ -1458,8 +1458,6 @@ class CS3IPlayer : IPlayer {
                 when (drm.uuid) {
                     CLEARKEY_DRM_UUID.toJavaUuid() -> {
                         // Use headers from DrmMetadata for media requests
-                        val client = dataSourceFactory
-                            ?: throw IllegalArgumentException("Must supply onlineSource")
                         val drmCallback =
                             LocalMediaDrmCallback("{\"keys\":[{\"kty\":\"${drm.kty}\",\"k\":\"${drm.key}\",\"kid\":\"${drm.kid}\"}],\"type\":\"temporary\"}".toByteArray())
                         val manager = DefaultDrmSessionManager.Builder()
@@ -1472,7 +1470,7 @@ class CS3IPlayer : IPlayer {
                             )
                             .build(drmCallback)
 
-                        DashMediaSource.Factory(client)
+                        defaultMediaSourceFactory
                             .setDrmSessionManagerProvider { manager }
                             .createMediaSource(item.mediaItem)
                     }
@@ -1493,7 +1491,7 @@ class CS3IPlayer : IPlayer {
                             )
                             .build(drmCallback)
 
-                        DashMediaSource.Factory(client)
+                        defaultMediaSourceFactory
                             .setDrmSessionManagerProvider { manager }
                             .createMediaSource(item.mediaItem)
                     }
