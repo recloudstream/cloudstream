@@ -81,6 +81,8 @@ abstract class BaseFetchButton(context: Context, attributeSet: AttributeSet) :
         ioSafe {
             val savedData = VideoDownloadManager.getDownloadFileInfo(appContext, id)
             mainWork {
+                if (persistentId != id) return@mainWork
+
                 if (savedData != null) {
                     val downloadedBytes = savedData.fileLength
                     val totalBytes = savedData.totalBytes
@@ -95,9 +97,14 @@ abstract class BaseFetchButton(context: Context, attributeSet: AttributeSet) :
     abstract fun setStatus(status: VideoDownloadManager.DownloadType?)
 
     fun getStatus(id: Int, downloadedBytes: Long, totalBytes: Long): DownloadStatusTell {
-        // some extra padding for just in case
+        val isDone = downloadedBytes > 1024L && (
+                // some extra padding for just in case
+                downloadedBytes + 1024L >= totalBytes ||
+                        (totalBytes > 0 && downloadedBytes * 100L >= totalBytes * 98L)
+                )
+
         return VideoDownloadManager.downloadStatus[id]
-            ?: if (downloadedBytes > 1024L && downloadedBytes + 1024L >= totalBytes) {
+            ?: if (isDone) {
                 DownloadStatusTell.IsDone
             } else DownloadStatusTell.IsPaused
     }
