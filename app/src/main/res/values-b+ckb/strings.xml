@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$sئەڵقەى%2$d</string>
-    <string name="cast_format" formatted="true">تیم:%s</string>
+    <plurals name="cast_format">
+        <item quantity="one">تیم:%s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">ئەڵقەی %d لە</string>
     <string name="next_season_episode_format" formatted="true">وەرزی %1$d ئەڵقەی %2$d لە</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dd %2$dh %3$dm</string>

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="cast_format" formatted="true">출연: %s</string>
+    <plurals name="cast_format">
+        <item quantity="other">출연: %s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">에피소드 %d 공개 예정</string>
     <string name="search_poster_img_des">포스터</string>
     <string name="episode_poster_img_des">에피소드 포스터</string>
@@ -774,4 +776,12 @@
     <string name="software_decoding_audio_desc">오디오 소프트웨어 디코딩 시 더 많은 오디오 형식이 활성화되며, 일부 오디오 누락 문제를 해결할 수 있습니다</string>
     <string name="tunneled_playback">터널링 재생</string>
     <string name="tunneled_playback_desc">터널링 재생은 4K 동영상의 끊김 현상을 개선할 수 있지만, 지원하지 않는 기기에서는 재생 문제를 유발할 수 있습니다</string>
+    <string name="auto_skip_popup_settings">자동 건너뛰기</string>
+    <string name="auto_skip_popup_settings_des">카운트다운 후에 오프닝과 엔딩을 자동으로 건너뜁니다. 화면이나 아무 키를 눌러 취소합니다.</string>
+    <string name="auto_skip_countdown_settings">자동 건너뛰기 카운트다운 (초)</string>
+    <string name="auto_skip_types_settings">자동 건너뛰기 유형</string>
+    <string name="auto_skip_countdown_settings_des">자동으로 건너뛰기 전 기다릴 시간입니다. 0으로 설정하면 즉시 건너뜁니다</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
+    <string name="libass_subtitles_settings">자막 렌더링 개선 (ASS/SSA)</string>
+    <string name="libass_subtitles_settings_des">(애니메이션에서 흔한) 스타일 자막을 만들어진 그대로, 자체 글꼴, 색상, 위치, 효과를 적용해 표시합니다. 스타일 자막에는 자막 스타일 설정을 적용하지 않게 됩니다.</string>
 </resources>

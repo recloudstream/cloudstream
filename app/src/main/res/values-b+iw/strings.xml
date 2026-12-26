@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="preview_background_img_des">הרקע של ההצגה לפני</string>
-    <string name="cast_format" formatted="true">צוות שחקנים: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">צוות שחקנים: %s</item>
+    </plurals>
     <string name="go_back_img_des">לחזור</string>
     <string name="home_change_provider_img_des">לשנות ספק</string>
     <string name="player_speed_text_format" formatted="true">מהירות (%.2fx)</string>

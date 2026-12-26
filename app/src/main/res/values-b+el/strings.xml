@@ -350,7 +350,9 @@
     <string name="next_episode_format" formatted="true">Το επεισόδιο %d θα κυκλοφορήσει σε</string>
     <string name="filler" formatted="true">Φίλτρο</string>
     <string name="duration_format" formatted="true">%d λεπτά</string>
-    <string name="cast_format" formatted="true">Ηθοποιοί: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Ηθοποιοί: %s</item>
+    </plurals>
     <string name="next_episode_time_day_format" formatted="true">%1$dμ %2$dω %3$dλ</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dω %2$dλ</string>
     <string name="next_episode_time_min_format" formatted="true">%dλ</string>

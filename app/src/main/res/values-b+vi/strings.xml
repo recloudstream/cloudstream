@@ -3,7 +3,10 @@
     <!-- KEYS DON'T TRANSLATE -->
     <!-- FORMAT MIGHT TRANSLATE, WILL CAUSE CRASH IF APPLIED WRONG -->
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s Tập %2$d</string>
-    <string name="cast_format" formatted="true">Diễn viên: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Diễn viên: %s</item>
+        <item quantity="other">Dàn diễn viên: %s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">Tập %d sẽ ra mắt sau</string>
     <string name="next_episode_time_day_format" formatted="true">%1$d ngày %2$d giờ %3$d phút</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$d giờ %2$d phút</string>
@@ -738,9 +741,11 @@
     <string name="download_episode_range">Bạn có muốn tải xuống tập %s không?</string>
     <string name="cancel_queue_message">Bạn có muốn hủy tất cả tải xuống đang chờ không?</string>
     <plurals name="downloads_active">
+        <item quantity="one">%d đang tải xuống</item>
         <item quantity="other">%d đang tải xuống</item>
     </plurals>
     <plurals name="downloads_queued">
+        <item quantity="one">%d tải xuống đang chờ</item>
         <item quantity="other">%d tải xuống đang chờ</item>
     </plurals>
     <string name="extra_brightness_key">Đã bật độ sáng bổ sung</string>
@@ -754,6 +759,7 @@
     <string name="profile_hide_negative_sources">Ẩn nguồn có độ ưu tiên âm</string>
     <string name="profile_hide_error_sources">Ẩn nguồn có lỗi</string>
     <plurals name="links_hidden">
+        <item quantity="one">%d liên kết bị ẩn</item>
         <item quantity="other">%d liên kết bị ẩn</item>
     </plurals>
     <string name="log_cat">Nhật ký gỡ lỗi</string>
@@ -789,4 +795,12 @@
     <string name="software_decoding_audio_desc">Giải mã âm thanh bằng phần mềm hỗ trợ nhiều định dạng âm thanh hơn, khắc phục một số lỗi mất âm thanh</string>
     <string name="tunneled_playback">Phát lại qua đường hầm</string>
     <string name="tunneled_playback_desc">Phát lại qua đường hầm có thể cải thiện tình trạng giật hình trên video 4K, nhưng cũng có thể gây ra sự cố phát lại trên các thiết bị không được hỗ trợ</string>
+    <string name="auto_skip_popup_settings">Tự động bỏ qua</string>
+    <string name="auto_skip_popup_settings_des">Tự động bỏ qua giới thiệu và kết thúc sau thời gian đếm ngược. Hủy bằng cách chạm vào màn hình hoặc nhấn phím bất kỳ.</string>
+    <string name="auto_skip_countdown_settings">Thời gian đếm ngược tự động bỏ qua (Giây)</string>
+    <string name="auto_skip_countdown_settings_des">Thời gian chờ trước khi tự động bỏ qua. Đặt thành 0 để bỏ qua ngay lập tức</string>
+    <string name="auto_skip_types_settings">Các loại tự động bỏ qua</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
+    <string name="libass_subtitles_settings">Cải thiện kết xuất phụ đề (ASS/SSA)</string>
+    <string name="libass_subtitles_settings_des">Hiển thị phụ đề có định dạng (thường gặp trong anime) theo đúng thiết kế gốc, với phông chữ, màu sắc, vị trí và hiệu ứng riêng. Cài đặt kiểu phụ đề của bạn sẽ không áp dụng chúng.</string>
 </resources>

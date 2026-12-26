@@ -140,7 +140,9 @@
     <string name="play_with_app_name">Paleisti su CloudStream</string>
     <string name="subs_subtitle_elevation">Subtitrų lygis</string>
     <string name="episodes">Serijos</string>
-    <string name="cast_format" formatted="true">Skleisti: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Skleisti: %s</item>
+    </plurals>
     <string name="season">Sezonas</string>
     <string name="added_sync_format" formatted="true">Pridėta %s</string>
     <string name="video_source">Šaltinis</string>
