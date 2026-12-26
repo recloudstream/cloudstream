@@ -246,6 +246,7 @@ interface IPlayer {
         subtitle: SubtitleData?,
         autoPlay: Boolean? = true,
         preview : Boolean = true,
+        isLive: Boolean = false,
     )
 
     fun reloadPlayer(context: Context)
