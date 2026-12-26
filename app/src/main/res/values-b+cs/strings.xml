@@ -3,7 +3,9 @@
     <!-- KEYS DON'T TRANSLATE -->
     <!-- FORMAT MIGHT TRANSLATE, WILL CAUSE CRASH IF APPLIED WRONG -->
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s Ep %2$d</string>
-    <string name="cast_format" formatted="true">Hrají: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Hrají: %s</item>
+    </plurals>
     <!-- IS NOT NEEDED TO TRANSLATE AS THEY ARE ONLY USED FOR SCREEN READERS AND WONT SHOW UP TO NORMAL USERS -->
     <string name="result_poster_img_des">Plakát</string>
     <string name="search_poster_img_des">Plakát</string>

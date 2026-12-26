@@ -23,7 +23,9 @@
     <string name="skip_type_mixed_ed">Penamat bercampur</string>
     <string name="skip_type_recap">Imbas kembali</string>
     <string name="next_episode_format" formatted="true">Episod %d akan disiarkan dalam</string>
-    <string name="cast_format" formatted="true">Pelakon:%s</string>
+    <plurals name="cast_format">
+        <item quantity="other">Pelakon:%s</item>
+    </plurals>
     <string name="safe_mode_title">Mod Selamat Hidup</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dh %2$dj %3$dm</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dj %2$dm</string>

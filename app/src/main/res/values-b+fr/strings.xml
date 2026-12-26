@@ -143,7 +143,9 @@
     <string name="provider_lang_settings">Langues des extensions</string>
     <string name="preferred_media_settings">Médias préférées</string>
     <string name="automatic">Auto</string>
-    <string name="cast_format">Distribution : %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Distribution : %s</item>
+    </plurals>
     <string name="duration_format">%d min</string>
     <string name="search_hint_site">Rechercher sur %s…</string>
     <string name="type_re_watching">À re-regarder</string>

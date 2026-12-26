@@ -6,7 +6,12 @@
     <string name="home_change_provider_img_des">Змінити постачальника</string>
     <string name="go_back_img_des">Назад</string>
     <string name="rated_format" formatted="true">Рейтинг: %.1f</string>
-    <string name="cast_format" formatted="true">У ролях: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">\t\t\nУ ролях: %s</item>
+        <item quantity="few">\t\t\nУ ролях: %s</item>
+        <item quantity="many">\t\t\nУ ролях: %s</item>
+        <item quantity="other">\t\t\nУ ролях: %s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">%d епізод вийде через</string>
     <string name="result_poster_img_des">Плакат</string>
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s Еп %2$d</string>
@@ -783,4 +788,12 @@
     <string name="software_decoding_audio_desc">Декодування аудіо програмним забезпечення вмикає більше аудіо форматів, лагодить деякі не аудіо помилки</string>
     <string name="tunneled_playback">Відтворення через тунель</string>
     <string name="tunneled_playback_desc">Тунельне відтворення може покращити завмирання на 4к відео, але також може спричинити помилки відтворення на не підтримуваних пристроях</string>
+    <string name="libass_subtitles_settings">Покращений показ субтитрів (ASS/SSA)</string>
+    <string name="libass_subtitles_settings_des">Показує стилізовані субтитри (поширені в аніме) такими, якими їх створили, з власними шрифтами, кольорами, розташуванням і ефектами. Ваші налаштування стилю субтитрів до них не застосовуватимуться.</string>
+    <string name="auto_skip_popup_settings">Автопропуск</string>
+    <string name="auto_skip_popup_settings_des">Автоматично пропускати опенінґ і ендінґ після зворотного відліку. Скасувати можна, торкнувшись екрана або натиснувши будь-яку клавішу.</string>
+    <string name="auto_skip_countdown_settings">Зворотний відлік автопропуску (у секундах)</string>
+    <string name="auto_skip_countdown_settings_des">Скільки чекати перед автоматичним пропусканням. Встановіть 0, щоб пропускати миттєво</string>
+    <string name="auto_skip_types_settings">Типи автопропуску</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
 </resources>

@@ -306,7 +306,10 @@
     <string name="category_ui">Layout</string>
     <string name="quality_4k">4K</string>
     <string name="app_layout_subtext">Ändra appens utseende så att den passar din enhet</string>
-    <string name="cast_format" formatted="true">Skådespelare: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">\t\t\nSkådespelare: %s: %s</item>
+        <item quantity="other">Skådespelare: %s</item>
+    </plurals>
     <string name="play_livestream_button">Spela Livestream</string>
     <string name="login_format" formatted="true">%1$s %2$s</string>
     <string name="subtitle_offset_extra_hint_none_format">Ingen undertextfördröjning</string>
@@ -777,4 +780,12 @@
     <string name="software_decoding_audio_desc">Mjukvarubaserad ljudavkodning möjliggör stöd för fler ljudformat och åtgärdar vissa problem där ljud saknas</string>
     <string name="tunneled_playback">Tunnlad uppspelning</string>
     <string name="tunneled_playback_desc">Tunnlad uppspelning kan förbättra hackighet i 4K-videor, men kan även orsaka uppspelningsproblem på enheter som inte stöds</string>
+    <string name="auto_skip_popup_settings">Automatisk överhoppning</string>
+    <string name="auto_skip_popup_settings_des">Hoppa automatiskt över öppningar och avslut efter en nedräkning. Avbryt genom att trycka på skärmen eller valfri tangent.</string>
+    <string name="auto_skip_countdown_settings">Automatisk nedräkning för överhoppning (sekunder)</string>
+    <string name="auto_skip_countdown_settings_des">Hur länge man ska vänta innan man hoppar över automatiskt. Ställ in på 0 för att hoppa över omedelbart</string>
+    <string name="auto_skip_types_settings">Typer av automatiskt överhoppning</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
+    <string name="libass_subtitles_settings">Förbättrad rendering av undertexter (ASS/SSA)</string>
+    <string name="libass_subtitles_settings_des">Visar stiliserade undertexter (vanligt i anime) som de skapades, med egna teckensnitt, färger, positioner och effekter. Dina inställningar för undertextstil påverkar inte dessa.</string>
 </resources>

@@ -190,7 +190,9 @@
     <string name="primary_color_settings">Primær Farge</string>
     <string name="app_theme_settings">App Tema</string>
     <string name="preferred_media_settings">Foretrukket Videoinnhold</string>
-    <string name="cast_format" formatted="true">Besetning: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Besetning: %s</item>
+    </plurals>
     <string name="next_episode_time_min_format" formatted="true">%dm</string>
     <string name="sort_clear">Tøm</string>
     <string name="category_account">Kontoer</string>
