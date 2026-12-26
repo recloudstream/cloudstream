@@ -383,8 +383,15 @@ data class ExtensionsState(
                 tvTypes = (TvType.entries - settings.plugins.hiddenTypes.get()).toPersistentSet(),
                 removeLanguages = settings.plugins.hiddenLanguages.get().toPersistentSet(),
             )
-            val state = ExtensionsState(pluginFilter = filter)
-            return state.copy(plugins = state.plugins.filteringBy(filter))
+            return ExtensionsState(
+                plugins = SearchableDataState.from(
+                    data = persistentMapOf(),
+                    sortedBy = SortByName { it.info.name },
+                    filteredBy = filter,
+                    state = DerivedPluginsState()
+                ),
+                pluginFilter = filter,
+            )
         }
     }
 }
