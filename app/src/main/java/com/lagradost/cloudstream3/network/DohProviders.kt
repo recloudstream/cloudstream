@@ -1,23 +1,64 @@
 package com.lagradost.cloudstream3.network
 
+import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.dnsoverhttps.DnsOverHttps
 import java.net.InetAddress
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 /**
  * Based on https://github.com/tachiyomiorg/tachiyomi/blob/master/app/src/main/java/eu/kanade/tachiyomi/network/DohProviders.kt
  */
 
+private class FallbackDns(private val primary: Dns, private val fallback: Dns = Dns.SYSTEM) : Dns {
+    private val cache = ConcurrentHashMap<String, Pair<List<InetAddress>, Long>>()
+    @Volatile
+    private var primaryCooldownUntil = 0L
+
+    override fun lookup(hostname: String): List<InetAddress> {
+        val now = System.currentTimeMillis()
+        cache[hostname]?.let { (addresses, expiresAt) ->
+            if (expiresAt > now) return addresses
+        }
+
+        if (now < primaryCooldownUntil) {
+            return fallback.lookup(hostname).also { cache[hostname] = it to now + CACHE_TTL_MS }
+        }
+
+        return try {
+            primary.lookup(hostname).also { cache[hostname] = it to now + CACHE_TTL_MS }
+        } catch (e: Exception) {
+            primaryCooldownUntil = now + COOLDOWN_MS
+            fallback.lookup(hostname).also { cache[hostname] = it to now + CACHE_TTL_MS }
+        }
+    }
+
+    companion object {
+        private const val CACHE_TTL_MS = 5 * 60_000L
+        private const val COOLDOWN_MS = 60_000L
+    }
+}
+
 fun OkHttpClient.Builder.addGenericDns(url: String, ips: List<String>) = dns(
-    DnsOverHttps
-        .Builder()
-        .client(build())
-        .url(url.toHttpUrl())
-        .bootstrapDnsHosts(
-            ips.map { InetAddress.getByName(it) }
-        )
-        .build()
+    FallbackDns(
+        DnsOverHttps
+            .Builder()
+            .client(
+                build()
+                    .newBuilder()
+                    .connectTimeout(4, TimeUnit.SECONDS)
+                    .readTimeout(4, TimeUnit.SECONDS)
+                    .writeTimeout(4, TimeUnit.SECONDS)
+                    .build()
+            )
+            .url(url.toHttpUrl())
+            .bootstrapDnsHosts(
+                ips.map { InetAddress.getByName(it) }
+            )
+            .build()
+    )
 )
 
 fun OkHttpClient.Builder.addGoogleDns() = (
@@ -32,6 +73,27 @@ fun OkHttpClient.Builder.addGoogleDns() = (
 fun OkHttpClient.Builder.addCloudFlareDns() = (
         addGenericDns(
             "https://cloudflare-dns.com/dns-query",
+            // https://www.cloudflare.com/ips/
+            listOf(
+                "1.1.1.1",
+                "1.0.0.1",
+                "2606:4700:4700::1111",
+                "2606:4700:4700::1001"
+            )
+        ))
+
+fun OkHttpClient.Builder.addGoogleDnsIp() = (
+        addGenericDns(
+            "https://8.8.8.8/dns-query",
+            listOf(
+                "8.8.8.8",
+                "8.8.4.4"
+            )
+        ))
+
+fun OkHttpClient.Builder.addCloudFlareDnsIp() = (
+        addGenericDns(
+            "https://1.1.1.1/dns-query",
             // https://www.cloudflare.com/ips/
             listOf(
                 "1.1.1.1",
