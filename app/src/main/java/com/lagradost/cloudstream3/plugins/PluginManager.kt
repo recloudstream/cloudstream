@@ -205,7 +205,7 @@ object PluginManager {
         private set
 
     var loadedOnlinePlugins = false
-        private set
+        internal set
 
     private suspend fun maybeLoadPlugin(context: Context, file: File) {
         val name = file.name

@@ -1328,7 +1328,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         }
 
         when (keyCode) {
-            // don't allow dpad move when hidden
+            // don't allow dpad move when hidden, except in the episode list
 
             KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_UP,
@@ -1336,7 +1336,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             KeyEvent.KEYCODE_DPAD_DOWN_RIGHT,
             KeyEvent.KEYCODE_DPAD_UP_LEFT,
             KeyEvent.KEYCODE_DPAD_UP_RIGHT -> {
-                if (!isShowing) {
+                if (!isShowing && !isShowingEpisodeOverlay) {
                     return true
                 } else {
                     autoHide()
