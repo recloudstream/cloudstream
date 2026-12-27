@@ -16,6 +16,7 @@ import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
 import java.io.InputStream
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -202,7 +203,7 @@ internal class ParallelRangeHttpDataSource(
             .readTimeout(25, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
-        private val calls = ConcurrentHashMap.newKeySet<Call>()
+        private val calls = Collections.newSetFromMap(ConcurrentHashMap<Call, Boolean>())
         private val chunks = ConcurrentHashMap<Int, Chunk>()
         private val windowSlots = Semaphore((threads * 2).coerceAtLeast(2))
         private val nextIndex = AtomicInteger(0)
