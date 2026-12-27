@@ -31,6 +31,7 @@ kotlin {
             implementation(libs.kotlinx.datetime)
             implementation(libs.ktor.client.java)
             implementation(libs.nicehttp)
+            implementation(libs.jackson.module.kotlin)
             implementation(libs.coil.network.ktor3)
             implementation("de.femtopedia.dex2jar:dex-translator:2.4.39")
             implementation(compose.desktop.currentOs) {
@@ -75,14 +76,23 @@ compose.desktop {
             modules(
                 "java.base",
                 "java.desktop",
+                "java.instrument",
                 "java.logging",
                 "java.management",
                 "java.naming",
                 "java.net.http",
                 "java.prefs",
+                "java.scripting",
+                "java.security.sasl",
                 "java.sql",
+                "java.xml",
+                "jdk.charsets",
+                "jdk.crypto.cryptoki",
                 "jdk.crypto.ec",
+                "jdk.localedata",
                 "jdk.unsupported",
+                "jdk.unsupported.desktop",
+                "jdk.zipfs",
             )
 
             val iconsRoot = project.file("src/desktop-icons")

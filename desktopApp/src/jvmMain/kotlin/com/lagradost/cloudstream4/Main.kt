@@ -56,14 +56,17 @@ fun main() {
         settings = appSettings,
         onProvidersChanged = { registry.refresh() },
     )
-    // Load any JVM-compatible plugins already present in the plugins directory
-    runCatching { repoManager.loadAllJvmPlugins() }
     val extensionsViewModel = ExtensionsViewModel2(
         settings = appSettings,
         manager = repoManager,
     )
 
     application {
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { repoManager.loadAllJvmPlugins() }
+            }
+        }
         setSingletonImageLoaderFactory { context ->
             ImageLoader.Builder(context)
                 .components { add(KtorNetworkFetcherFactory()) }

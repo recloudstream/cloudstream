@@ -75,6 +75,7 @@ fun ExtensionsScreen(
     val state by viewModel.state.collectAsState()
     val archiveInfos by repoManager.archiveInfos.collectAsState()
     val loadedPaths by repoManager.loadedPluginPaths.collectAsState()
+    val loadedProviderNames by repoManager.loadedProviderNames.collectAsState()
     val loadErrors by repoManager.pluginLoadErrors.collectAsState()
     val scope = rememberCoroutineScope()
     var searchText by remember { mutableStateOf("") }
@@ -365,11 +366,13 @@ fun ExtensionsScreen(
                 items(pluginList, key = { "plugin_${it.uuid}" }) { plugin ->
                     val archiveInfo = plugin.downloadLocation?.let { archiveInfos[it] }
                     val isLoaded = plugin.downloadLocation != null && loadedPaths.contains(plugin.downloadLocation)
+                    val providerNames = plugin.downloadLocation?.let { loadedProviderNames[it] }.orEmpty()
                     val loadError = plugin.downloadLocation?.let { loadErrors[it] }
                     PluginRow(
                         plugin = plugin,
                         compat = archiveInfo?.compatibility,
                         isLoaded = isLoaded,
+                        providerNames = providerNames,
                         loadError = loadError,
                         onDownload = { viewModel.onAction(ExtensionsAction.DownloadPlugin(plugin.uuid)) },
                         onLoad = {
@@ -472,6 +475,7 @@ private fun PluginRow(
     plugin: Plugin,
     compat: PluginCompatibility?,
     isLoaded: Boolean,
+    providerNames: List<String>,
     loadError: String?,
     onDownload: () -> Unit,
     onLoad: () -> Unit,
@@ -560,7 +564,15 @@ private fun PluginRow(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (!isLoaded && !loadError.isNullOrBlank()) {
+                    if (isLoaded && providerNames.isNotEmpty()) {
+                        Text(
+                            text = "Active providers: ${providerNames.joinToString(", ")}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else if (!isLoaded && !loadError.isNullOrBlank()) {
                         Text(
                             text = loadError,
                             style = MaterialTheme.typography.labelSmall,

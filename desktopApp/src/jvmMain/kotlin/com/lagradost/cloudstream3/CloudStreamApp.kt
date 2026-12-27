@@ -29,6 +29,13 @@ open class CloudStreamApp {
         fun <T> getKey(path: String, defVal: T): T = getKey<T>(path) ?: defVal
 
         @JvmStatic
+        fun <T> getKeyClass(path: String, valueType: Class<T>): T? {
+            @Suppress("UNCHECKED_CAST")
+            val v = kvStore[path] ?: return null
+            return if (valueType.isInstance(v)) v as T else null
+        }
+
+        @JvmStatic
         fun <T> setKey(path: String, value: T) {
             kvStore[path] = value
         }
@@ -36,6 +43,11 @@ open class CloudStreamApp {
         @JvmStatic
         fun <T> setKey(folder: String, path: String, value: T) {
             setKey("$folder/$path", value)
+        }
+
+        @JvmStatic
+        fun <T> setKeyClass(path: String, value: T) {
+            kvStore[path] = value
         }
 
         @JvmStatic

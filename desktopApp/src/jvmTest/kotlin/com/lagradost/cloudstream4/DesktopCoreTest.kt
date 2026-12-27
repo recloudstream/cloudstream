@@ -279,4 +279,105 @@ class DesktopCoreTest {
             DesktopRepositoryManager.sanitizePluginFileName("SamplePlugin", "https://x.com/p.jar?v=1")
         )
     }
+
+    @Test
+    fun storageDecodeJsonHandlesBomLenientAndNullableFields() {
+        val raw = "\uFEFF" + """
+            {
+              "name": null,
+              "pluginLists": ["./plugins.json"]
+            }
+        """.trimIndent()
+        val manifest = DesktopStorage.decodeJson<com.lagradost.cloudstream4.data.RepoManifestJson>(raw)
+        assertNull(manifest.name)
+        assertEquals(listOf("./plugins.json"), manifest.pluginLists)
+
+        val pluginListRaw = "\uFEFF" + """
+            [
+              {
+                "url": "plugin.cs3",
+                "name": "Example",
+                "internalName": null,
+                "version": null,
+                "status": null,
+                "authors": null,
+                "tvTypes": ["Movie", "UnknownType"]
+              }
+            ]
+        """.trimIndent()
+        val plugins = DesktopStorage.decodeJson<List<com.lagradost.cloudstream4.data.SitePluginJson>>(pluginListRaw)
+        assertEquals(1, plugins.size)
+        assertEquals("plugin.cs3", plugins[0].url)
+        assertEquals("Example", plugins[0].name)
+        assertNull(plugins[0].internalName)
+        assertEquals(listOf(com.lagradost.cloudstream3.TvType.Movie), DesktopRepositoryManager.parseTvTypes(plugins[0].tvTypes))
+    }
+
+    @Test
+    fun repositoryManagerResolvesUrlsAndNormalizesDigests() {
+        assertEquals(
+            "https://example.com/repo/plugins.json",
+            DesktopRepositoryManager.resolveRelativeUrl("https://example.com/repo/repo.json", "plugins.json")
+        )
+        assertEquals(
+            "https://example.com/repo/plugins/foo.cs3",
+            DesktopRepositoryManager.resolveRelativeUrl("https://example.com/repo/repo.json", "./plugins/foo.cs3")
+        )
+        assertEquals(
+            "https://cdn.other.org/foo.cs3",
+            DesktopRepositoryManager.resolveRelativeUrl("https://example.com/repo/repo.json", "https://cdn.other.org/foo.cs3")
+        )
+        assertEquals("SHA-256", DesktopRepositoryManager.normalizeDigestAlgorithm("sha256"))
+        assertEquals("SHA-256", DesktopRepositoryManager.normalizeDigestAlgorithm("SHA-256"))
+        assertEquals("SHA-1", DesktopRepositoryManager.normalizeDigestAlgorithm("sha1"))
+        assertEquals("SHA-512", DesktopRepositoryManager.normalizeDigestAlgorithm("sha-512"))
+        assertEquals("MD5", DesktopRepositoryManager.normalizeDigestAlgorithm("md5"))
+    }
+
+    @Test
+    fun androidAndCloudStreamShimsWorkOnJvm() {
+        val cf = com.lagradost.cloudstream3.network.CloudflareKiller()
+        val cookies = com.lagradost.cloudstream3.network.CloudflareKiller.parseCookieMap("cf_clearance=abc123; __cf_bm=xyz")
+        assertEquals(mapOf("cf_clearance" to "abc123", "__cf_bm" to "xyz"), cookies)
+        cf.savedCookies["example.com"] = cookies
+        assertEquals("cf_clearance=abc123; __cf_bm=xyz", cf.getCookieHeaders("https://example.com/page")["cookie"])
+
+        val ddos = com.lagradost.cloudstream3.network.DdosGuardKiller(alwaysBypass = true)
+        assertTrue(ddos.savedCookiesMap.isEmpty())
+
+        assertEquals("Hello world", android.text.Html.fromHtml("<p>Hello <b>world</b></p>").toString())
+        assertEquals("a &amp; b &lt;c&gt;", android.text.Html.escapeHtml("a & b <c>"))
+        assertEquals("mp4", android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType("video/mp4"))
+        assertEquals("m3u8", android.webkit.MimeTypeMap.getFileExtensionFromUrl("https://cdn.test/live/index.m3u8?token=1"))
+
+        com.lagradost.cloudstream3.CloudStreamApp.setKeyClass("shim_test_key", "stored_val")
+        assertEquals(
+            "stored_val",
+            com.lagradost.cloudstream3.CloudStreamApp.getKeyClass("shim_test_key", String::class.java)
+        )
+        com.lagradost.cloudstream3.CloudStreamApp.removeKey("shim_test_key")
+        assertNull(com.lagradost.cloudstream3.CloudStreamApp.getKeyClass("shim_test_key", String::class.java))
+    }
+
+    @Test
+    fun localPluginsSyntheticRepoGuardAvoidsNetworkFetch() = runTest {
+        val dir = tempDir("cs-local-guard")
+        val settings = AppSettings(File(dir, "prefs.properties"))
+        val manager = DesktopRepositoryManager(
+            settings = settings,
+            reposFile = File(dir, "repos.json"),
+            pluginsDir = File(dir, "plugins"),
+        )
+        val localUuid = kotlin.uuid.Uuid.random()
+        val info = com.lagradost.cloudstream4.viewmodels.RepositoryInfo(
+            iconUrl = null,
+            name = "Local plugins",
+            url = "https://github.com/recloudstream/cloudstream",
+            description = "Locally installed plugins",
+        )
+        val (returnedInfo, plugins) = manager.getPlugins(info, localUuid)
+        assertEquals("Local plugins", returnedInfo.name)
+        assertTrue(plugins.isEmpty())
+    }
 }
+

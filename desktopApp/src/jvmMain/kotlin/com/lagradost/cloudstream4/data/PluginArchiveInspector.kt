@@ -38,7 +38,7 @@ object PluginArchiveInspector {
                         name.equals("manifest.json", ignoreCase = true) -> {
                             val content = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
                             manifest = runCatching {
-                                DesktopStorage.json.decodeFromString<PluginManifestJson>(content)
+                                DesktopStorage.decodeJson<PluginManifestJson>(content)
                             }.getOrNull()
                         }
                     }

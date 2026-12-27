@@ -65,21 +65,21 @@ data class SavedRepository(
 @Serializable
 data class RepoManifestJson(
     @SerialName("iconUrl") val iconUrl: String? = null,
-    @SerialName("name") val name: String = "Unnamed Repository",
+    @SerialName("name") val name: String? = "Unnamed Repository",
     @SerialName("description") val description: String? = null,
-    @SerialName("manifestVersion") val manifestVersion: Int = 1,
-    @SerialName("pluginLists") val pluginLists: List<String> = emptyList(),
+    @SerialName("manifestVersion") val manifestVersion: Int? = 1,
+    @SerialName("pluginLists") val pluginLists: List<String>? = emptyList(),
 )
 
 @Serializable
 data class SitePluginJson(
-    @SerialName("url") val url: String,
-    @SerialName("status") val status: Int = 1,
-    @SerialName("version") val version: Int = 1,
-    @SerialName("apiVersion") val apiVersion: Int = 1,
-    @SerialName("name") val name: String,
-    @SerialName("internalName") val internalName: String,
-    @SerialName("authors") val authors: List<String> = emptyList(),
+    @SerialName("url") val url: String? = null,
+    @SerialName("status") val status: Int? = 1,
+    @SerialName("version") val version: Int? = 1,
+    @SerialName("apiVersion") val apiVersion: Int? = 1,
+    @SerialName("name") val name: String? = null,
+    @SerialName("internalName") val internalName: String? = null,
+    @SerialName("authors") val authors: List<String>? = emptyList(),
     @SerialName("description") val description: String? = null,
     @SerialName("repositoryUrl") val repositoryUrl: String? = null,
     @SerialName("tvTypes") val tvTypes: List<String>? = null,
@@ -93,7 +93,7 @@ data class SitePluginJson(
 data class PluginManifestJson(
     @SerialName("name") val name: String? = null,
     @SerialName("pluginClassName") val pluginClassName: String? = null,
-    @SerialName("requiresResources") val requiresResources: Boolean = false,
+    @SerialName("requiresResources") val requiresResources: Boolean? = false,
     @SerialName("version") val version: Int? = null,
 )
 

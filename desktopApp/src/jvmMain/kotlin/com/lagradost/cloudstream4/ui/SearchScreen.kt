@@ -98,15 +98,27 @@ fun SearchScreen(
             }
             val outcome = withContext(Dispatchers.IO) {
                 runCatching {
-                    coroutineScope {
+                    val providerErrors = mutableListOf<String>()
+                    val lists = coroutineScope {
                         targetProviders.map { api ->
                             async(Dispatchers.IO) {
-                                runCatching {
+                                api.name to runCatching {
                                     api.search(trimmed, 1)?.items ?: api.search(trimmed).orEmpty()
-                                }.getOrDefault(emptyList())
+                                }
                             }
-                        }.awaitAll().flatten()
+                        }.awaitAll()
                     }
+                    val combined = mutableListOf<SearchResponse>()
+                    for ((name, res) in lists) {
+                        res.onSuccess { combined += it }
+                            .onFailure { err ->
+                                providerErrors += "$name: ${err.message ?: err::class.simpleName}"
+                            }
+                    }
+                    if (combined.isEmpty() && providerErrors.isNotEmpty()) {
+                        error(providerErrors.joinToString("\n"))
+                    }
+                    combined
                 }
             }
             isSearching = false

@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.URI
 import java.net.URLClassLoader
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -46,12 +47,16 @@ class DesktopRepositoryManager(
     private val loadedPlugins = ConcurrentHashMap<String, Pair<BasePlugin, URLClassLoader>>()
     private val archiveInfoCache = ConcurrentHashMap<String, PluginArchiveInfo>()
     private val loadErrors = ConcurrentHashMap<String, String>()
+    private val providerNamesByPlugin = ConcurrentHashMap<String, List<String>>()
 
     private val _archiveInfos = MutableStateFlow<Map<String, PluginArchiveInfo>>(emptyMap())
     val archiveInfos: StateFlow<Map<String, PluginArchiveInfo>> = _archiveInfos.asStateFlow()
 
     private val _loadedPluginPaths = MutableStateFlow<Set<String>>(emptySet())
     val loadedPluginPaths: StateFlow<Set<String>> = _loadedPluginPaths.asStateFlow()
+
+    private val _loadedProviderNames = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val loadedProviderNames: StateFlow<Map<String, List<String>>> = _loadedProviderNames.asStateFlow()
 
     private val _pluginLoadErrors = MutableStateFlow<Map<String, String>>(emptyMap())
     val pluginLoadErrors: StateFlow<Map<String, String>> = _pluginLoadErrors.asStateFlow()
@@ -96,33 +101,72 @@ class DesktopRepositoryManager(
         repository: RepositoryInfo,
         repositoryUuid: Uuid,
     ): Pair<RepositoryInfo, List<Plugin>> = withContext(Dispatchers.IO) {
+        if (repository.name == "Local plugins" && repository.url == "https://github.com/recloudstream/cloudstream") {
+            return@withContext repository to getLocalPlugins(repositoryUuid)
+        }
         val useProxy = settings.general.jsdelivrProxy.get()
         val resolvedUrl = RepositoryUrlParser.resolveRepoUrl(repository.url)
             ?: throw IllegalArgumentException("Invalid repository URL or shortcode: ${repository.url}")
 
-        val manifestText = app.get(RepositoryUrlParser.convertRawGitUrl(resolvedUrl, useProxy)).text
-        val manifest = DesktopStorage.json.decodeFromString<RepoManifestJson>(manifestText)
+        val manifestResponse = app.get(RepositoryUrlParser.convertRawGitUrl(resolvedUrl, useProxy))
+        if (!manifestResponse.okhttpResponse.isSuccessful) {
+            throw IllegalStateException("HTTP ${manifestResponse.code} fetching repository manifest")
+        }
+        val manifest = DesktopStorage.decodeJson<RepoManifestJson>(manifestResponse.text)
 
         val updatedInfo = RepositoryInfo(
-            iconUrl = manifest.iconUrl ?: repository.iconUrl,
-            name = manifest.name.ifBlank { repository.name },
+            iconUrl = manifest.iconUrl?.let { resolveRelativeUrl(resolvedUrl, it) } ?: repository.iconUrl,
+            name = manifest.name?.takeIf { it.isNotBlank() } ?: repository.name,
             url = resolvedUrl,
             description = manifest.description ?: repository.description,
         )
 
-        val fetchedPlugins = coroutineScope {
-            manifest.pluginLists.map { listUrl ->
-                async(Dispatchers.IO) {
-                    runCatching {
-                        val listText = app.get(RepositoryUrlParser.convertRawGitUrl(listUrl, useProxy)).text
-                        DesktopStorage.json.decodeFromString<List<SitePluginJson>>(listText)
-                    }.getOrDefault(emptyList())
-                }
-            }.awaitAll().flatten()
+        val pluginListUrls = manifest.pluginLists.orEmpty()
+            .filter { it.isNotBlank() }
+            .map { resolveRelativeUrl(resolvedUrl, it) }
+
+        if (pluginListUrls.isEmpty()) {
+            throw IllegalStateException("Repository manifest contains no pluginLists URLs")
         }
 
-        val plugins = fetchedPlugins.map { site ->
-            val sanitizedName = sanitizePluginFileName(site.internalName, site.url)
+        val listErrors = mutableListOf<String>()
+        val fetchedResults = coroutineScope {
+            pluginListUrls.map { listUrl ->
+                async(Dispatchers.IO) {
+                    runCatching {
+                        val resp = app.get(RepositoryUrlParser.convertRawGitUrl(listUrl, useProxy))
+                        if (!resp.okhttpResponse.isSuccessful) {
+                            throw IllegalStateException("HTTP ${resp.code} fetching $listUrl")
+                        }
+                        DesktopStorage.decodeJson<List<SitePluginJson>>(resp.text)
+                    }
+                }
+            }.awaitAll()
+        }
+
+        val fetchedPlugins = mutableListOf<SitePluginJson>()
+        fetchedResults.forEachIndexed { idx, res ->
+            res.onSuccess { fetchedPlugins += it }
+                .onFailure { err ->
+                    val msg = "${pluginListUrls[idx]}: ${err.message ?: err::class.simpleName}"
+                    listErrors += msg
+                    System.err.println("[DesktopRepositoryManager] Failed to load plugin list $msg")
+                }
+        }
+
+        if (fetchedPlugins.isEmpty() && listErrors.isNotEmpty()) {
+            throw IllegalStateException("Failed to fetch plugins: ${listErrors.first()}")
+        }
+
+        val plugins = fetchedPlugins.mapNotNull { site ->
+            val rawUrl = site.url?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val resolvedPluginUrl = resolveRelativeUrl(resolvedUrl, rawUrl)
+            val internalName = site.internalName?.takeIf { it.isNotBlank() }
+                ?: site.name?.takeIf { it.isNotBlank() }
+                ?: resolvedPluginUrl.substringAfterLast('/').substringBefore('?').substringBeforeLast('.')
+                    .ifBlank { return@mapNotNull null }
+            val displayName = site.name?.takeIf { it.isNotBlank() } ?: internalName
+            val sanitizedName = sanitizePluginFileName(internalName, resolvedPluginUrl)
             val targetFile = File(pluginsDir, sanitizedName)
             val existingPath = targetFile.takeIf { it.exists() }?.absolutePath
             if (existingPath != null) {
@@ -130,21 +174,21 @@ class DesktopRepositoryManager(
             }
             Plugin(
                 info = PluginInfo(
-                    name = site.name,
-                    internalName = site.internalName,
-                    version = site.version,
+                    name = displayName,
+                    internalName = internalName,
+                    version = site.version ?: 1,
                     tvTypes = parseTvTypes(site.tvTypes).toPersistentList(),
-                    authors = site.authors.toPersistentList(),
-                    status = site.status,
-                    iconUrl = site.iconUrl,
+                    authors = site.authors.orEmpty().toPersistentList(),
+                    status = site.status ?: 1,
+                    iconUrl = site.iconUrl?.let { resolveRelativeUrl(resolvedUrl, it) },
                     language = site.language,
                     description = site.description,
                     repositoryUrl = site.repositoryUrl,
                 ),
                 source = PluginDownloadSource(
                     size = site.fileSize,
-                    internalName = site.internalName,
-                    pluginUrl = site.url,
+                    internalName = internalName,
+                    pluginUrl = resolvedPluginUrl,
                     repositoryUrl = resolvedUrl,
                     digest = DigestPair.parse(site.fileHash),
                 ),
@@ -199,8 +243,10 @@ class DesktopRepositoryManager(
         }
         archiveInfoCache.remove(location)
         loadErrors.remove(location)
+        providerNamesByPlugin.remove(location)
         _archiveInfos.value = archiveInfoCache.toMap()
         _pluginLoadErrors.value = loadErrors.toMap()
+        _loadedProviderNames.value = providerNamesByPlugin.toMap()
     }
 
     override suspend fun deleteRepository(repository: RepositoryInfo) {
@@ -243,10 +289,10 @@ class DesktopRepositoryManager(
             }
 
             source.digest?.let { expected ->
-                val actualBytes = MessageDigest.getInstance(expected.algorithm.uppercase())
-                    .digest(tempFile.readBytes())
+                val algo = normalizeDigestAlgorithm(expected.algorithm)
+                val actualBytes = MessageDigest.getInstance(algo).digest(tempFile.readBytes())
                 if (!actualBytes.contentEquals(expected.digest)) {
-                    throw IllegalStateException("SHA digest mismatch for ${source.internalName}")
+                    throw IllegalStateException("Digest mismatch ($algo) for ${source.internalName}")
                 }
             }
 
@@ -268,6 +314,7 @@ class DesktopRepositoryManager(
 
             archiveInfoCache.remove(targetFile.absolutePath)
             loadErrors.remove(targetFile.absolutePath)
+            _pluginLoadErrors.value = loadErrors.toMap()
             val info = getArchiveInfo(targetFile.absolutePath)
             if (info?.compatibility == PluginCompatibility.JvmCompatible ||
                 info?.compatibility == PluginCompatibility.AndroidDexOnly
@@ -360,16 +407,26 @@ class DesktopRepositoryManager(
             val instance = clazz.getDeclaredConstructor().newInstance()
             require(instance is BasePlugin) { "$className does not extend BasePlugin" }
             instance.filename = key
-            if (instance is CloudStreamPlugin) {
-                instance.load(Context())
-            } else {
-                instance.load()
+            try {
+                if (instance is CloudStreamPlugin) {
+                    instance.load(Context())
+                } else {
+                    instance.load()
+                }
+            } finally {
+                val registered = APIHolder.allProviders
+                    .filter { it.sourcePlugin == key }
+                    .map { it.name }
+                if (registered.isNotEmpty()) {
+                    providerNamesByPlugin[key] = registered
+                    _loadedProviderNames.value = providerNamesByPlugin.toMap()
+                }
+                onProvidersChanged()
             }
             loadedPlugins[key] = instance to loader
             loadErrors.remove(key)
             _loadedPluginPaths.value = loadedPlugins.keys.toSet()
             _pluginLoadErrors.value = loadErrors.toMap()
-            onProvidersChanged()
             instance
         } catch (t: Throwable) {
             runCatching { loader.close() }
@@ -395,7 +452,9 @@ class DesktopRepositoryManager(
             APIHolder.allProviders.removeAll(toRemove)
         }
         runCatching { entry.second.close() }
+        providerNamesByPlugin.remove(location)
         _loadedPluginPaths.value = loadedPlugins.keys.toSet()
+        _loadedProviderNames.value = providerNamesByPlugin.toMap()
         onProvidersChanged()
     }
 
@@ -407,10 +466,26 @@ class DesktopRepositoryManager(
             is ClassNotFoundException -> "Class not found: $raw"
             is NoSuchMethodError -> "Incompatible API method: $raw"
             else -> raw
-        }.take(200)
+        }.take(240)
     }
 
     companion object {
+        fun resolveRelativeUrl(baseUrl: String, candidate: String): String {
+            val trimmed = candidate.trim()
+            if (trimmed.startsWith("http://", true) || trimmed.startsWith("https://", true)) {
+                return trimmed
+            }
+            return runCatching { URI(baseUrl).resolve(trimmed).toString() }.getOrDefault(trimmed)
+        }
+
+        fun normalizeDigestAlgorithm(raw: String): String = when (raw.lowercase().replace("-", "")) {
+            "sha256" -> "SHA-256"
+            "sha1" -> "SHA-1"
+            "sha512" -> "SHA-512"
+            "md5" -> "MD5"
+            else -> raw.uppercase()
+        }
+
         fun sanitizePluginFileName(internalName: String, url: String): String {
             val ext = when {
                 url.substringBefore('?').endsWith(".jar", ignoreCase = true) -> ".jar"

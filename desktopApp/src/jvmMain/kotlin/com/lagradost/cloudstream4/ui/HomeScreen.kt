@@ -60,6 +60,7 @@ import com.lagradost.cloudstream4.desktop.generated.resources.ic_play
 import com.lagradost.cloudstream4.desktop.generated.resources.ic_refresh
 import com.lagradost.cloudstream4.providers.DesktopProviderRegistry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
@@ -105,13 +106,44 @@ fun HomeScreen(
         feedState = LoadState.Loading
         val result = withContext(Dispatchers.IO) {
             runCatching {
-                val firstPage = activeProvider.mainPage.firstOrNull()
-                val req = MainPageRequest(
-                    name = firstPage?.name.orEmpty(),
-                    data = firstPage?.data.orEmpty(),
-                    horizontalImages = firstPage?.horizontalImages ?: false,
-                )
-                activeProvider.getMainPage(1, req)?.items.orEmpty()
+                val pages = activeProvider.mainPage.take(6).ifEmpty {
+                    listOf(com.lagradost.cloudstream3.MainPageData("", "", false))
+                }
+                val collected = mutableListOf<HomePageList>()
+                var lastError: Throwable? = null
+                if (activeProvider.sequentialMainPage) {
+                    for (entry in pages) {
+                        runCatching {
+                            activeProvider.getMainPage(
+                                1,
+                                MainPageRequest(entry.name, entry.data, entry.horizontalImages),
+                            )
+                        }.onSuccess { resp ->
+                            collected += resp?.items.orEmpty()
+                        }.onFailure { lastError = it }
+                    }
+                } else {
+                    val results = kotlinx.coroutines.coroutineScope {
+                        pages.map { entry ->
+                            async(Dispatchers.IO) {
+                                runCatching {
+                                    activeProvider.getMainPage(
+                                        1,
+                                        MainPageRequest(entry.name, entry.data, entry.horizontalImages),
+                                    )
+                                }
+                            }
+                        }.map { it.await() }
+                    }
+                    for (r in results) {
+                        r.onSuccess { resp -> collected += resp?.items.orEmpty() }
+                            .onFailure { lastError = it }
+                    }
+                }
+                if (collected.isEmpty() && lastError != null) {
+                    throw lastError!!
+                }
+                collected.filter { it.list.isNotEmpty() }.distinctBy { it.name }
             }
         }
         feedState = result.fold(
