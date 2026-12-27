@@ -1,3 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
+    <exclude domain="sharedpref" path="supabase_cloud_sync.xml" />
 </full-backup-content>

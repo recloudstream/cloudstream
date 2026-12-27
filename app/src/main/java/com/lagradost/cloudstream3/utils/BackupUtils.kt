@@ -114,9 +114,14 @@ object BackupUtils {
         "auto_download_plugins_key2"
     )
 
+    private val cloudSyncSensitiveKey = Regex(
+        "(?i)(token|secret|password|passwd|api[_-]?key|authorization|cookie|credential|oauth|private[_-]?key)"
+    )
+
     /** false if key should not be contained in backup */
-    private fun String.isTransferable(): Boolean {
-        return !nonTransferableKeys.any { this.contains(it) }
+    private fun String.isTransferable(cloudSync: Boolean = false): Boolean {
+        return !nonTransferableKeys.any { this.contains(it) } &&
+                (!cloudSync || !cloudSyncSensitiveKey.containsMatchIn(this))
     }
 
     private var restoreFileSelector: ActivityResultLauncher<Array<String>>? = null
@@ -139,9 +144,9 @@ object BackupUtils {
     )
 
     @Suppress("UNCHECKED_CAST")
-    private fun getBackup(context: Context): BackupFile {
-        val allData = context.getSharedPrefs().all.filter { it.key.isTransferable() }
-        val allSettings = context.getDefaultSharedPrefs().all.filter { it.key.isTransferable() }
+    private fun getBackup(context: Context, cloudSync: Boolean = false): BackupFile {
+        val allData = context.getSharedPrefs().all.filter { it.key.isTransferable(cloudSync) }
+        val allSettings = context.getDefaultSharedPrefs().all.filter { it.key.isTransferable(cloudSync) }
 
         val allDataSorted = BackupVars(
             allData.filter { it.value is Boolean } as? Map<String, Boolean>,
@@ -167,30 +172,55 @@ object BackupUtils {
         )
     }
 
+    fun getCloudSyncBackup(context: Context): BackupFile = getBackup(context, cloudSync = true)
+
+    fun restoreCloudSyncBackup(context: Context, backupFile: BackupFile) {
+        context.getSharedPrefs().edit().apply {
+            context.getSharedPrefs().all.keys
+                .filter { it.isTransferable(cloudSync = true) }
+                .forEach { remove(it) }
+            apply()
+        }
+        context.getDefaultSharedPrefs().edit().apply {
+            context.getDefaultSharedPrefs().all.keys
+                .filter { it.isTransferable(cloudSync = true) }
+                .forEach { remove(it) }
+            apply()
+        }
+        restore(
+            context = context,
+            backupFile = backupFile,
+            restoreSettings = true,
+            restoreDataStore = true,
+            cloudSync = true,
+        )
+    }
+
     @WorkerThread
     fun restore(
         context: Context?,
         backupFile: BackupFile,
         restoreSettings: Boolean,
         restoreDataStore: Boolean,
+        cloudSync: Boolean = false,
     ) {
         if (context == null) return
         if (restoreSettings) {
-            context.restoreMap(backupFile.settings.bool, true)
-            context.restoreMap(backupFile.settings.int, true)
-            context.restoreMap(backupFile.settings.string, true)
-            context.restoreMap(backupFile.settings.float, true)
-            context.restoreMap(backupFile.settings.long, true)
-            context.restoreMap(backupFile.settings.stringSet, true)
+            context.restoreMap(backupFile.settings.bool, true, cloudSync)
+            context.restoreMap(backupFile.settings.int, true, cloudSync)
+            context.restoreMap(backupFile.settings.string, true, cloudSync)
+            context.restoreMap(backupFile.settings.float, true, cloudSync)
+            context.restoreMap(backupFile.settings.long, true, cloudSync)
+            context.restoreMap(backupFile.settings.stringSet, true, cloudSync)
         }
 
         if (restoreDataStore) {
-            context.restoreMap(backupFile.datastore.bool)
-            context.restoreMap(backupFile.datastore.int)
-            context.restoreMap(backupFile.datastore.string)
-            context.restoreMap(backupFile.datastore.float)
-            context.restoreMap(backupFile.datastore.long)
-            context.restoreMap(backupFile.datastore.stringSet)
+            context.restoreMap(backupFile.datastore.bool, cloudSync = cloudSync)
+            context.restoreMap(backupFile.datastore.int, cloudSync = cloudSync)
+            context.restoreMap(backupFile.datastore.string, cloudSync = cloudSync)
+            context.restoreMap(backupFile.datastore.float, cloudSync = cloudSync)
+            context.restoreMap(backupFile.datastore.long, cloudSync = cloudSync)
+            context.restoreMap(backupFile.datastore.stringSet, cloudSync = cloudSync)
         }
 
         // Make sure the library is fresh
@@ -309,10 +339,11 @@ object BackupUtils {
     private fun <T> Context.restoreMap(
         map: Map<String, T>?,
         isEditingAppSettings: Boolean = false,
+        cloudSync: Boolean = false,
     ) {
         val editor = DataStore.editor(this, isEditingAppSettings)
         map?.forEach {
-            if (it.key.isTransferable()) {
+            if (it.key.isTransferable(cloudSync)) {
                 editor.setKeyRaw(it.key, it.value)
             }
         }

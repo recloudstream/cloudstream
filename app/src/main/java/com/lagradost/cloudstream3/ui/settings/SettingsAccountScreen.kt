@@ -11,6 +11,9 @@ import androidx.fragment.app.FragmentActivity
 import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.CommonActivity.onDialogDismissedEvent
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.remote.NearbyTvPlayback
+import com.lagradost.cloudstream3.remote.TvPlaybackReceiver
+import com.lagradost.cloudstream3.syncproviders.SupabaseCloudSync
 import com.lagradost.cloudstream3.syncproviders.AccountManager.Companion.aniListApi
 import com.lagradost.cloudstream3.syncproviders.AccountManager.Companion.animeSkipApi
 import com.lagradost.cloudstream3.syncproviders.AccountManager.Companion.kitsuApi
@@ -35,6 +38,7 @@ import com.lagradost.cloudstream3.utils.BiometricAuthenticator.startBiometricAut
 import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showBottomDialogText
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.compose.PHONE
+import com.lagradost.cloudstream4.compose.TV
 import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.rememberAppSettings
 import com.mihon.presentation.settings.Preference
@@ -84,6 +88,29 @@ object SettingsAccountScreen : SearchableSettings, BiometricAuthenticator.Biomet
         val settings = rememberAppSettings()
         val activity = LocalActivity.current
         val context = LocalContext.current
+        val cloudSyncPreference = Preference.PreferenceItem.TextPreference(
+            title = stringResource(R.string.cloud_sync_title),
+            onClick = {
+                (activity as? FragmentActivity)?.let(SupabaseCloudSync::open)
+            }
+        )
+        val tvLinkPreference = if (isLayout(TV)) {
+            Preference.PreferenceItem.TextPreference(
+                title = stringResource(R.string.cloud_sync_tv_link_phone),
+                onClick = {
+                    (activity as? FragmentActivity)?.let {
+                        TvPlaybackReceiver.showPairingCode(it)
+                    }
+                }
+            )
+        } else {
+            Preference.PreferenceItem.TextPreference(
+                title = stringResource(R.string.cloud_sync_link_tv),
+                onClick = {
+                    (activity as? FragmentActivity)?.let(NearbyTvPlayback::linkAccountToTv)
+                }
+            )
+        }
         val hasSecurity = remember(context) {
             try {
                 deviceHasPasswordPinLock(context)
@@ -96,7 +123,8 @@ object SettingsAccountScreen : SearchableSettings, BiometricAuthenticator.Biomet
         return persistentListOf(
             Preference.PreferenceGroup(
                 title = stringResource(R.string.pref_category_accounts),
-                preferenceItems = syncApis.map { api ->
+                preferenceItems = persistentListOf(cloudSyncPreference, tvLinkPreference) +
+                        syncApis.map { api ->
                     Preference.PreferenceItem.TextPreference(
                         title = api.name,
                         icon = api.icon?.let { painterResource(it) },
