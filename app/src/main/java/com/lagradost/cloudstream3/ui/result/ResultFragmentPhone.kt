@@ -53,6 +53,7 @@ import com.lagradost.cloudstream3.mvvm.observe
 import com.lagradost.cloudstream3.mvvm.observeNullable
 import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.services.SubscriptionWorkManager
+import com.lagradost.cloudstream3.remote.NearbyTvPlayback
 import com.lagradost.cloudstream3.syncproviders.AccountManager.Companion.APP_STRING_SHARE
 import com.lagradost.cloudstream3.ui.BaseFragment
 import com.lagradost.cloudstream3.ui.WatchType
@@ -503,6 +504,15 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
         }
 
         resultBinding?.apply {
+            resultWatchOnTv.setOnClickListener {
+                NearbyTvPlayback.watchOnTv(
+                    requireActivity(),
+                    storedData.url,
+                    storedData.apiName,
+                    storedData.name,
+                )
+            }
+
             resultReloadConnectionerror.setOnClickListener {
                 viewModel.load(
                     activity,

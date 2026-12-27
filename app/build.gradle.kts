@@ -113,11 +113,27 @@ android {
 
         // Reads local.properties
         val localProperties = gradleLocalProperties(rootDir, project.providers)
+        fun buildConfigString(value: Any?): String {
+            val escaped = value?.toString().orEmpty()
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+            return "\"$escaped\""
+        }
 
         buildConfigField(
             "long",
             "BUILD_DATE",
             "${System.currentTimeMillis()}"
+        )
+        buildConfigField(
+            "String",
+            "SUPABASE_URL",
+            buildConfigString(System.getenv("SUPABASE_URL") ?: localProperties["supabase.url"])
+        )
+        buildConfigField(
+            "String",
+            "SUPABASE_ANON_KEY",
+            buildConfigString(System.getenv("SUPABASE_ANON_KEY") ?: localProperties["supabase.anonKey"])
         )
         buildConfigField(
             "String",
