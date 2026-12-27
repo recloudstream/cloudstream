@@ -225,6 +225,12 @@ object SettingsPlayerScreen : SearchableSettings {
                             SoftwareDecoding.HardwareThenSoftware to stringResource(R.string.hardware_then_software_decoding),
                         )
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.parallelDirectVideo,
+                        title = stringResource(R.string.parallel_direct_video),
+                        subtitle = stringResource(R.string.parallel_direct_video_desc),
+                        icon = painterResource(R.drawable.memory_24px),
+                    ),
                     Preference.PreferenceItem.ListPreference(
                         preference = settings.player.audioSoftwareDecoding,
                         title = stringResource(R.string.software_decoding_audio),

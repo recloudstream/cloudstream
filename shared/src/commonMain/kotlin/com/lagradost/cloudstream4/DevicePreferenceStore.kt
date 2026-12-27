@@ -193,6 +193,7 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val softwareDecoding = preferences.getInt("software_decoding_key2", -1)
     val videoSoftwareDecoding = preferences.getEnum("software_decoding_video_key", SoftwareDecoding.Automatic)
     val audioSoftwareDecoding = preferences.getEnum("software_decoding_audio_key", SoftwareDecoding.Automatic)
+    val parallelDirectVideo = preferences.getBoolean("parallel_direct_video_key", false)
     val extraBrightnessEnabled = preferences.getBoolean("extra_brightness_key", false)
     /** Full ASS/SSA rendering with libass, same key as R.string.libass_subtitles_key */
     val libassEnabled = preferences.getBoolean("libass_subtitles_key", false)

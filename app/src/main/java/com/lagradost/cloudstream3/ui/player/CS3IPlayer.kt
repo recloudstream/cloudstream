@@ -3,10 +3,16 @@
 package com.lagradost.cloudstream3.ui.player
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
+import android.app.UiModeManager
 import android.content.Context
 import android.content.DialogInterface
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.media.MediaCodec
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -90,6 +96,8 @@ import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.mvvm.debugAssert
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.safe
+import com.lagradost.cloudstream3.network.ParallelPlaybackPolicy
+import com.lagradost.cloudstream3.network.ParallelRangeHttpDataSource
 import com.lagradost.cloudstream3.ui.player.CustomDecoder.Companion.fixSubtitleAlignment
 import com.lagradost.cloudstream3.ui.player.live.LiveHelper
 import com.lagradost.cloudstream3.ui.player.live.PREFERRED_LIVE_OFFSET
@@ -180,6 +188,8 @@ class CS3IPlayer : IPlayer {
     private var currentLink: ExtractorLink? = null
     private var currentDownloadedFile: ExtractorUri? = null
     private var hasUsedFirstRender = false
+    private var forcedVideoSoftwareDecoding: SoftwareDecoding? = null
+    private var videoCodecSoftwareRetryAttempted = false
 
     /** Loads the previews of the current link, once it plays */
     private var pendingPreview: (() -> Unit)? = null
@@ -307,6 +317,10 @@ class CS3IPlayer : IPlayer {
         preview: Boolean,
     ) {
         Log.i(TAG, "loadPlayer")
+        if (link?.url != currentLink?.url) {
+            forcedVideoSoftwareDecoding = null
+            videoCodecSoftwareRetryAttempted = false
+        }
         if (sameEpisode) {
             saveData()
         } else {
@@ -983,7 +997,9 @@ class CS3IPlayer : IPlayer {
         }
 
         private fun getMediaItem(mimeType: String, url: String): MediaItem {
-            return getMediaItemBuilder(mimeType).setUri(url).build()
+            return getMediaItemBuilder(mimeType)
+                .setUri(PlayerUrlUtils.normalizeHttpUrl(url))
+                .build()
         }
 
         private fun getTrackSelector(context: Context, maxVideoHeight: Int?, tunnelingEnabled : Boolean): TrackSelector {
@@ -1178,6 +1194,18 @@ class CS3IPlayer : IPlayer {
         }
     }
 
+    private fun isVideoDecodingSoftwareFirst(mode: SoftwareDecoding): Boolean {
+        val layoutSupportsSoftware = isLayout(PHONE or EMULATOR)
+        return when (mode) {
+            SoftwareDecoding.SoftwareThenHardware -> true
+            SoftwareDecoding.Automatic -> PlayerDeviceCompat.shouldPreferSoftwareInAuto(
+                virtualizedDevice = PlayerDeviceCompat.isVirtualizedAbi(Build.SUPPORTED_ABIS),
+                layoutSupportsSoftware = layoutSupportsSoftware,
+            )
+            else -> false
+        }
+    }
+
     private fun buildExoPlayer(
         context: Context,
         mediaItemSlices: List<MediaItemSlice>,
@@ -1204,6 +1232,18 @@ class CS3IPlayer : IPlayer {
         assSupport?.release()
         val libass = LibassSubtitleSupport.createIfEnabled(context)
         assSupport = libass
+        val memoryInfo = ActivityManager.MemoryInfo()
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        activityManager?.getMemoryInfo(memoryInfo)
+        val (effectiveTargetBufferBytes, effectiveMaxBufferMs) = PlayerBufferPolicy.resolveBuffer(
+            configuredTargetBytes = cacheSize,
+            configuredMaxBufferMs = videoBufferMs,
+            isLowRamDevice = activityManager?.isLowRamDevice == true,
+            totalRamMb = memoryInfo.totalMem / (1024L * 1024L),
+            isMobileData = context.isUsingMobileData(),
+            defaultTargetBytes = DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES,
+            defaultMaxBufferMs = DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+        )
 
         val exoPlayerBuilder =
             ExoPlayer.Builder(context)
@@ -1238,14 +1278,19 @@ class CS3IPlayer : IPlayer {
                         SoftwareDecoding.SoftwareThenHardware -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
                     }
 
-                    val videoDecoding = when (settings.player.videoSoftwareDecoding.get()) {
-                        SoftwareDecoding.Automatic ->
+                    val configuredVideoDecoding = settings.player.videoSoftwareDecoding.get()
+                    val effectiveVideoDecoding = forcedVideoSoftwareDecoding ?: configuredVideoDecoding
+                    val videoDecoding = when (effectiveVideoDecoding) {
+                        SoftwareDecoding.Automatic -> when {
+                            // Virtualized x86 devices such as MuMu expose incomplete MediaCodec
+                            // implementations. Prefer FFmpeg there instead of trying broken OMX first.
+                            isVideoDecodingSoftwareFirst(SoftwareDecoding.Automatic) ->
+                                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
                             // We do not want TV to have software decoding, because of crashes
-                            if (isLayout(PHONE or EMULATOR)) {
+                            isLayout(PHONE or EMULATOR) ->
                                 DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
-                            } else {
-                                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
-                            }
+                            else -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
+                        }
 
                         SoftwareDecoding.Hardware -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
                         SoftwareDecoding.HardwareThenSoftware -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
@@ -1390,24 +1435,14 @@ class CS3IPlayer : IPlayer {
                 .setSeekParameters(SeekParameters(toleranceBeforeUs, toleranceAfterUs))
                 .setLoadControl(
                     DefaultLoadControl.Builder()
-                        .setTargetBufferBytes(
-                            if (cacheSize <= 0) {
-                                DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES
-                            } else {
-                                if (cacheSize > Int.MAX_VALUE) Int.MAX_VALUE else cacheSize.toInt()
-                            }
-                        )
+                        .setTargetBufferBytes(effectiveTargetBufferBytes)
                         .setBackBuffer(
                             30000,
                             true
                         )
                         .setBufferDurationsMs(
                             DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
-                            if (videoBufferMs <= 0) {
-                                DefaultLoadControl.DEFAULT_MAX_BUFFER_MS
-                            } else {
-                                videoBufferMs.toInt()
-                            },
+                            effectiveMaxBufferMs,
                             DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
                             DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
                         ).build()
@@ -1717,6 +1752,49 @@ class CS3IPlayer : IPlayer {
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
+                    val configuredVideoDecoding = AppSettings(context).player.videoSoftwareDecoding.get()
+                    val allowsSoftwareFallback =
+                        (configuredVideoDecoding == SoftwareDecoding.Automatic ||
+                            configuredVideoDecoding == SoftwareDecoding.HardwareThenSoftware) &&
+                            isLayout(PHONE or EMULATOR)
+                    val effectiveVideoDecoding = forcedVideoSoftwareDecoding ?: configuredVideoDecoding
+                    var codecExceptionInCause = false
+                    var cause: Throwable? = error.cause
+                    var depth = 0
+                    while (cause != null && depth < 8) {
+                        if (cause is MediaCodec.CodecException) {
+                            codecExceptionInCause = true
+                            break
+                        }
+                        cause = cause.cause
+                        depth++
+                    }
+                    if (PlayerDeviceCompat.shouldRetryVideoWithSoftwareDecoding(
+                            userAllowsSoftwareFallback = allowsSoftwareFallback,
+                            softwareAlreadyFirst = isVideoDecodingSoftwareFirst(effectiveVideoDecoding),
+                            retryAttempted = videoCodecSoftwareRetryAttempted,
+                            errorCode = error.errorCode,
+                            codecExceptionInCause = codecExceptionInCause,
+                        )
+                    ) {
+                        val failedPlayer = exoPlayer
+                        playbackPosition = failedPlayer?.currentPosition ?: playbackPosition
+                        currentWindow = failedPlayer?.currentMediaItemIndex ?: currentWindow
+                        isPlaying = failedPlayer?.playWhenReady ?: isPlaying
+                        forcedVideoSoftwareDecoding = SoftwareDecoding.SoftwareThenHardware
+                        videoCodecSoftwareRetryAttempted = true
+                        Log.i(
+                            TAG,
+                            "Video decoder failed (code=${error.errorCode}); retrying same source with software decoding at ${playbackPosition}ms"
+                        )
+                        Handler(Looper.getMainLooper()).post {
+                            if (failedPlayer != null && exoPlayer === failedPlayer) {
+                                reloadPlayer(context)
+                            }
+                        }
+                        return
+                    }
+
                     // If the Network fails then ignore the exception if the stream has started playing.
                     // This is to switch mirrors automatically if the stream has not been fetched, but
                     // allow playing the buffer without internet. The duration alone does not tell:
@@ -2113,8 +2191,41 @@ class CS3IPlayer : IPlayer {
             val provider = getApiFromNameNull(link.source)
             val interceptor: Interceptor? = provider?.getVideoInterceptor(link)
 
-            val onlineSourceFactory =
-                createVideoSource(
+            val playerSettings = AppSettings(context)
+            val useParallelDirect = interceptor == null &&
+                link.type == ExtractorLinkType.VIDEO &&
+                (link.url.startsWith("http://", ignoreCase = true) ||
+                    link.url.startsWith("https://", ignoreCase = true)) &&
+                link !is DrmExtractorLink &&
+                link !is ExtractorLinkPlayList &&
+                playerSettings.player.parallelDirectVideo.get()
+            val onlineSourceFactory = if (useParallelDirect) {
+                val memoryInfo = ActivityManager.MemoryInfo()
+                val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                activityManager?.getMemoryInfo(memoryInfo)
+                val isTelevision =
+                    (context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)
+                        ?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+                        context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+                        context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION)
+                val workers = ParallelPlaybackPolicy.workerCount(
+                    isLowRamDevice = activityManager?.isLowRamDevice == true,
+                    totalRamMb = memoryInfo.totalMem / (1024L * 1024L),
+                    isMobileData = context.isUsingMobileData(),
+                    isTelevision = isTelevision,
+                )
+                val headers = LinkedHashMap<String, String>()
+                if (link.headers.none { it.key.equals("User-Agent", ignoreCase = true) }) {
+                    headers["User-Agent"] = USER_AGENT
+                }
+                if (link.referer.isNotBlank()) headers["Referer"] = link.referer
+                headers.putAll(link.headers)
+                ParallelRangeHttpDataSource.Factory(
+                    client = app.baseClient,
+                    headers = headers,
+                    threads = workers,
+                )
+            } else createVideoSource(
                     link = link,
                     engine = tryCreateEngine(context, simpleCacheSize),
                     interceptor = interceptor

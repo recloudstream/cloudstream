@@ -761,6 +761,8 @@
     <string name="software_decoding_audio">Audio software decoding</string>
     <string name="software_decoding_desc">Software decoding enables the player to play video files not supported by your device, but may cause laggy or unstable playback on high resolution.</string>
     <string name="software_decoding_audio_desc">Audio software decoding enables more audio formats, fixes some no audio issues</string>
+    <string name="parallel_direct_video">Multi-thread direct video (experimental)</string>
+    <string name="parallel_direct_video_desc">Uses parallel HTTP Range downloads for large direct VIDEO links. Ignored for HLS, DASH, DRM, torrents and provider-intercepted streams. Automatically falls back when Range is unsupported.</string>
     <string name="volume_exceeded_100">Volume has exceeded 100%</string>
     <string name="slide_up_again_to_exceed_100">Slide up again to go beyond 100%</string>
     <string name="update_plugins">Update Plugins</string>
