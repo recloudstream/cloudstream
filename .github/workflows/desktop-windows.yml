@@ -1,0 +1,70 @@
+name: Build Windows Desktop App
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "desktop-v*"
+  pull_request:
+    paths:
+      - "desktopApp/**"
+      - "shared/**"
+      - "library/**"
+      - "gradle/**"
+      - ".github/workflows/desktop-windows.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
+
+      - name: Run desktop unit tests
+        run: .\gradlew.bat :desktopApp:jvmTest
+
+      - name: Build Windows installers (.msi and .exe)
+        run: .\gradlew.bat :desktopApp:packageMsi :desktopApp:packageExe
+
+      - name: Build portable Windows app image
+        run: .\gradlew.bat :desktopApp:createDistributable
+
+      - name: Zip portable Windows app
+        shell: pwsh
+        run: |
+          $src = "desktopApp/build/compose/binaries/main/app/CloudStream"
+          $out = "desktopApp/build/compose/binaries/main/CloudStream-windows-x64-portable.zip"
+          Compress-Archive -Path "$src/*" -DestinationPath $out -Force
+
+      - name: Upload Windows installers and portable build
+        uses: actions/upload-artifact@v7
+        with:
+          name: cloudstream-windows-desktop
+          path: |
+            desktopApp/build/compose/binaries/main/msi/*.msi
+            desktopApp/build/compose/binaries/main/exe/*.exe
+            desktopApp/build/compose/binaries/main/CloudStream-windows-x64-portable.zip
+
+      - name: Publish GitHub Release on desktop-v* tags
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            desktopApp/build/compose/binaries/main/msi/*.msi
+            desktopApp/build/compose/binaries/main/exe/*.exe
+            desktopApp/build/compose/binaries/main/CloudStream-windows-x64-portable.zip
+          generate_release_notes: true
