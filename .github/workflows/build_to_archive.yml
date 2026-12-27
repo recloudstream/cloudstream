@@ -20,22 +20,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-    - name: Generate access token
-      id: generate_token
-      uses: tibdex/github-app-token@v2
-      with:
-        app_id: ${{ secrets.GH_APP_ID }}
-        private_key: ${{ secrets.GH_APP_KEY }}
-        repository: "recloudstream/secrets"
-
-    - name: Generate access token (archive)
-      id: generate_archive_token
-      uses: tibdex/github-app-token@v2
-      with:
-        app_id: ${{ secrets.GH_APP_ID }}
-        private_key: ${{ secrets.GH_APP_KEY }}
-        repository: "recloudstream/cloudstream-archive"
-
     - uses: actions/checkout@v6
 
     - name: Set up JDK 17
@@ -47,16 +31,24 @@ jobs:
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
 
-    - name: Fetch keystore
-      id: fetch_keystore
+    - name: Prepare signing keystore
+      env:
+        SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
       run: |
-        TMP_KEYSTORE_FILE_PATH="${RUNNER_TEMP}"/keystore
-        mkdir -p "${TMP_KEYSTORE_FILE_PATH}"
-        curl -H "Authorization: token ${{ steps.generate_token.outputs.token }}" -o "${TMP_KEYSTORE_FILE_PATH}/prerelease_keystore.keystore" "https://raw.githubusercontent.com/recloudstream/secrets/master/keystore.jks"
-        curl -H "Authorization: token ${{ steps.generate_token.outputs.token }}" -o "keystore_password.txt" "https://raw.githubusercontent.com/recloudstream/secrets/master/keystore_password.txt"
-        KEY_PWD="$(cat keystore_password.txt)"
-        echo "::add-mask::${KEY_PWD}"
-        echo "key_pwd=$KEY_PWD" >> $GITHUB_OUTPUT
+        set -euo pipefail
+        if [[ -z "$SIGNING_KEYSTORE_BASE64" ]]; then
+          echo "SIGNING_KEYSTORE_BASE64 Actions secret is not configured" >&2
+          exit 1
+        fi
+        if [[ -z "$SIGNING_STORE_PASSWORD" ]]; then
+          echo "SIGNING_STORE_PASSWORD Actions secret is not configured" >&2
+          exit 1
+        fi
+        umask 077
+        mkdir -p "$RUNNER_TEMP/keystore"
+        printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keystore/prerelease_keystore.keystore"
+        test -s "$RUNNER_TEMP/keystore/prerelease_keystore.keystore"
 
     - name: Setup Gradle
       uses: gradle/actions/setup-gradle@v5
@@ -67,8 +59,8 @@ jobs:
       run: ./gradlew assemblePrereleaseRelease
       env:
         SIGNING_KEY_ALIAS: "key0"
-        SIGNING_KEY_PASSWORD: ${{ steps.fetch_keystore.outputs.key_pwd }}
-        SIGNING_STORE_PASSWORD: ${{ steps.fetch_keystore.outputs.key_pwd }}
+        SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
         SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
         SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
         TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
@@ -76,10 +68,19 @@ jobs:
         MAL_KEY: ${{ secrets.MAL_KEY }}
         ANILIST_KEY: ${{ secrets.ANILIST_KEY }}
 
+    - name: Validate archive token
+      env:
+        ARCHIVE_REPOSITORY_TOKEN: ${{ secrets.ARCHIVE_REPOSITORY_TOKEN }}
+      run: |
+        if [[ -z "$ARCHIVE_REPOSITORY_TOKEN" ]]; then
+          echo "ARCHIVE_REPOSITORY_TOKEN Actions secret is not configured" >&2
+          exit 1
+        fi
+
     - uses: actions/checkout@v6
       with:
         repository: "recloudstream/cloudstream-archive"
-        token: ${{ steps.generate_archive_token.outputs.token }}
+        token: ${{ secrets.ARCHIVE_REPOSITORY_TOKEN }}
         path: "archive"
 
     - name: Move build
