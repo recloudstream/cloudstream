@@ -151,8 +151,10 @@ actual class WebViewResolver actual constructor(
 
                         if (script != null) {
                             runOnMainThread {
+                                // The extension's callback runs on the main thread here, far from
+                                // the coroutine that would catch what it throws
                                 view.evaluateJavascript(script)
-                                { scriptCallback?.invoke(it) }
+                                { safe { scriptCallback?.invoke(it) } }
                             }
                         }
 

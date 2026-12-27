@@ -2,7 +2,6 @@ package com.lagradost.cloudstream3.network
 
 import android.content.Context
 import androidx.preference.PreferenceManager
-import com.lagradost.cloudstream3.Prerelease
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.mvvm.safe
@@ -14,6 +13,7 @@ import okhttp3.Headers.Companion.toHeaders
 import okhttp3.OkHttpClient
 import org.conscrypt.Conscrypt
 import java.io.File
+import java.io.IOException
 import java.security.Security
 
 // Backwards compatible constructor, mark as deprecated later
@@ -39,6 +39,18 @@ fun buildDefaultClient(context: Context, ignoreSSL: Boolean = false): OkHttpClie
     val settingsManager = PreferenceManager.getDefaultSharedPreferences(context)
     val dns = settingsManager.getInt(context.getString(R.string.dns_key), 0)
     val baseClient = OkHttpClient.Builder()
+        // Has to be the first interceptor, to see what the ones added after it throw, like an
+        // extension's own. OkHttp passes an IOException on to the caller, but throws anything
+        // else again on its own thread, where nothing can catch it and the app crashes.
+        .addInterceptor { chain ->
+            try {
+                chain.proceed(chain.request())
+            } catch (e: IOException) {
+                throw e
+            } catch (t: Throwable) {
+                throw IOException(t)
+            }
+        }
         .followRedirects(true)
         .followSslRedirects(true)
         .apply {

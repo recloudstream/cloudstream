@@ -9,6 +9,7 @@ import android.os.ext.SdkExtensions
 import android.util.Log
 import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
+import java.util.concurrent.atomic.AtomicBoolean
 
 class FcastManager {
     private var nsdManager: NsdManager? = null
@@ -24,7 +25,9 @@ class FcastManager {
      * @param registerReceiver If true will register the app as a compatible fcast receiver for discovery in other app
      */
     fun init(context: Context, registerReceiver: Boolean) = ioSafe {
-        nsdManager = context.getSystemService(Context.NSD_SERVICE) as NsdManager
+        // Not the context itself: the discovery is never stopped, and an NsdManager made from an
+        // activity would keep that activity for as long as the process lives
+        nsdManager = context.applicationContext.getSystemService(Context.NSD_SERVICE) as NsdManager
         val serviceType = "_fcast._tcp"
 
         if (registerReceiver) {
@@ -43,11 +46,14 @@ class FcastManager {
             )
         }
 
-        nsdManager?.discoverServices(
-            serviceType,
-            NsdManager.PROTOCOL_DNS_SD,
-            DefaultDiscoveryListener()
-        )
+        // The devices found are kept for the whole process, so one discovery is enough
+        if (discoveryStarted.compareAndSet(false, true)) {
+            nsdManager?.discoverServices(
+                serviceType,
+                NsdManager.PROTOCOL_DNS_SD,
+                DefaultDiscoveryListener()
+            )
+        }
     }
 
     fun stop() {
@@ -58,6 +64,7 @@ class FcastManager {
         val tag = "DiscoveryListener"
         override fun onStartDiscoveryFailed(serviceType: String?, errorCode: Int) {
             Log.d(tag, "Discovery failed: $serviceType, error code: $errorCode")
+            discoveryStarted.set(false)
         }
 
         override fun onStopDiscoveryFailed(serviceType: String?, errorCode: Int) {
@@ -152,6 +159,7 @@ class FcastManager {
 
     companion object {
         const val APP_PREFIX = "CloudStream"
+        private val discoveryStarted = AtomicBoolean(false)
         private val _currentDevices: MutableList<PublicDeviceInfo> = mutableListOf()
         val currentDevices: List<PublicDeviceInfo> = _currentDevices
 

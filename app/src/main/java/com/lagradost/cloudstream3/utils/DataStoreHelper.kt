@@ -705,11 +705,18 @@ object DataStoreHelper {
         setKey("$currentAccount/$VIDEO_POS_DUR", id.toString(), PosDur(pos, dur))
     }
 
+    /** To prevent some issues with set key, we just use a dirty cache to prevent duplicate calls */
+    var oldData = listOf<Any?>()
     /**
      * Sets the position, duration, and resume data of an episode/movie,
      * If nextEpisode is not specified it will not be able to set the next episode as resumable if progress > NEXT_WATCH_EPISODE_PERCENTAGE
      */
     fun setViewPosAndResume(id: Int?, position: Long, duration: Long, currentEpisode: Any?, nextEpisode: Any?) {
+        val newData = listOf(id,position,duration,currentEpisode,nextEpisode)
+        if(newData == oldData) {
+            return
+        }
+        oldData = newData
         setViewPos(id, position, duration)
         if (id != null) {
             when (val meta = currentEpisode) {

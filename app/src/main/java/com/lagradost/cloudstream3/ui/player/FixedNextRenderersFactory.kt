@@ -10,14 +10,62 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.text.TextOutput
 import androidx.media3.exoplayer.text.TextRenderer
-import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegVideoRenderer
+import android.os.Handler
+import androidx.media3.common.util.Log
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 
 @UnstableApi
-class FixedNextRenderersFactory(
+open class CustomRenderersFactory(
     context: Context,
     private val compressor: DynamicRangeCompressor? = null,
-) : NextRenderersFactory(context) {
-    /** Somehow the nextlib authors decided that we need a text renderer that causes
+    private val videoDecoding : @ExtensionRendererMode Int,
+    private val audioDecoding : @ExtensionRendererMode Int,
+) : DefaultRenderersFactory(context) {
+    override fun buildVideoRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        eventHandler: Handler,
+        eventListener: VideoRendererEventListener,
+        allowedVideoJoiningTimeMs: Long,
+        out: ArrayList<Renderer>
+    ) {
+        super.buildVideoRenderers(
+            context,
+            videoDecoding,
+            mediaCodecSelector,
+            enableDecoderFallback,
+            eventHandler,
+            eventListener,
+            allowedVideoJoiningTimeMs,
+            out
+        )
+
+        if (videoDecoding == EXTENSION_RENDERER_MODE_OFF) return
+
+        var extensionRendererIndex = out.size
+        if (videoDecoding == EXTENSION_RENDERER_MODE_PREFER) {
+            extensionRendererIndex--
+        }
+
+        try {
+            val renderer = FfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY)
+            out.add(extensionRendererIndex++, renderer)
+            Log.i(TAG, "Loaded FfmpegVideoRenderer.")
+        } catch (e: java.lang.Exception) {
+            // The extension is present, but instantiation failed.
+            throw java.lang.RuntimeException("Error instantiating Ffmpeg extension", e)
+        }
+    }
+
+    /**
+     * Somehow the nextlib authors decided that we need a text renderer that causes
      * "ERROR_CODE_FAILED_RUNTIME_CHECK".
      *
      * Core issue: https://github.com/anilbeesetti/nextlib/pull/158
@@ -46,12 +94,58 @@ class FixedNextRenderersFactory(
         enableAudioTrackPlaybackParams: Boolean
     ): AudioSink? {
         val activeCompressor = compressor
-            ?: return super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)
+            ?: return super.buildAudioSink(
+                context,
+                enableFloatOutput,
+                enableAudioTrackPlaybackParams
+            )
 
         return DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
             .setAudioProcessors(arrayOf<AudioProcessor>(activeCompressor))
             .build()
+    }
+
+    override fun buildAudioRenderers(
+        context: Context,
+        extensionRendererMode: Int,
+        mediaCodecSelector: MediaCodecSelector,
+        enableDecoderFallback: Boolean,
+        audioSink: AudioSink,
+        eventHandler: Handler,
+        eventListener: AudioRendererEventListener,
+        out: ArrayList<Renderer>
+    ) {
+        super.buildAudioRenderers(
+            context,
+            audioDecoding,
+            mediaCodecSelector,
+            enableDecoderFallback,
+            audioSink,
+            eventHandler,
+            eventListener,
+            out
+        )
+
+        if (audioDecoding == EXTENSION_RENDERER_MODE_OFF) return
+
+        var extensionRendererIndex = out.size
+        if (audioDecoding == EXTENSION_RENDERER_MODE_PREFER) {
+            extensionRendererIndex--
+        }
+
+        try {
+            val renderer = FfmpegAudioRenderer(eventHandler, eventListener, audioSink)
+            out.add(extensionRendererIndex++, renderer)
+            Log.i(TAG, "Loaded FfmpegAudioRenderer.")
+        } catch (e: Exception) {
+            // The extension is present, but instantiation failed.
+            throw RuntimeException("Error instantiating Ffmpeg extension", e)
+        }
+    }
+
+    companion object {
+        const val TAG = "CustomRenderersFactory"
     }
 }

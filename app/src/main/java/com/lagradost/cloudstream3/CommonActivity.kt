@@ -50,6 +50,7 @@ import com.lagradost.cloudstream3.ui.search.SearchAdapter
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.updateTv
+import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.launchSafe
 import com.lagradost.cloudstream3.ui.settings.extensions.PluginAdapter
 import com.lagradost.cloudstream3.utils.AppContextUtils.isRtl
 import com.lagradost.cloudstream3.utils.BiometricAuthenticator.isAuthEnabled
@@ -252,6 +253,8 @@ object CommonActivity {
         AccountManager.initMainAPI()
         NewPipe.init(DownloaderTestImpl.getInstance())
 
+        // Avoid a memory leak when storing activityResultLauncher
+        val weakActivity = WeakReference(act)
         MainActivity.activityResultLauncher =
             componentActivity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
                 if (result.resultCode == AppCompatActivity.RESULT_OK) {
@@ -260,7 +263,11 @@ object CommonActivity {
                     Log.d(TAG, "Loading action $actionUid result handler")
                     val action = VideoClickActionHolder.getByUniqueId(actionUid) as? OpenInAppAction
                         ?: return@registerForActivityResult
-                    action.onResultSafe(act, result.data)
+
+                    weakActivity.get()?.let { act ->
+                        action.onResultSafe(act, result.data)
+                    }
+
                     removeKey("last_click_action")
                     removeKey("last_opened")
                 }
@@ -280,7 +287,7 @@ object CommonActivity {
             ) { isGranted: Boolean ->
                 Log.d(TAG, "Notification permission: $isGranted")
             }
-            requestPermissionLauncher.launch(
+            requestPermissionLauncher.launchSafe(
                 Manifest.permission.POST_NOTIFICATIONS
             )
         }

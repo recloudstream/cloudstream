@@ -21,6 +21,9 @@ import com.lagradost.cloudstream3.ui.settings.SettingsFragment.Companion.getFold
 import com.lagradost.cloudstream3.ui.subtitles.ChromecastSubtitlesFragment
 import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragment
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
+import com.lagradost.cloudstream3.utils.videoskip.SkipType
+import com.lagradost.cloudstream3.utils.videoskip.res
+import com.lagradost.cloudstream4.SoftwareDecoding
 import com.lagradost.cloudstream4.compose.EMULATOR
 import com.lagradost.cloudstream4.compose.PHONE
 import com.lagradost.cloudstream4.compose.TV
@@ -28,7 +31,9 @@ import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.rememberAppSettings
 import com.mihon.presentation.settings.Preference
 import com.mihon.presentation.settings.SearchableSettings
+import com.mihon.presentation.settings.collectAsState
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.reflect.jvm.jvmName
@@ -60,6 +65,8 @@ object SettingsPlayerScreen : SearchableSettings {
             }
         }
 
+        val autoSkipEnabled by settings.player.autoSkipEnabled.collectAsState()
+
         return persistentListOf(
             Preference.PreferenceGroup(
                 title = stringResource(R.string.pref_category_subtitles),
@@ -78,6 +85,12 @@ object SettingsPlayerScreen : SearchableSettings {
                         onClick = {
                             ChromecastSubtitlesFragment.push(activity, false)
                         }),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.libassEnabled,
+                        title = stringResource(R.string.libass_subtitles_settings),
+                        subtitle = stringResource(R.string.libass_subtitles_settings_des),
+                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(
@@ -161,6 +174,27 @@ object SettingsPlayerScreen : SearchableSettings {
                         icon = painterResource(R.drawable.keyboard_double_arrow_right_24px),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.autoSkipEnabled,
+                        title = stringResource(R.string.auto_skip_popup_settings),
+                        subtitle = stringResource(R.string.auto_skip_popup_settings_des),
+                        icon = painterResource(R.drawable.skip_next_24px),
+                    ),
+                    Preference.PreferenceItem.SliderPreference(
+                        preference = settings.player.autoSkipCountdown,
+                        title = stringResource(R.string.auto_skip_countdown_settings),
+                        subtitle = stringResource(R.string.auto_skip_countdown_settings_des),
+                        icon = painterResource(R.drawable.hourglass_24),
+                        valueRange = 0..10,
+                        enabled = autoSkipEnabled,
+                    ),
+                    Preference.PreferenceItem.MultiSelectListPreference(
+                        preference = settings.player.autoSkipTypes,
+                        title = stringResource(R.string.auto_skip_types_settings),
+                        icon = painterResource(R.drawable.filter_alt_24px),
+                        entries = SkipType.entries.associateWith { stringResource(it.res) },
+                        enabled = autoSkipEnabled,
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
                         preference = settings.player.autoRotateEnabled,
                         title = stringResource(R.string.auto_rotate_video),
                         subtitle = stringResource(R.string.auto_rotate_video_desc),
@@ -180,13 +214,28 @@ object SettingsPlayerScreen : SearchableSettings {
                         icon = painterResource(R.drawable.picture_in_picture_center_24px),
                     ),
                     Preference.PreferenceItem.ListPreference(
-                        preference = settings.player.softwareDecoding,
-                        title = stringResource(R.string.software_decoding),
+                        preference = settings.player.videoSoftwareDecoding,
+                        title = stringResource(R.string.software_decoding_video),
                         subtitle = stringResource(R.string.software_decoding_desc),
                         icon = painterResource(R.drawable.memory_24px),
-                        entries = integerArrayResource(R.array.software_decoding_switch_values).zip(
-                            stringArrayResource(R.array.software_decoding_switch)
-                        ).toMap()
+                        entries = persistentMapOf(
+                            SoftwareDecoding.Automatic to stringResource(R.string.automatic),
+                            SoftwareDecoding.Hardware to stringResource(R.string.hardware_decoding),
+                            SoftwareDecoding.SoftwareThenHardware to stringResource(R.string.software_decoding),
+                            SoftwareDecoding.HardwareThenSoftware to stringResource(R.string.hardware_then_software_decoding),
+                        )
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = settings.player.audioSoftwareDecoding,
+                        title = stringResource(R.string.software_decoding_audio),
+                        subtitle = stringResource(R.string.software_decoding_audio_desc),
+                        icon = painterResource(R.drawable.no_sound),
+                        entries = persistentMapOf(
+                            SoftwareDecoding.Automatic to stringResource(R.string.automatic),
+                            SoftwareDecoding.Hardware to stringResource(R.string.hardware_decoding),
+                            SoftwareDecoding.SoftwareThenHardware to stringResource(R.string.software_decoding),
+                            SoftwareDecoding.HardwareThenSoftware to stringResource(R.string.hardware_then_software_decoding),
+                        )
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = settings.player.extraBrightnessEnabled,
@@ -310,6 +359,12 @@ object SettingsPlayerScreen : SearchableSettings {
             Preference.PreferenceGroup(
                 title = stringResource(R.string.pref_category_cache),
                 preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.tunneledPlayback,
+                        title = stringResource(R.string.tunneled_playback),
+                        subtitle = stringResource(R.string.tunneled_playback_desc),
+                        icon = painterResource(R.drawable.subway)
+                    ),
                     Preference.PreferenceItem.ListPreference(
                         preference = settings.player.bufferDiskMB,
                         title = stringResource(R.string.video_buffer_disk_settings),

@@ -357,8 +357,13 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             R.id.navigation_search
                     } else if (safeURI(str)?.scheme == APP_STRING_PLAYER) {
                         val uri = str.toUri()
+                        // "cloudstreamplayer:x" and "cloudstreamplayer:/x" have no authority, and
+                        // getQueryParameter throws on the first, so check before reading either
+                        val authority = uri.authority ?: return false
                         val name = uri.getQueryParameter("name")
-                        val url = URLDecoder.decode(uri.authority, "UTF-8")
+                        // uri.authority is decoded already, and decoding it again fails on a "%"
+                        // that isn't an escape, like in ".../100%.mp4": then it is used as it is
+                        val url = safe { URLDecoder.decode(authority, "UTF-8") } ?: authority
 
                         navigate(
                             R.id.global_to_navigation_player,
@@ -1376,6 +1381,10 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                         )
                     } else {
                         ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(this@MainActivity)
+                        // What the update above does when it is done. Home, Search and the
+                        // download queue wait for these.
+                        PluginManager.loadedOnlinePlugins = true
+                        afterPluginsLoadedEvent.invoke(false)
                     }
 
                     //Automatically download not existing plugins, using mode specified.
