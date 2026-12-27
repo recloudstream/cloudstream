@@ -87,6 +87,9 @@ data class SitePluginJson(
     @SerialName("iconUrl") val iconUrl: String? = null,
     @SerialName("fileSize") val fileSize: Long? = null,
     @SerialName("fileHash") val fileHash: String? = null,
+    @SerialName("jarUrl") val jarUrl: String? = null,
+    @SerialName("jarFileSize") val jarFileSize: Long? = null,
+    @SerialName("jarHash") val jarHash: String? = null,
 )
 
 @Serializable

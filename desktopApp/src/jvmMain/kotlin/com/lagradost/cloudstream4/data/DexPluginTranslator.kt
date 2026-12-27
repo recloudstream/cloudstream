@@ -26,7 +26,7 @@ import java.util.zip.ZipOutputStream
  */
 object DexPluginTranslator {
 
-    private const val CACHE_VERSION = "v3"
+    private const val CACHE_VERSION = "v4"
 
     private val cacheDir: File by lazy {
         File(DesktopPaths.cacheDir, "jvm-plugins").apply { mkdirs() }
@@ -102,6 +102,7 @@ object DexPluginTranslator {
                 .printIR(false)
                 .noCode(false)
                 .skipExceptions(false)
+                .dontSanitizeNames(true)
                 .computeFrames(true)
                 .doTranslate(workDir.toPath())
 

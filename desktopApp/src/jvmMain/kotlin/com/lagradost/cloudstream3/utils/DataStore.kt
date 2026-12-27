@@ -3,6 +3,7 @@
 package com.lagradost.cloudstream3.utils
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.utils.AppUtils.parseJson
 
@@ -14,6 +15,12 @@ object DataStore {
     val mapper = com.lagradost.cloudstream3.mapper
 
     fun getFolderName(folder: String, path: String): String = "$folder/$path"
+
+    fun Context.getSharedPrefs(): SharedPreferences =
+        getSharedPreferences("rebuild_preference", 0)
+
+    fun Context.getDefaultSharedPrefs(): SharedPreferences =
+        getSharedPreferences("default_preference", 0)
 
     fun Context.getKeys(folder: String): List<String> = emptyList()
 

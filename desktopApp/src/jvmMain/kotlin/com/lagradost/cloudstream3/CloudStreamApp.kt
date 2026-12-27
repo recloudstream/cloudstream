@@ -11,8 +11,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 open class CloudStreamApp {
     companion object {
-        @JvmField
-        var context: Context? = Context()
+        var context: Context? = androidx.appcompat.app.AppCompatActivity()
 
         private val kvStore = ConcurrentHashMap<String, Any?>()
 

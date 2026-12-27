@@ -159,8 +159,11 @@ class DesktopRepositoryManager(
         }
 
         val plugins = fetchedPlugins.mapNotNull { site ->
-            val rawUrl = site.url?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val useJar = !site.jarUrl.isNullOrBlank()
+            val rawUrl = (if (useJar) site.jarUrl else site.url)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
             val resolvedPluginUrl = resolveRelativeUrl(resolvedUrl, rawUrl)
+            val chosenSize = if (useJar) site.jarFileSize ?: site.fileSize else site.fileSize
+            val chosenHash = if (useJar) site.jarHash else site.fileHash
             val internalName = site.internalName?.takeIf { it.isNotBlank() }
                 ?: site.name?.takeIf { it.isNotBlank() }
                 ?: resolvedPluginUrl.substringAfterLast('/').substringBefore('?').substringBeforeLast('.')
@@ -186,11 +189,11 @@ class DesktopRepositoryManager(
                     repositoryUrl = site.repositoryUrl,
                 ),
                 source = PluginDownloadSource(
-                    size = site.fileSize,
+                    size = chosenSize,
                     internalName = internalName,
                     pluginUrl = resolvedPluginUrl,
                     repositoryUrl = resolvedUrl,
-                    digest = DigestPair.parse(site.fileHash),
+                    digest = DigestPair.parse(chosenHash),
                 ),
                 status = PluginStatus.Idle,
                 downloadLocation = existingPath,
@@ -391,8 +394,6 @@ class DesktopRepositoryManager(
 
         val info = getArchiveInfo(key)
             ?: error("Could not inspect plugin archive")
-        val className = info.manifest?.pluginClassName?.takeIf { it.isNotBlank() }
-            ?: error("manifest.json is missing pluginClassName")
 
         val jarFile = when (info.compatibility) {
             PluginCompatibility.JvmCompatible -> file
@@ -403,13 +404,16 @@ class DesktopRepositoryManager(
 
         val loader = URLClassLoader(arrayOf(jarFile.toURI().toURL()), this::class.java.classLoader)
         try {
+            val className = info.manifest?.pluginClassName?.takeIf { it.isNotBlank() }
+                ?: discoverPluginClassName(jarFile, loader)
+                ?: error("Could not find a BasePlugin entry class in ${file.name}")
             val clazz = loader.loadClass(className)
             val instance = clazz.getDeclaredConstructor().newInstance()
             require(instance is BasePlugin) { "$className does not extend BasePlugin" }
             instance.filename = key
             try {
                 if (instance is CloudStreamPlugin) {
-                    instance.load(Context())
+                    instance.load(androidx.appcompat.app.AppCompatActivity())
                 } else {
                     instance.load()
                 }
@@ -429,6 +433,16 @@ class DesktopRepositoryManager(
             _pluginLoadErrors.value = loadErrors.toMap()
             instance
         } catch (t: Throwable) {
+            runCatching {
+                val partial = APIHolder.allProviders.filter { it.sourcePlugin == key }
+                if (partial.isNotEmpty()) {
+                    partial.forEach { APIHolder.removePluginMapping(it) }
+                    APIHolder.allProviders.removeAll(partial)
+                    providerNamesByPlugin.remove(key)
+                    _loadedProviderNames.value = providerNamesByPlugin.toMap()
+                    onProvidersChanged()
+                }
+            }
             runCatching { loader.close() }
             val msg = formatLoadError(t)
             loadErrors[key] = msg
@@ -456,6 +470,41 @@ class DesktopRepositoryManager(
         _loadedPluginPaths.value = loadedPlugins.keys.toSet()
         _loadedProviderNames.value = providerNamesByPlugin.toMap()
         onProvidersChanged()
+    }
+
+    private fun discoverPluginClassName(jarFile: File, loader: URLClassLoader): String? {
+        val candidates = mutableListOf<String>()
+        runCatching {
+            java.util.zip.ZipFile(jarFile).use { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory || !entry.name.endsWith(".class")) continue
+                    val simple = entry.name.substringAfterLast('/')
+                    if (simple.contains('$')) continue
+                    candidates += entry.name.removeSuffix(".class").replace('/', '.')
+                }
+            }
+        }
+        // Check likely plugin classes first to avoid loading unnecessary provider classes
+        val ordered = candidates.sortedByDescending { name ->
+            when {
+                name.endsWith("Plugin") -> 2
+                name.contains("Plugin", ignoreCase = true) -> 1
+                else -> 0
+            }
+        }
+        for (name in ordered) {
+            val match = runCatching {
+                val cls = loader.loadClass(name)
+                BasePlugin::class.java.isAssignableFrom(cls) &&
+                    !java.lang.reflect.Modifier.isAbstract(cls.modifiers) &&
+                    !cls.isInterface &&
+                    cls.getDeclaredConstructor() != null
+            }.getOrDefault(false)
+            if (match) return name
+        }
+        return null
     }
 
     private fun formatLoadError(t: Throwable): String {
