@@ -1,8 +1,11 @@
 package com.lagradost.cloudstream4.data
 
+import android.content.Context
+import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.plugins.BasePlugin
+import com.lagradost.cloudstream3.plugins.Plugin as CloudStreamPlugin
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.DesktopPaths
 import com.lagradost.cloudstream4.viewmodels.DigestPair
@@ -42,12 +45,16 @@ class DesktopRepositoryManager(
     private val repoLock = Mutex()
     private val loadedPlugins = ConcurrentHashMap<String, Pair<BasePlugin, URLClassLoader>>()
     private val archiveInfoCache = ConcurrentHashMap<String, PluginArchiveInfo>()
+    private val loadErrors = ConcurrentHashMap<String, String>()
 
     private val _archiveInfos = MutableStateFlow<Map<String, PluginArchiveInfo>>(emptyMap())
     val archiveInfos: StateFlow<Map<String, PluginArchiveInfo>> = _archiveInfos.asStateFlow()
 
     private val _loadedPluginPaths = MutableStateFlow<Set<String>>(emptySet())
     val loadedPluginPaths: StateFlow<Set<String>> = _loadedPluginPaths.asStateFlow()
+
+    private val _pluginLoadErrors = MutableStateFlow<Map<String, String>>(emptyMap())
+    val pluginLoadErrors: StateFlow<Map<String, String>> = _pluginLoadErrors.asStateFlow()
 
     private val _savedRepositories = MutableStateFlow(loadSavedRepos())
     val savedRepositories: StateFlow<List<SavedRepository>> = _savedRepositories.asStateFlow()
@@ -171,7 +178,7 @@ class DesktopRepositoryManager(
                     language = null,
                     description = when (info?.compatibility) {
                         PluginCompatibility.JvmCompatible -> "JVM plugin (${info.classEntryCount} classes)"
-                        PluginCompatibility.AndroidDexOnly -> "Android-only .cs3 (DEX bytecode, cannot run natively on JVM desktop)"
+                        PluginCompatibility.AndroidDexOnly -> "Android .cs3 (auto-translated via dex2jar)"
                         else -> info?.errorMessage ?: "Local plugin file"
                     },
                     repositoryUrl = null,
@@ -191,7 +198,9 @@ class DesktopRepositoryManager(
             throw IllegalStateException("Could not delete plugin file: ${file.name}")
         }
         archiveInfoCache.remove(location)
+        loadErrors.remove(location)
         _archiveInfos.value = archiveInfoCache.toMap()
+        _pluginLoadErrors.value = loadErrors.toMap()
     }
 
     override suspend fun deleteRepository(repository: RepositoryInfo) {
@@ -241,6 +250,7 @@ class DesktopRepositoryManager(
                 }
             }
 
+            unloadPlugin(targetFile.absolutePath)
             try {
                 Files.move(
                     tempFile.toPath(),
@@ -257,8 +267,11 @@ class DesktopRepositoryManager(
             }
 
             archiveInfoCache.remove(targetFile.absolutePath)
+            loadErrors.remove(targetFile.absolutePath)
             val info = getArchiveInfo(targetFile.absolutePath)
-            if (info?.compatibility == PluginCompatibility.JvmCompatible) {
+            if (info?.compatibility == PluginCompatibility.JvmCompatible ||
+                info?.compatibility == PluginCompatibility.AndroidDexOnly
+            ) {
                 loadJvmPlugin(targetFile)
             }
             targetFile.absolutePath
@@ -283,17 +296,20 @@ class DesktopRepositoryManager(
 
     /**
      * Imports a local `.jar` or `.cs3` plugin file into the desktop plugins directory
-     * and attempts to load it if it contains JVM bytecode.
+     * and attempts to translate (if DEX) and load it.
      */
     suspend fun importLocalPlugin(sourceFile: File): Result<PluginArchiveInfo> = withContext(Dispatchers.IO) {
         runCatching {
             require(sourceFile.exists() && sourceFile.isFile) { "Plugin file does not exist." }
             pluginsDir.mkdirs()
             val target = File(pluginsDir, sourceFile.name)
+            unloadPlugin(target.absolutePath)
             sourceFile.copyTo(target, overwrite = true)
             archiveInfoCache.remove(target.absolutePath)
             val info = getArchiveInfo(target.absolutePath)!!
-            if (info.compatibility == PluginCompatibility.JvmCompatible) {
+            if (info.compatibility == PluginCompatibility.JvmCompatible ||
+                info.compatibility == PluginCompatibility.AndroidDexOnly
+            ) {
                 loadJvmPlugin(target).getOrThrow()
             }
             info
@@ -301,17 +317,19 @@ class DesktopRepositoryManager(
     }
 
     /**
-     * Attempts to load all JVM-compatible plugin archives currently present in [pluginsDir].
+     * Attempts to load all JVM and translatable Android `.cs3` plugin archives in [pluginsDir].
      */
     fun loadAllJvmPlugins(): Int {
         pluginsDir.mkdirs()
         var loaded = 0
         val files = pluginsDir.listFiles { f ->
             f.isFile && (f.extension.equals("cs3", true) || f.extension.equals("jar", true))
-        }.orEmpty()
+        }?.sortedBy { it.name.lowercase() }.orEmpty()
         for (file in files) {
             val info = getArchiveInfo(file.absolutePath)
-            if (info?.compatibility == PluginCompatibility.JvmCompatible) {
+            if (info?.compatibility == PluginCompatibility.JvmCompatible ||
+                info?.compatibility == PluginCompatibility.AndroidDexOnly
+            ) {
                 if (loadJvmPlugin(file).isSuccess) {
                     loaded++
                 }
@@ -326,39 +344,70 @@ class DesktopRepositoryManager(
 
         val info = getArchiveInfo(key)
             ?: error("Could not inspect plugin archive")
-        require(info.compatibility == PluginCompatibility.JvmCompatible) {
-            when (info.compatibility) {
-                PluginCompatibility.AndroidDexOnly ->
-                    "This .cs3 plugin only contains Android Dalvik bytecode (classes.dex) and requires Android runtime."
-                else -> info.errorMessage ?: "Archive is not a valid JVM CloudStream plugin."
-            }
-        }
         val className = info.manifest?.pluginClassName?.takeIf { it.isNotBlank() }
             ?: error("manifest.json is missing pluginClassName")
 
-        val loader = URLClassLoader(arrayOf(file.toURI().toURL()), this::class.java.classLoader)
+        val jarFile = when (info.compatibility) {
+            PluginCompatibility.JvmCompatible -> file
+            PluginCompatibility.AndroidDexOnly -> DexPluginTranslator.toJvmJar(file).getOrThrow()
+            PluginCompatibility.InvalidArchive ->
+                error(info.errorMessage ?: "Archive is not a valid CloudStream plugin.")
+        }
+
+        val loader = URLClassLoader(arrayOf(jarFile.toURI().toURL()), this::class.java.classLoader)
         try {
             val clazz = loader.loadClass(className)
             val instance = clazz.getDeclaredConstructor().newInstance()
             require(instance is BasePlugin) { "$className does not extend BasePlugin" }
             instance.filename = key
-            instance.load()
+            if (instance is CloudStreamPlugin) {
+                instance.load(Context())
+            } else {
+                instance.load()
+            }
             loadedPlugins[key] = instance to loader
+            loadErrors.remove(key)
             _loadedPluginPaths.value = loadedPlugins.keys.toSet()
+            _pluginLoadErrors.value = loadErrors.toMap()
             onProvidersChanged()
             instance
         } catch (t: Throwable) {
             runCatching { loader.close() }
-            throw t
+            val msg = formatLoadError(t)
+            loadErrors[key] = msg
+            _pluginLoadErrors.value = loadErrors.toMap()
+            throw IllegalStateException(msg, t)
+        }
+    }.onFailure { err ->
+        val key = file.absolutePath
+        if (!loadErrors.containsKey(key)) {
+            loadErrors[key] = formatLoadError(err)
+            _pluginLoadErrors.value = loadErrors.toMap()
         }
     }
 
     fun unloadPlugin(location: String) {
         val entry = loadedPlugins.remove(location) ?: return
         runCatching { entry.first.beforeUnload() }
+        runCatching {
+            val toRemove = APIHolder.allProviders.filter { it.sourcePlugin == location }
+            toRemove.forEach { APIHolder.removePluginMapping(it) }
+            APIHolder.allProviders.removeAll(toRemove)
+        }
         runCatching { entry.second.close() }
         _loadedPluginPaths.value = loadedPlugins.keys.toSet()
         onProvidersChanged()
+    }
+
+    private fun formatLoadError(t: Throwable): String {
+        val root = generateSequence(t) { it.cause }.lastOrNull() ?: t
+        val raw = root.message?.takeIf { it.isNotBlank() } ?: root::class.simpleName ?: "Load failed"
+        return when (root) {
+            is NoClassDefFoundError -> "Missing Android/runtime class: $raw"
+            is ClassNotFoundException -> "Class not found: $raw"
+            is NoSuchMethodError -> "Incompatible API method: $raw"
+            else -> raw
+        }.take(200)
     }
 
     companion object {

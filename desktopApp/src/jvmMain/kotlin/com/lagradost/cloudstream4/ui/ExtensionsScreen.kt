@@ -75,6 +75,7 @@ fun ExtensionsScreen(
     val state by viewModel.state.collectAsState()
     val archiveInfos by repoManager.archiveInfos.collectAsState()
     val loadedPaths by repoManager.loadedPluginPaths.collectAsState()
+    val loadErrors by repoManager.pluginLoadErrors.collectAsState()
     val scope = rememberCoroutineScope()
     var searchText by remember { mutableStateOf("") }
 
@@ -101,7 +102,7 @@ fun ExtensionsScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         PageHeader(
             title = "Extensions",
-            subtitle = "${repoList.size} repos  ${state.plugins.state.downloadedAndEnabled + state.plugins.state.downloadedAndDisabled} installed  ${loadedPaths.size} active on JVM",
+            subtitle = "${repoList.size} repos  ${state.plugins.state.downloadedAndEnabled + state.plugins.state.downloadedAndDisabled} installed  ${loadedPaths.size} active",
             actions = {
                 BlackButton(
                     text = "Open Folder",
@@ -123,7 +124,7 @@ fun ExtensionsScreen(
                                             PluginCompatibility.JvmCompatible ->
                                                 "Imported and loaded JVM plugin: ${file.name}"
                                             PluginCompatibility.AndroidDexOnly ->
-                                                "Imported ${file.name} (Android DEX-only, cannot run on JVM desktop)"
+                                                "Translated and loaded ${file.name}"
                                             PluginCompatibility.InvalidArchive ->
                                                 "Imported ${file.name}, but archive appears invalid"
                                         }
@@ -160,7 +161,7 @@ fun ExtensionsScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
         ) {
             Text(
-                text = "CloudStream Desktop fetches standard CloudStream repositories (repo.json / cloudstreamrepo://) and loads JVM-compiled (.jar / .cs3) plugins directly. Android-only DEX (.cs3) extensions are detected and clearly labeled.",
+                text = "Install plugins from a repository below to add them to Home and Search. Android .cs3 extensions are automatically translated to JVM bytecode using dex2jar; plugins requiring WebView or native Android libraries may not load.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -364,11 +365,26 @@ fun ExtensionsScreen(
                 items(pluginList, key = { "plugin_${it.uuid}" }) { plugin ->
                     val archiveInfo = plugin.downloadLocation?.let { archiveInfos[it] }
                     val isLoaded = plugin.downloadLocation != null && loadedPaths.contains(plugin.downloadLocation)
+                    val loadError = plugin.downloadLocation?.let { loadErrors[it] }
                     PluginRow(
                         plugin = plugin,
                         compat = archiveInfo?.compatibility,
                         isLoaded = isLoaded,
+                        loadError = loadError,
                         onDownload = { viewModel.onAction(ExtensionsAction.DownloadPlugin(plugin.uuid)) },
+                        onLoad = {
+                            val path = plugin.downloadLocation ?: return@PluginRow
+                            scope.launch {
+                                val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    repoManager.loadJvmPlugin(java.io.File(path))
+                                }
+                                res.onSuccess {
+                                    onNotify("Loaded ${plugin.info.name} into Home and Search")
+                                }.onFailure { err ->
+                                    onNotify("Could not load ${plugin.info.name}: ${err.message}")
+                                }
+                            }
+                        },
                         onDelete = { viewModel.onAction(ExtensionsAction.DeletePlugin(plugin.uuid)) },
                     )
                 }
@@ -456,7 +472,9 @@ private fun PluginRow(
     plugin: Plugin,
     compat: PluginCompatibility?,
     isLoaded: Boolean,
+    loadError: String?,
     onDownload: () -> Unit,
+    onLoad: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Surface(
@@ -508,15 +526,21 @@ private fun PluginRow(
                         plugin.info.language?.takeIf { it.isNotBlank() }?.let { StatusPill(it.uppercase()) }
                         if (isLoaded) {
                             StatusPill(
-                                "Active JVM",
+                                "Active",
                                 containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
                                 contentColor = MaterialTheme.colorScheme.primary,
                             )
-                        } else if (compat == PluginCompatibility.AndroidDexOnly) {
+                        } else if (loadError != null) {
                             StatusPill(
-                                "Android DEX",
+                                "Load Error",
                                 containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.16f),
                                 contentColor = MaterialTheme.colorScheme.error,
+                            )
+                        } else if (compat == PluginCompatibility.AndroidDexOnly) {
+                            StatusPill(
+                                "DEX",
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         } else if (compat == PluginCompatibility.JvmCompatible) {
                             StatusPill(
@@ -536,6 +560,15 @@ private fun PluginRow(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (!isLoaded && !loadError.isNullOrBlank()) {
+                        Text(
+                            text = loadError,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
 
                 when (val st = plugin.status) {
@@ -560,6 +593,12 @@ private fun PluginRow(
                 }
 
                 if (plugin.downloadLocation != null) {
+                    if (!isLoaded) {
+                        BlackButton(
+                            text = if (loadError != null) "Retry Load" else "Load",
+                            onClick = onLoad,
+                        )
+                    }
                     SmallIconActionButton(
                         icon = Res.drawable.ic_delete,
                         contentDescription = "Uninstall plugin",

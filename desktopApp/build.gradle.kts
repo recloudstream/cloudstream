@@ -32,6 +32,7 @@ kotlin {
             implementation(libs.ktor.client.java)
             implementation(libs.nicehttp)
             implementation(libs.coil.network.ktor3)
+            implementation("de.femtopedia.dex2jar:dex-translator:2.4.39")
             implementation(compose.desktop.currentOs) {
                 // compose.desktop.currentOs imports the wrong material 2, so we exclude it
                 exclude(group = "org.jetbrains.compose.material", module = "material")
