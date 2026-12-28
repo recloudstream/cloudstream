@@ -655,6 +655,17 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
         }
 
         viewModelScope.launch(Dispatchers.IO) {
+            while (isActive) {
+                try {
+                    repository.reloadHomepage.receive()
+                    onAction(Reload)
+                } catch (_ : Throwable) {
+                    break
+                }
+            }
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
             repository.bookmarks.flow.debounce(200.milliseconds).distinctUntilChanged()
                 .collect { newItems ->
                     updateState {

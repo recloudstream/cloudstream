@@ -472,10 +472,10 @@ object PluginManager {
                 pluginData
             )
         }
-        afterPluginsLoadedEvent.invoke(false)
         if(finish) {
             loadedOnlinePlugins = true
         }
+        afterPluginsLoadedEvent.invoke(false)
     }
 
     /**

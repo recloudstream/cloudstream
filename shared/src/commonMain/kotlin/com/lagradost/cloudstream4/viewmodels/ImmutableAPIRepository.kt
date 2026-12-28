@@ -17,6 +17,7 @@ import com.lagradost.cloudstream4.compose.ImmutableSearchResponse
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withTimeout
@@ -146,6 +147,8 @@ interface PlatformRepository {
      * the api might not have been loaded yet, so this function acts as a delay
      * */
     suspend fun getApi(name: String): MainAPI?
+
+    val reloadHomepage : Channel<Unit>
 
     /**
      * id -> response

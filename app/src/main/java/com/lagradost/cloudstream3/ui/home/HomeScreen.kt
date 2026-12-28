@@ -495,9 +495,16 @@ object AndroidRepository : PlatformRepository {
         capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
 
+    override val reloadHomepage: Channel<Unit> = Channel(
+        capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+
     init {
-        MainActivity.afterPluginsLoadedEvent += {
+        MainActivity.afterPluginsLoadedEvent += { forceReload ->
             waitForLoad.trySend(Unit)
+            if(forceReload) {
+                reloadHomepage.trySend(Unit)
+            }
         }
         MainActivity.mainPluginsLoadedEvent += {
             waitForLoad.trySend(Unit)

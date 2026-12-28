@@ -53,6 +53,14 @@ enum class CloudStreamThemeMode {
     Dynamic,
 }
 
+expect fun perfToMode(
+    perf: String?
+): CloudStreamThemeMode
+
+expect fun perfToColor(
+    perf: String?
+): CloudStreamPrimaryColor
+
 @Composable
 fun modeToTheme(mode : CloudStreamThemeMode, primaryColor: CloudStreamPrimaryColor) : CloudStreamColorScheme {
     val dynamicTheme = DeviceTheme.resolveDynamicTheme()

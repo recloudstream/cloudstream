@@ -64,7 +64,7 @@ fun rememberVectorAsBitmap(
         val drawScope = CanvasDrawScope()
 
         drawScope.draw(
-            density = Density(density.density, density.fontScale),
+            density = density,
             layoutDirection = layoutDirection,
             canvas = canvas,
             size = Size(pxWidth.toFloat(), pxHeight.toFloat()),

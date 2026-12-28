@@ -33,6 +33,8 @@ import com.lagradost.cloudstream4.compose.ImmutableSearchResponse
 import com.lagradost.cloudstream4.compose.Screen
 import com.lagradost.cloudstream4.compose.SearchResponseAction
 import com.lagradost.cloudstream4.compose.SearchResponseItem
+import com.lagradost.cloudstream4.compose.calculateImageSize
+import com.lagradost.cloudstream4.compose.posterWidth
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.arrow_forward
 import com.lagradost.cloudstream4.viewmodels.HomeAction
@@ -43,6 +45,8 @@ import com.lagradost.cloudstream4.viewmodels.PlatformAccountRepository
 import com.lagradost.cloudstream4.viewmodels.PlatformRepository
 import com.mihon.material.padding
 import kotlinx.collections.immutable.PersistentMap
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.compose.resources.painterResource
 
@@ -57,6 +61,10 @@ object TestPlugin : BasePlugin() {
 object NoWaitHomeRepository : PlatformRepository {
     override suspend fun getApi(name: String): MainAPI? =
         getApiFromNameNull(name)
+
+    override val reloadHomepage: Channel<Unit> = Channel(
+        capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
 
     override val continueWatching = object : PlatformAccountRepository {
         override fun set(
@@ -177,15 +185,18 @@ object HomeScreen : Screen {
                     tint = MaterialTheme.colorScheme.onBackground
                 )
             }
+            val isHorizontal = row.isHorizontalImages
+            val imageSize = calculateImageSize(isHorizontal)
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
                 contentPadding = PaddingValues(horizontal = MaterialTheme.padding.small)
             ) {
                 items(items = row.items, key = { item -> item.uuid }) { response ->
                     SearchResponseItem(
+                        imageSize = imageSize,
                         response = response,
                         onAction = searchAction,
-                        modifier = Modifier.width(120.dp),
+                        modifier = Modifier.width(posterWidth(isHorizontal)),
                         isHorizontal = row.isHorizontalImages
                     )
                 }
