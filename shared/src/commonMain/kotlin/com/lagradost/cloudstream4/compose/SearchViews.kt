@@ -332,7 +332,6 @@ fun SearchResponseItem(
                         })
                 }
             }
-            .rounded()
     ) {
         Box(
             modifier = innerModifier
@@ -358,18 +357,18 @@ fun SearchResponseItem(
             if (customImage != null) {
                 customImage()
             } else {
+                val error = BitmapPainter(
+                    if (isHorizontal) {
+                        settings.horizontalFallbackPoster
+                    } else {
+                        settings.verticalFallbackPoster
+                    }
+                )
                 AsyncImage(
                     contentScale = ContentScale.Crop,
-                    model = imageRequest,
+                    model = imageRequest ?: error,
                     contentDescription = response.name,
-                    error =
-                        BitmapPainter(
-                            if (isHorizontal) {
-                                settings.horizontalFallbackPoster
-                            } else {
-                                settings.verticalFallbackPoster
-                            }
-                        ),
+                    error =error,
                     modifier = Modifier.fillMaxSize()
                 )
             }

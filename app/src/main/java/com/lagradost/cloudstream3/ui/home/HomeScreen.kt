@@ -95,6 +95,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -960,6 +961,7 @@ object HomeScreen : Screen {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small)
             ) {
+                val error = org.jetbrains.compose.resources.painterResource(Res.drawable.poster)
                 AsyncImage(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -983,8 +985,8 @@ object HomeScreen : Screen {
                                 }
                             }
                         },
-                    error = org.jetbrains.compose.resources.painterResource(Res.drawable.poster),
-                    model = response.imageRequest(),
+                    error = error,
+                    model = response.imageRequest() ?: error,
                     contentDescription = stringResource(R.string.poster_image),
                 )
 
@@ -1606,7 +1608,7 @@ object HomeScreen : Screen {
                                     /** We use backgroundImageRequest to avoid having a double poster */
                                     hero.response.backgroundImageRequest()
                                 }
-                            },
+                            } ?: ColorPainter(Color.Transparent),
                             contentDescription = hero.response.name,
                             contentScale = ContentScale.Crop,
                             clipToBounds = true,
@@ -1939,10 +1941,10 @@ object HomeScreen : Screen {
                     Box(contentAlignment = Alignment.BottomStart) {
                         AsyncImage(
                             model = if (hero.isLoading) {
-                                Color.Transparent
+                                null
                             } else {
                                 hero.response.backgroundImageRequest()
-                            },
+                            } ?: ColorPainter(Color.Transparent),
                             /**
                              * Error is not desirable as it acts as transparent
                              * error = painterResource(R.drawable.poster),
@@ -2001,7 +2003,7 @@ object HomeScreen : Screen {
                                     null
                                 } else {
                                     hero.response.logoImageRequest()
-                                },
+                                } ?: ColorPainter(Color.Transparent),
                                 alpha = if (imageVisible[hero.response.uuid] == true) {
                                     1.0f
                                 } else {
@@ -2111,8 +2113,10 @@ object HomeScreen : Screen {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(text = score)
                 Spacer(Modifier.width(MaterialTheme.padding.extraSmall * 0.5f))
+                val bitmap = LocalItemConfiguration.current.star
+
                 Icon(
-                    painter = org.jetbrains.compose.resources.painterResource(Res.drawable.star_filled),
+                    painter = BitmapPainter(bitmap),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.height(TINY_SIZE)
@@ -2881,19 +2885,19 @@ object HomeScreen : Screen {
                                 SearchResponseItem(
                                     translation = ::translation,
                                     customImage = {
+                                        val error = BitmapPainter(
+                                            if (isHorizontal) {
+                                                settings.horizontalFallbackPoster
+                                            } else {
+                                                settings.verticalFallbackPoster
+                                            }
+                                        )
                                         Crossfade(targetState = overlayResponse) { target ->
                                             AsyncImage(
                                                 contentScale = ContentScale.Crop,
-                                                model = target.imageRequest(),
+                                                model = target.imageRequest() ?: error,
                                                 contentDescription = target.name,
-                                                error =
-                                                    BitmapPainter(
-                                                        if (isHorizontal) {
-                                                            settings.horizontalFallbackPoster
-                                                        } else {
-                                                            settings.verticalFallbackPoster
-                                                        }
-                                                    ),
+                                                error =error,
                                                 modifier = Modifier.fillMaxSize()
                                             )
                                         }
