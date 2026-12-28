@@ -91,50 +91,13 @@ fun SearchScreen(
         scope.launch {
             isSearching = true
             errorMessage = null
-            val targetProviders = if (selectedProvider == null) {
-                providers.map { it.api }
-            } else {
-                providers.filter { it.name == selectedProvider }.map { it.api }
-            }
-            val outcome = withContext(Dispatchers.IO) {
-                try {
-                    val providerErrors = mutableListOf<String>()
-                    val lists = kotlinx.coroutines.supervisorScope {
-                        targetProviders.map { api ->
-                            async(Dispatchers.IO) {
-                                api.name to try {
-                                    Result.success(api.search(trimmed, 1)?.items ?: api.search(trimmed).orEmpty())
-                                } catch (ce: kotlinx.coroutines.CancellationException) {
-                                    throw ce
-                                } catch (t: Throwable) {
-                                    Result.failure(t)
-                                }
-                            }
-                        }.awaitAll()
-                    }
-                    val combined = mutableListOf<SearchResponse>()
-                    for ((name, res) in lists) {
-                        res.onSuccess { combined += it }
-                            .onFailure { err ->
-                                providerErrors += "$name: ${err.message ?: err::class.simpleName}"
-                            }
-                    }
-                    if (combined.isEmpty() && providerErrors.isNotEmpty()) {
-                        error(providerErrors.joinToString("\n"))
-                    }
-                    Result.success(combined)
-                } catch (ce: kotlinx.coroutines.CancellationException) {
-                    throw ce
-                } catch (t: Throwable) {
-                    Result.failure(t)
-                }
-            }
+            val targetProviders = providers
+                .filter { selectedProvider == null || it.name == selectedProvider }
+                .map { it.api }
+            val outcome = searchAcrossProviders(targetProviders, trimmed)
             isSearching = false
-            outcome.onSuccess { list ->
-                results = list
-            }.onFailure { t ->
-                errorMessage = t.message ?: "Search failed"
-            }
+            outcome.onSuccess { results = it }
+                .onFailure { errorMessage = it.message ?: "Search failed" }
         }
     }
 
@@ -301,4 +264,35 @@ fun SearchScreen(
             }
         }
     }
+}
+
+private suspend fun searchAcrossProviders(
+    targetProviders: List<com.lagradost.cloudstream3.MainAPI>,
+    query: String,
+): Result<List<SearchResponse>> = withContext(Dispatchers.IO) {
+    val outcomes = kotlinx.coroutines.supervisorScope {
+        targetProviders.map { api ->
+            async(Dispatchers.IO) { api.name to searchSingleProvider(api, query) }
+        }.awaitAll()
+    }
+    val combined = outcomes.flatMap { it.second.getOrNull().orEmpty() }
+    val providerErrors = outcomes.mapNotNull { (name, res) ->
+        res.exceptionOrNull()?.let { "$name: ${it.message ?: it::class.simpleName}" }
+    }
+    if (combined.isEmpty() && providerErrors.isNotEmpty()) {
+        Result.failure(IllegalStateException(providerErrors.joinToString("\n")))
+    } else {
+        Result.success(combined)
+    }
+}
+
+private suspend fun searchSingleProvider(
+    api: com.lagradost.cloudstream3.MainAPI,
+    query: String,
+): Result<List<SearchResponse>> = try {
+    Result.success(api.search(query, 1)?.items ?: api.search(query).orEmpty())
+} catch (ce: kotlinx.coroutines.CancellationException) {
+    throw ce
+} catch (t: Throwable) {
+    Result.failure(t)
 }

@@ -105,53 +105,27 @@ fun ExtensionsScreen(
             title = "Extensions",
             subtitle = "${repoList.size} repos  ${state.plugins.state.downloadedAndEnabled + state.plugins.state.downloadedAndDisabled} installed  ${loadedPaths.size} active",
             actions = {
-                BlackButton(
-                    text = "Open Folder",
-                    onClick = { DesktopPaths.revealInFileManager(DesktopPaths.pluginsDir) },
-                )
-                BlackButton(
-                    text = "Import .jar/.cs3",
-                    onClick = {
+                ExtensionsHeaderActions(
+                    installedCount = state.plugins.state.downloadedAndEnabled + state.plugins.state.downloadedAndDisabled,
+                    showAddRepo = repoList.isNotEmpty() || pluginList.isNotEmpty(),
+                    onImport = {
                         val file = DesktopPaths.pickFile(
                             title = "Import CloudStream Plugin",
                             extensions = listOf("jar", "cs3"),
                             description = "CloudStream Plugins",
-                        )
-                        if (file != null) {
-                            scope.launch {
-                                repoManager.importLocalPlugin(file)
-                                    .onSuccess { info ->
-                                        val msg = when (info.compatibility) {
-                                            PluginCompatibility.JvmCompatible ->
-                                                "Imported and loaded JVM plugin: ${file.name}"
-                                            PluginCompatibility.AndroidDexOnly ->
-                                                "Translated and loaded ${file.name}"
-                                            PluginCompatibility.InvalidArchive ->
-                                                "Imported ${file.name}, but archive appears invalid"
-                                        }
-                                        onNotify(msg)
-                                        viewModel.onAction(ExtensionsAction.Init)
-                                    }
-                                    .onFailure { t ->
-                                        onNotify("Import failed: ${t.message}")
-                                    }
-                            }
+                        ) ?: return@ExtensionsHeaderActions
+                        scope.launch {
+                            repoManager.importLocalPlugin(file)
+                                .onSuccess { info ->
+                                    onNotify(formatImportMessage(file.name, info.compatibility))
+                                    viewModel.onAction(ExtensionsAction.Init)
+                                }
+                                .onFailure { t -> onNotify("Import failed: ${t.message}") }
                         }
                     },
+                    onUpdateAll = { viewModel.onAction(ExtensionsAction.UpdateAllPlugins) },
+                    onAddRepo = { viewModel.onAction(ExtensionsAction.SetRepositoryDialog(AddRepositoryDialog())) },
                 )
-                val installedCount = state.plugins.state.downloadedAndEnabled + state.plugins.state.downloadedAndDisabled
-                if (installedCount > 0) {
-                    BlackButton(
-                        text = "Update All",
-                        onClick = { viewModel.onAction(ExtensionsAction.UpdateAllPlugins) },
-                    )
-                }
-                if (repoList.isNotEmpty() || pluginList.isNotEmpty()) {
-                    WhiteButton(
-                        text = "Add Repository",
-                        onClick = { viewModel.onAction(ExtensionsAction.SetRepositoryDialog(AddRepositoryDialog())) },
-                    )
-                }
             },
         )
 
@@ -256,100 +230,12 @@ fun ExtensionsScreen(
                     )
                 }
                 items(repoList, key = { "repo_${it.uuid}" }) { repo ->
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { viewModel.onAction(ExtensionsAction.SelectRepository(repo.uuid)) },
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (!repo.info.iconUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = repo.info.iconUrl,
-                                        contentDescription = repo.info.name,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                } else {
-                                    Icon(
-                                        painter = painterResource(Res.drawable.ic_nav_extensions),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(
-                                        text = repo.info.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                    )
-                                    when (val st = repo.status) {
-                                        RepositoryStatus.Loading -> CircularProgressIndicator(
-                                            modifier = Modifier.size(14.dp),
-                                            strokeWidth = 2.dp,
-                                        )
-                                        RepositoryStatus.Success -> StatusPill(
-                                            "Loaded",
-                                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                                            contentColor = MaterialTheme.colorScheme.primary,
-                                        )
-                                        is RepositoryStatus.Failure -> StatusPill(
-                                            "Error",
-                                            containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.18f),
-                                            contentColor = MaterialTheme.colorScheme.error,
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = repo.info.url,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                (repo.status as? RepositoryStatus.Failure)?.let { fail ->
-                                    Text(
-                                        text = fail.cause.message ?: "Failed to load",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.error,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            SmallIconActionButton(
-                                icon = Res.drawable.ic_refresh,
-                                contentDescription = "Reload repository",
-                                onClick = { viewModel.onAction(ExtensionsAction.ReloadRepository(repo.uuid)) },
-                            )
-                            SmallIconActionButton(
-                                icon = Res.drawable.ic_delete,
-                                contentDescription = "Delete repository",
-                                onClick = { viewModel.onAction(ExtensionsAction.DeleteRepository(repo.uuid)) },
-                            )
-                        }
-                    }
+                    RepositoryCard(
+                        repo = repo,
+                        onSelect = { viewModel.onAction(ExtensionsAction.SelectRepository(repo.uuid)) },
+                        onReload = { viewModel.onAction(ExtensionsAction.ReloadRepository(repo.uuid)) },
+                        onDelete = { viewModel.onAction(ExtensionsAction.DeleteRepository(repo.uuid)) },
+                    )
                 }
             }
 
@@ -528,114 +414,280 @@ private fun PluginRow(
                         )
                         StatusPill("v${plugin.info.version}")
                         plugin.info.language?.takeIf { it.isNotBlank() }?.let { StatusPill(it.uppercase()) }
-                        if (isLoaded) {
-                            StatusPill(
-                                "Active",
-                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
-                                contentColor = MaterialTheme.colorScheme.primary,
-                            )
-                        } else if (loadError != null) {
-                            StatusPill(
-                                "Load Error",
-                                containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.16f),
-                                contentColor = MaterialTheme.colorScheme.error,
-                            )
-                        } else if (compat == PluginCompatibility.AndroidDexOnly) {
-                            StatusPill(
-                                "DEX",
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        } else if (compat == PluginCompatibility.JvmCompatible) {
-                            StatusPill(
-                                "JVM Ready",
-                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                contentColor = MaterialTheme.colorScheme.primary,
-                            )
-                        }
+                        PluginStatusBadge(compat = compat, isLoaded = isLoaded, loadError = loadError)
                     }
-                    val desc = plugin.info.description?.takeIf { it.isNotBlank() }
-                        ?: plugin.info.authors.takeIf { it.isNotEmpty() }?.joinToString(", ") { "by $it" }
-                        ?: plugin.info.internalName
-                    Text(
-                        text = desc,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (isLoaded && providerNames.isNotEmpty()) {
-                        Text(
-                            text = "Active providers: ${providerNames.joinToString(", ")}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    } else if (!isLoaded && !loadError.isNullOrBlank()) {
-                        Text(
-                            text = loadError,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    PluginRowDetails(plugin = plugin, isLoaded = isLoaded, providerNames = providerNames, loadError = loadError)
                 }
-
-                when (val st = plugin.status) {
-                    is PluginStatus.Downloading -> {
-                        val total = st.total
-                        Text(
-                            text = if (total != null && total > 0) {
-                                "${(st.progress * 100 / total)}%"
-                            } else DesktopDownloadManager.formatBytes(st.progress),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    is PluginStatus.Failed -> {
-                        Text(
-                            text = st.cause.message ?: "Error",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
-                            maxLines = 1,
-                        )
-                    }
-                    PluginStatus.Idle -> Unit
-                }
-
-                if (plugin.downloadLocation != null) {
-                    if (!isLoaded) {
-                        BlackButton(
-                            text = if (loadError != null) "Retry Load" else "Load",
-                            onClick = onLoad,
-                        )
-                    }
-                    SmallIconActionButton(
-                        icon = Res.drawable.ic_delete,
-                        contentDescription = "Uninstall plugin",
-                        onClick = onDelete,
-                    )
-                } else if (plugin.source != null) {
-                    WhiteButton(
-                        text = "Install",
-                        onClick = onDownload,
-                    )
-                }
+                PluginRowStatusText(status = plugin.status)
+                PluginRowActions(
+                    hasDownload = plugin.downloadLocation != null,
+                    hasSource = plugin.source != null,
+                    isLoaded = isLoaded,
+                    hasError = loadError != null,
+                    onDownload = onDownload,
+                    onLoad = onLoad,
+                    onDelete = onDelete,
+                )
             }
-            val dl = plugin.status as? PluginStatus.Downloading
-            if (dl != null) {
-                val total = dl.total
-                if (total != null && total > 0) {
-                    LinearProgressIndicator(
-                        progress = { (dl.progress.toFloat() / total.toFloat()).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().height(4.dp),
+            PluginDownloadBar(status = plugin.status)
+        }
+    }
+}
+
+@Composable
+private fun PluginStatusBadge(compat: PluginCompatibility?, isLoaded: Boolean, loadError: String?) {
+    when {
+        isLoaded -> StatusPill(
+            "Active",
+            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+            contentColor = MaterialTheme.colorScheme.primary,
+        )
+        loadError != null -> StatusPill(
+            "Load Error",
+            containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.16f),
+            contentColor = MaterialTheme.colorScheme.error,
+        )
+        compat == PluginCompatibility.AndroidDexOnly -> StatusPill(
+            "DEX",
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        compat == PluginCompatibility.JvmCompatible -> StatusPill(
+            "JVM Ready",
+            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+            contentColor = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun PluginRowDetails(
+    plugin: Plugin,
+    isLoaded: Boolean,
+    providerNames: List<String>,
+    loadError: String?,
+) {
+    val desc = plugin.info.description?.takeIf { it.isNotBlank() }
+        ?: plugin.info.authors.takeIf { it.isNotEmpty() }?.joinToString(", ") { "by $it" }
+        ?: plugin.info.internalName
+    Text(
+        text = desc,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+    if (isLoaded && providerNames.isNotEmpty()) {
+        Text(
+            text = "Active providers: ${providerNames.joinToString(", ")}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    } else if (!isLoaded && !loadError.isNullOrBlank()) {
+        Text(
+            text = loadError,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun PluginRowStatusText(status: PluginStatus) {
+    when (status) {
+        is PluginStatus.Downloading -> {
+            val total = status.total
+            Text(
+                text = if (total != null && total > 0) "${status.progress * 100 / total}%"
+                else DesktopDownloadManager.formatBytes(status.progress),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        is PluginStatus.Failed -> Text(
+            text = status.cause.message ?: "Error",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error,
+            maxLines = 1,
+        )
+        PluginStatus.Idle -> Unit
+    }
+}
+
+@Composable
+private fun PluginRowActions(
+    hasDownload: Boolean,
+    hasSource: Boolean,
+    isLoaded: Boolean,
+    hasError: Boolean,
+    onDownload: () -> Unit,
+    onLoad: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    when {
+        hasDownload -> {
+            if (!isLoaded) {
+                BlackButton(text = if (hasError) "Retry Load" else "Load", onClick = onLoad)
+            }
+            SmallIconActionButton(
+                icon = Res.drawable.ic_delete,
+                contentDescription = "Uninstall plugin",
+                onClick = onDelete,
+            )
+        }
+        hasSource -> WhiteButton(text = "Install", onClick = onDownload)
+    }
+}
+
+@Composable
+private fun PluginDownloadBar(status: PluginStatus) {
+    val dl = status as? PluginStatus.Downloading ?: return
+    val total = dl.total
+    if (total != null && total > 0) {
+        LinearProgressIndicator(
+            progress = { (dl.progress.toFloat() / total.toFloat()).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(4.dp),
+        )
+    } else {
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(4.dp))
+    }
+}
+
+private fun formatImportMessage(fileName: String, compat: PluginCompatibility): String = when (compat) {
+    PluginCompatibility.JvmCompatible -> "Imported and loaded JVM plugin: $fileName"
+    PluginCompatibility.AndroidDexOnly -> "Translated and loaded $fileName"
+    PluginCompatibility.InvalidArchive -> "Imported $fileName, but archive appears invalid"
+}
+
+@Composable
+private fun ExtensionsHeaderActions(
+    installedCount: Int,
+    showAddRepo: Boolean,
+    onImport: () -> Unit,
+    onUpdateAll: () -> Unit,
+    onAddRepo: () -> Unit,
+) {
+    BlackButton(
+        text = "Open Folder",
+        onClick = { DesktopPaths.revealInFileManager(DesktopPaths.pluginsDir) },
+    )
+    BlackButton(text = "Import .jar/.cs3", onClick = onImport)
+    if (installedCount > 0) {
+        BlackButton(text = "Update All", onClick = onUpdateAll)
+    }
+    if (showAddRepo) {
+        WhiteButton(text = "Add Repository", onClick = onAddRepo)
+    }
+}
+
+@Composable
+private fun RepositoryCard(
+    repo: com.lagradost.cloudstream4.viewmodels.Repository,
+    onSelect: () -> Unit,
+    onReload: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onSelect),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!repo.info.iconUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = repo.info.iconUrl,
+                        contentDescription = repo.info.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 } else {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(4.dp))
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_nav_extensions),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = repo.info.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    RepositoryStatusBadge(status = repo.status)
+                }
+                Text(
+                    text = repo.info.url,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                (repo.status as? RepositoryStatus.Failure)?.let { fail ->
+                    Text(
+                        text = fail.cause.message ?: "Failed to load",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            SmallIconActionButton(
+                icon = Res.drawable.ic_refresh,
+                contentDescription = "Reload repository",
+                onClick = onReload,
+            )
+            SmallIconActionButton(
+                icon = Res.drawable.ic_delete,
+                contentDescription = "Delete repository",
+                onClick = onDelete,
+            )
         }
+    }
+}
+
+@Composable
+private fun RepositoryStatusBadge(status: RepositoryStatus) {
+    when (status) {
+        RepositoryStatus.Loading -> CircularProgressIndicator(
+            modifier = Modifier.size(14.dp),
+            strokeWidth = 2.dp,
+        )
+        RepositoryStatus.Success -> StatusPill(
+            "Loaded",
+            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+            contentColor = MaterialTheme.colorScheme.primary,
+        )
+        is RepositoryStatus.Failure -> StatusPill(
+            "Error",
+            containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.18f),
+            contentColor = MaterialTheme.colorScheme.error,
+        )
     }
 }

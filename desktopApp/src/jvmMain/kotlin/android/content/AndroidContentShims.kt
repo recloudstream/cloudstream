@@ -54,23 +54,23 @@ private class InMemorySharedPreferences : SharedPreferences {
     private val data = java.util.concurrent.ConcurrentHashMap<String, Any>()
 
     override fun getString(key: String?, defValue: String?): String? =
-        (key?.let { data[it] } as? String) ?: defValue
+        key?.let { data[it] } as? String ?: defValue
 
     override fun getInt(key: String?, defValue: Int): Int =
-        (key?.let { data[it] } as? Int) ?: defValue
+        key?.let { data[it] } as? Int ?: defValue
 
     override fun getLong(key: String?, defValue: Long): Long =
-        (key?.let { data[it] } as? Long) ?: defValue
+        key?.let { data[it] } as? Long ?: defValue
 
     override fun getFloat(key: String?, defValue: Float): Float =
-        (key?.let { data[it] } as? Float) ?: defValue
+        key?.let { data[it] } as? Float ?: defValue
 
     override fun getBoolean(key: String?, defValue: Boolean): Boolean =
-        (key?.let { data[it] } as? Boolean) ?: defValue
+        key?.let { data[it] } as? Boolean ?: defValue
 
     @Suppress("UNCHECKED_CAST")
     override fun getStringSet(key: String?, defValues: Set<String>?): Set<String>? =
-        (key?.let { data[it] } as? Set<String>) ?: defValues
+        key?.let { data[it] } as? Set<String> ?: defValues
 
     override fun contains(key: String?): Boolean = key != null && data.containsKey(key)
 

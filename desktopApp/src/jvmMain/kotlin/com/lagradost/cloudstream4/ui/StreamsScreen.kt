@@ -222,88 +222,25 @@ fun StreamsScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(visibleChannels, key = { it.id }) { ch ->
-                    val req = PlaybackRequest(
-                        url = ch.url,
-                        title = ch.name,
-                        headers = ch.headers,
+                    val req = PlaybackRequest(url = ch.url, title = ch.name, headers = ch.headers)
+                    StreamChannelRow(
+                        channel = ch,
+                        onCopyUrl = {
+                            scope.launch {
+                                clipboard.setPlainText(ch.name, ch.url)
+                                onNotify("Copied stream URL")
+                            }
+                        },
+                        onDownload = {
+                            downloadManager.enqueue(ch.name, ch.url, ch.headers)
+                            onNotify("Queued download for ${ch.name}")
+                        },
+                        onPlay = {
+                            ExternalPlayerLauncher.launch(req, desktopPrefs)
+                                .onSuccess { onNotify(it) }
+                                .onFailure { onNotify("Playback error: ${it.message}") }
+                        },
                     )
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (!ch.logoUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = ch.logoUrl,
-                                        contentDescription = ch.name,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxSize().padding(4.dp),
-                                    )
-                                } else {
-                                    Icon(
-                                        painter = painterResource(Res.drawable.ic_tv),
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = ch.name,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = ch.group,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            SmallIconActionButton(
-                                icon = Res.drawable.ic_copy,
-                                contentDescription = "Copy stream URL",
-                                onClick = {
-                                    scope.launch {
-                                        clipboard.setPlainText(ch.name, ch.url)
-                                        onNotify("Copied stream URL")
-                                    }
-                                },
-                            )
-                            SmallIconActionButton(
-                                icon = Res.drawable.ic_nav_downloads,
-                                contentDescription = "Download stream",
-                                onClick = {
-                                    downloadManager.enqueue(ch.name, ch.url, ch.headers)
-                                    onNotify("Queued download for ${ch.name}")
-                                },
-                            )
-                            WhiteButton(
-                                text = "Play",
-                                onClick = {
-                                    ExternalPlayerLauncher.launch(req, desktopPrefs)
-                                        .onSuccess { onNotify(it) }
-                                        .onFailure { onNotify("Playback error: ${it.message}") }
-                                },
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -378,5 +315,68 @@ fun StreamsScreen(
                 BlackButton(text = "Cancel", onClick = { if (!loading) showImportDialog = false })
             },
         )
+    }
+}
+
+@Composable
+private fun StreamChannelRow(
+    channel: com.lagradost.cloudstream4.data.M3uChannel,
+    onCopyUrl: () -> Unit,
+    onDownload: () -> Unit,
+    onPlay: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!channel.logoUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = channel.logoUrl,
+                        contentDescription = channel.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(4.dp),
+                    )
+                } else {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_tv),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = channel.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = channel.group,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            SmallIconActionButton(icon = Res.drawable.ic_copy, contentDescription = "Copy stream URL", onClick = onCopyUrl)
+            SmallIconActionButton(icon = Res.drawable.ic_nav_downloads, contentDescription = "Download stream", onClick = onDownload)
+            WhiteButton(text = "Play", onClick = onPlay)
+        }
     }
 }

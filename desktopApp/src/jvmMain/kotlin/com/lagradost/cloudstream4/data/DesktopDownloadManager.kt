@@ -258,7 +258,7 @@ class DesktopDownloadManager(
                 }
                 val now = System.currentTimeMillis()
                 if (now - lastEmitMs >= 250L || index == segments.lastIndex) {
-                    val deltaSec = ((now - lastEmitMs).coerceAtLeast(1L)) / 1000.0
+                    val deltaSec = (now - lastEmitMs).coerceAtLeast(1L) / 1000.0
                     val speed = ((totalBytes - lastBytes) / deltaSec).toLong().coerceAtLeast(0L)
                     lastEmitMs = now
                     lastBytes = totalBytes

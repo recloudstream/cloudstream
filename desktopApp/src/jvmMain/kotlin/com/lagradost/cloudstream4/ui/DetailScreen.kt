@@ -144,16 +144,7 @@ fun DetailScreen(
         }
     }
 
-    val episodes: List<Episode> = remember(loadResponse) {
-        when (val res = loadResponse) {
-            is TvSeriesLoadResponse -> res.episodes
-            is AnimeLoadResponse -> res.episodes[DubStatus.Subbed]
-                ?: res.episodes[DubStatus.Dubbed]
-                ?: res.episodes.values.firstOrNull()
-                ?: emptyList()
-            else -> emptyList()
-        }
-    }
+    val episodes: List<Episode> = remember(loadResponse) { extractEpisodes(loadResponse) }
     val seasons = remember(episodes) {
         episodes.mapNotNull { it.season }.distinct().sorted()
     }
@@ -208,15 +199,16 @@ fun DetailScreen(
             )
         }
 
+        val currentError = errorMessage
+        val res = loadResponse
         when {
             isLoading -> LoadingView("Loading details from ${provider.name}...", modifier = Modifier.weight(1f))
-            errorMessage != null -> ErrorStateView(
-                message = errorMessage!!,
+            currentError != null -> ErrorStateView(
+                message = currentError,
                 onRetry = null,
                 modifier = Modifier.weight(1f),
             )
-            loadResponse != null -> {
-                val res = loadResponse!!
+            res != null -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp),
@@ -296,7 +288,7 @@ fun DetailScreen(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalArrangement = Arrangement.spacedBy(6.dp),
                                         ) {
-                                            res.tags!!.forEach { tag ->
+                                            res.tags.orEmpty().forEach { tag ->
                                                 StatusPill(
                                                     text = tag,
                                                     containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
@@ -306,9 +298,9 @@ fun DetailScreen(
                                         }
                                     }
 
-                                    if (!res.plot.isNullOrBlank()) {
+                                    res.plot?.takeIf { it.isNotBlank() }?.let { plot ->
                                         Text(
-                                            text = res.plot!!,
+                                            text = plot,
                                             style = MaterialTheme.typography.bodyLarge,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -433,7 +425,7 @@ fun DetailScreen(
                                 )
                                 if (seasons.size > 1) {
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        items(seasons) { seasonNum ->
+                                        items(seasons, key = { it }) { seasonNum ->
                                             WhiteFilterChip(
                                                 selected = selectedSeason == seasonNum,
                                                 label = "Season $seasonNum",
@@ -447,146 +439,47 @@ fun DetailScreen(
 
                         items(visibleEpisodes, key = { "${it.season ?: 0}_${it.episode ?: 0}_${it.data.hashCode()}" }) { ep ->
                             val epKey = episodeKey(ep)
-                            val isWatched = savedItem?.watchedEpisodes?.contains(epKey) == true
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                ) {
-                                    Checkbox(
-                                        checked = isWatched,
-                                        onCheckedChange = {
-                                            libraryStore.toggleEpisodeWatched(
-                                                apiName = apiName,
-                                                url = url,
-                                                title = res.name,
-                                                type = res.type.name,
-                                                posterUrl = res.posterUrl,
-                                                episodeKey = epKey,
-                                                totalEpisodes = episodes.size,
-                                            )
-                                        },
+                            DetailEpisodeRow(
+                                ep = ep,
+                                isWatched = savedItem?.watchedEpisodes?.contains(epKey) == true,
+                                onToggleWatched = {
+                                    libraryStore.toggleEpisodeWatched(
+                                        apiName = apiName,
+                                        url = url,
+                                        title = res.name,
+                                        type = res.type.name,
+                                        posterUrl = res.posterUrl,
+                                        episodeKey = epKey,
+                                        totalEpisodes = episodes.size,
                                     )
-                                    if (!ep.posterUrl.isNullOrBlank()) {
-                                        AsyncImage(
-                                            model = ep.posterUrl,
-                                            contentDescription = ep.name,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .width(116.dp)
-                                                .height(66.dp)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                                        )
+                                },
+                                onPlay = {
+                                    val epLabel = "${res.name} - $epKey"
+                                    recordPlayHistory(ep, null)
+                                    if (provider === registry.builtInTmdb) {
+                                        directPlayTitle = epLabel
+                                        showDirectPlayDialog = true
+                                    } else {
+                                        activeExtractData = epLabel to ep.data
                                     }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = buildString {
-                                                append("Episode ${ep.episode ?: "?"}")
-                                                if (!ep.name.isNullOrBlank()) append(": ${ep.name}")
-                                            },
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onBackground,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        if (!ep.description.isNullOrBlank()) {
-                                            Spacer(Modifier.height(4.dp))
-                                            Text(
-                                                text = ep.description!!,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                    WhiteButton(
-                                        text = "Play",
-                                        onClick = {
-                                            val epLabel = "${res.name} - $epKey"
-                                            if (provider === registry.builtInTmdb) {
-                                                directPlayTitle = epLabel
-                                                recordPlayHistory(ep, null)
-                                                showDirectPlayDialog = true
-                                            } else {
-                                                recordPlayHistory(ep, null)
-                                                activeExtractData = epLabel to ep.data
-                                            }
-                                        },
-                                    )
-                                }
-                            }
+                                },
+                            )
                         }
                     }
 
-                    if (!res.actors.isNullOrEmpty()) {
+                    val actors = res.actors
+                    if (!actors.isNullOrEmpty()) {
                         item(key = "cast") {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    text = "Cast",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                )
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    items(res.actors!!.take(20), key = { "${it.actor.name}_${it.roleString}" }) { actorData ->
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier.width(100.dp),
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(76.dp)
-                                                    .clip(CircleShape)
-                                                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                                            ) {
-                                                if (!actorData.actor.image.isNullOrBlank()) {
-                                                    AsyncImage(
-                                                        model = actorData.actor.image,
-                                                        contentDescription = actorData.actor.name,
-                                                        contentScale = ContentScale.Crop,
-                                                        modifier = Modifier.fillMaxSize(),
-                                                    )
-                                                }
-                                            }
-                                            Spacer(Modifier.height(6.dp))
-                                            Text(
-                                                text = actorData.actor.name,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.Medium,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                color = MaterialTheme.colorScheme.onBackground,
-                                            )
-                                            actorData.roleString?.takeIf { it.isNotBlank() }?.let { role ->
-                                                Text(
-                                                    text = role,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            DetailCastSection(actors = actors.take(20))
                         }
                     }
 
-                    if (!res.recommendations.isNullOrEmpty()) {
+                    val recs = res.recommendations
+                    if (!recs.isNullOrEmpty()) {
                         item(key = "recommendations") {
                             SectionCarousel(
                                 title = "Recommendations",
-                                items = res.recommendations!!,
+                                items = recs,
                                 posterWidth = 152.dp,
                                 showTitle = true,
                                 showRating = true,
@@ -697,7 +590,7 @@ private fun ExtractLinksDialog(
                     }
                 }
                 if (error != null) {
-                    Text(error!!, color = MaterialTheme.colorScheme.error)
+                    Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
                 }
                 if (!loading && links.isEmpty() && error == null) {
                     Text(
@@ -774,4 +667,126 @@ private fun ExtractLinksDialog(
             BlackButton(text = "Close", onClick = onDismiss)
         },
     )
+}
+
+private fun extractEpisodes(loadResponse: LoadResponse?): List<Episode> = when (loadResponse) {
+    is TvSeriesLoadResponse -> loadResponse.episodes
+    is AnimeLoadResponse -> loadResponse.episodes[DubStatus.Subbed]
+        ?: loadResponse.episodes[DubStatus.Dubbed]
+        ?: loadResponse.episodes.values.firstOrNull()
+        ?: emptyList()
+    else -> emptyList()
+}
+
+@Composable
+private fun DetailEpisodeRow(
+    ep: Episode,
+    isWatched: Boolean,
+    onToggleWatched: () -> Unit,
+    onPlay: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Checkbox(checked = isWatched, onCheckedChange = { onToggleWatched() })
+            if (!ep.posterUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = ep.posterUrl,
+                    contentDescription = ep.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .width(116.dp)
+                        .height(66.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = buildString {
+                        append("Episode ${ep.episode ?: "?"}")
+                        if (!ep.name.isNullOrBlank()) append(": ${ep.name}")
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                ep.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = desc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            WhiteButton(text = "Play", onClick = onPlay)
+        }
+    }
+}
+
+@Composable
+private fun DetailCastSection(actors: List<com.lagradost.cloudstream3.ActorData>) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "Cast",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(actors, key = { "${it.actor.name}_${it.roleString}" }) { actorData ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.width(100.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(76.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    ) {
+                        if (!actorData.actor.image.isNullOrBlank()) {
+                            AsyncImage(
+                                model = actorData.actor.image,
+                                contentDescription = actorData.actor.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = actorData.actor.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    actorData.roleString?.takeIf { it.isNotBlank() }?.let { role ->
+                        Text(
+                            text = role,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

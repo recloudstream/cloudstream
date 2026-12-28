@@ -140,28 +140,13 @@ fun CloudStreamDesktopApp(
         modifier = Modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when {
-                    event.isCtrlPressed && (event.key == Key.K || event.key == Key.F) -> {
-                        selectTab(DesktopRoute.TopLevel.Search)
-                        true
-                    }
-                    event.isCtrlPressed && event.key == Key.R -> {
-                        homeRefreshSignal++
-                        true
-                    }
-                    event.isCtrlPressed && event.key == Key.One -> { selectTab(DesktopRoute.TopLevel.Home); true }
-                    event.isCtrlPressed && event.key == Key.Two -> { selectTab(DesktopRoute.TopLevel.Search); true }
-                    event.isCtrlPressed && event.key == Key.Three -> { selectTab(DesktopRoute.TopLevel.Library); true }
-                    event.isCtrlPressed && event.key == Key.Four -> { selectTab(DesktopRoute.TopLevel.Downloads); true }
-                    event.isCtrlPressed && event.key == Key.Five -> { selectTab(DesktopRoute.TopLevel.Streams); true }
-                    event.isCtrlPressed && event.key == Key.Six -> { selectTab(DesktopRoute.TopLevel.Extensions); true }
-                    event.key == Key.Escape && detailStack.isNotEmpty() -> {
-                        detailStack.removeAt(detailStack.lastIndex)
-                        true
-                    }
-                    else -> false
-                }
+                handleDesktopShortcut(
+                    event = event,
+                    hasDetailOpen = detailStack.isNotEmpty(),
+                    onSelectTab = ::selectTab,
+                    onRefresh = { homeRefreshSignal++ },
+                    onPopDetail = { detailStack.removeAt(detailStack.lastIndex) },
+                )
             },
     ) { innerPadding ->
         Row(
@@ -403,4 +388,37 @@ private fun SidebarItem(
             )
         }
     }
+}
+
+private val ctrlTabShortcuts = mapOf(
+    Key.K to DesktopRoute.TopLevel.Search,
+    Key.F to DesktopRoute.TopLevel.Search,
+    Key.One to DesktopRoute.TopLevel.Home,
+    Key.Two to DesktopRoute.TopLevel.Search,
+    Key.Three to DesktopRoute.TopLevel.Library,
+    Key.Four to DesktopRoute.TopLevel.Downloads,
+    Key.Five to DesktopRoute.TopLevel.Streams,
+    Key.Six to DesktopRoute.TopLevel.Extensions,
+)
+
+private fun handleDesktopShortcut(
+    event: androidx.compose.ui.input.key.KeyEvent,
+    hasDetailOpen: Boolean,
+    onSelectTab: (DesktopRoute.TopLevel) -> Unit,
+    onRefresh: () -> Unit,
+    onPopDetail: () -> Unit,
+): Boolean {
+    if (event.type != KeyEventType.KeyDown) return false
+    if (event.key == Key.Escape && hasDetailOpen) {
+        onPopDetail()
+        return true
+    }
+    if (!event.isCtrlPressed) return false
+    if (event.key == Key.R) {
+        onRefresh()
+        return true
+    }
+    val targetTab = ctrlTabShortcuts[event.key] ?: return false
+    onSelectTab(targetTab)
+    return true
 }

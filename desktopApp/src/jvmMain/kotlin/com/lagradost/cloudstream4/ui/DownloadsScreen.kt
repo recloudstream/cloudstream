@@ -96,152 +96,18 @@ fun DownloadsScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 items(tasks, key = { it.id }) { task ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = task.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = File(task.outputPath).name,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                StatusPill(
-                                    text = task.status.name,
-                                    containerColor = when (task.status) {
-                                        DownloadStatus.Completed -> MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                                        DownloadStatus.Failed -> MaterialTheme.colorScheme.error.copy(alpha = 0.2f)
-                                        else -> MaterialTheme.colorScheme.surfaceVariant
-                                    },
-                                    contentColor = when (task.status) {
-                                        DownloadStatus.Completed -> MaterialTheme.colorScheme.primary
-                                        DownloadStatus.Failed -> MaterialTheme.colorScheme.error
-                                        else -> MaterialTheme.colorScheme.onBackground
-                                    },
-                                )
+                    DownloadTaskCard(
+                        task = task,
+                        onCancel = { downloadManager.cancel(task.id) },
+                        onOpenFile = {
+                            if (!DesktopPaths.openFile(File(task.outputPath))) {
+                                onNotify("Could not open downloaded file")
                             }
-
-                            if (task.status == DownloadStatus.Downloading || task.status == DownloadStatus.Queued) {
-                                val progress = when {
-                                    task.isHls && task.totalSegments != null && task.totalSegments > 0 ->
-                                        task.completedSegments.toFloat() / task.totalSegments.toFloat()
-                                    task.totalBytes != null && task.totalBytes > 0 ->
-                                        (task.bytesDownloaded.toFloat() / task.totalBytes.toFloat()).coerceIn(0f, 1f)
-                                    else -> null
-                                }
-                                if (progress != null) {
-                                    LinearProgressIndicator(
-                                        progress = { progress },
-                                        modifier = Modifier.fillMaxWidth().height(6.dp),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    )
-                                } else {
-                                    LinearProgressIndicator(
-                                        modifier = Modifier.fillMaxWidth().height(6.dp),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                val stats = buildString {
-                                    append(DesktopDownloadManager.formatBytes(task.bytesDownloaded))
-                                    if (task.totalBytes != null && task.totalBytes > 0) {
-                                        append(" / ${DesktopDownloadManager.formatBytes(task.totalBytes)}")
-                                    }
-                                    if (task.isHls && task.totalSegments != null) {
-                                        append("   ${task.completedSegments}/${task.totalSegments} segments")
-                                    }
-                                    if (task.status == DownloadStatus.Downloading && task.speedBytesPerSec > 0) {
-                                        append("   ${DesktopDownloadManager.formatSpeed(task.speedBytesPerSec)}")
-                                    }
-                                    if (!task.errorMessage.isNullOrBlank()) {
-                                        append("   ${task.errorMessage}")
-                                    }
-                                }
-                                Text(
-                                    text = stats,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFeatureSettings = DesktopTokens.TabularNumerals,
-                                    ),
-                                    color = if (task.status == DownloadStatus.Failed) {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    when (task.status) {
-                                        DownloadStatus.Downloading, DownloadStatus.Queued -> {
-                                            BlackButton(
-                                                text = "Cancel",
-                                                onClick = { downloadManager.cancel(task.id) },
-                                            )
-                                        }
-                                        DownloadStatus.Completed -> {
-                                            SmallIconActionButton(
-                                                icon = Res.drawable.ic_play,
-                                                contentDescription = "Open file",
-                                                onClick = {
-                                                    if (!DesktopPaths.openFile(File(task.outputPath))) {
-                                                        onNotify("Could not open downloaded file")
-                                                    }
-                                                },
-                                            )
-                                            SmallIconActionButton(
-                                                icon = Res.drawable.ic_folder_open,
-                                                contentDescription = "Show in folder",
-                                                onClick = { DesktopPaths.revealInFileManager(File(task.outputPath)) },
-                                            )
-                                        }
-                                        DownloadStatus.Failed, DownloadStatus.Cancelled -> {
-                                            SmallIconActionButton(
-                                                icon = Res.drawable.ic_replay,
-                                                contentDescription = "Retry",
-                                                onClick = { downloadManager.retry(task.id) },
-                                            )
-                                        }
-                                    }
-                                    SmallIconActionButton(
-                                        icon = Res.drawable.ic_delete,
-                                        contentDescription = "Remove",
-                                        onClick = { downloadManager.remove(task.id, deleteFile = false) },
-                                    )
-                                }
-                            }
-                        }
-                    }
+                        },
+                        onRevealFolder = { DesktopPaths.revealInFileManager(File(task.outputPath)) },
+                        onRetry = { downloadManager.retry(task.id) },
+                        onRemove = { downloadManager.remove(task.id, deleteFile = false) },
+                    )
                 }
             }
         }
@@ -302,5 +168,159 @@ fun DownloadsScreen(
                 BlackButton(text = "Cancel", onClick = { showAddDialog = false })
             },
         )
+    }
+}
+
+@Composable
+private fun DownloadTaskCard(
+    task: com.lagradost.cloudstream4.data.DownloadTask,
+    onCancel: () -> Unit,
+    onOpenFile: () -> Unit,
+    onRevealFolder: () -> Unit,
+    onRetry: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = task.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = File(task.outputPath).name,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                StatusPill(
+                    text = task.status.name,
+                    containerColor = when (task.status) {
+                        DownloadStatus.Completed -> MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                        DownloadStatus.Failed -> MaterialTheme.colorScheme.error.copy(alpha = 0.2f)
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    contentColor = when (task.status) {
+                        DownloadStatus.Completed -> MaterialTheme.colorScheme.primary
+                        DownloadStatus.Failed -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onBackground
+                    },
+                )
+            }
+
+            if (task.status == DownloadStatus.Downloading || task.status == DownloadStatus.Queued) {
+                val progress = computeDownloadProgress(task)
+                if (progress != null) {
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = formatDownloadStats(task),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = DesktopTokens.TabularNumerals,
+                    ),
+                    color = if (task.status == DownloadStatus.Failed) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                DownloadTaskActions(
+                    status = task.status,
+                    onCancel = onCancel,
+                    onOpenFile = onOpenFile,
+                    onRevealFolder = onRevealFolder,
+                    onRetry = onRetry,
+                    onRemove = onRemove,
+                )
+            }
+        }
+    }
+}
+
+private fun computeDownloadProgress(task: com.lagradost.cloudstream4.data.DownloadTask): Float? = when {
+    task.isHls && task.totalSegments != null && task.totalSegments > 0 ->
+        task.completedSegments.toFloat() / task.totalSegments.toFloat()
+    task.totalBytes != null && task.totalBytes > 0 ->
+        (task.bytesDownloaded.toFloat() / task.totalBytes.toFloat()).coerceIn(0f, 1f)
+    else -> null
+}
+
+private fun formatDownloadStats(task: com.lagradost.cloudstream4.data.DownloadTask): String = buildString {
+    append(DesktopDownloadManager.formatBytes(task.bytesDownloaded))
+    val totalBytes = task.totalBytes
+    if (totalBytes != null && totalBytes > 0) {
+        append(" / ${DesktopDownloadManager.formatBytes(totalBytes)}")
+    }
+    if (task.isHls && task.totalSegments != null) {
+        append("   ${task.completedSegments}/${task.totalSegments} segments")
+    }
+    if (task.status == DownloadStatus.Downloading && task.speedBytesPerSec > 0) {
+        append("   ${DesktopDownloadManager.formatSpeed(task.speedBytesPerSec)}")
+    }
+    if (!task.errorMessage.isNullOrBlank()) {
+        append("   ${task.errorMessage}")
+    }
+}
+
+@Composable
+private fun DownloadTaskActions(
+    status: DownloadStatus,
+    onCancel: () -> Unit,
+    onOpenFile: () -> Unit,
+    onRevealFolder: () -> Unit,
+    onRetry: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        when (status) {
+            DownloadStatus.Downloading, DownloadStatus.Queued -> BlackButton(text = "Cancel", onClick = onCancel)
+            DownloadStatus.Completed -> {
+                SmallIconActionButton(icon = Res.drawable.ic_play, contentDescription = "Open file", onClick = onOpenFile)
+                SmallIconActionButton(icon = Res.drawable.ic_folder_open, contentDescription = "Show in folder", onClick = onRevealFolder)
+            }
+            DownloadStatus.Failed, DownloadStatus.Cancelled ->
+                SmallIconActionButton(icon = Res.drawable.ic_replay, contentDescription = "Retry", onClick = onRetry)
+        }
+        SmallIconActionButton(icon = Res.drawable.ic_delete, contentDescription = "Remove", onClick = onRemove)
     }
 }

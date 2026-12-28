@@ -124,12 +124,14 @@ class DesktopRepositoryManager(
         val pluginListUrls = manifest.pluginLists.orEmpty()
             .filter { it.isNotBlank() }
             .map { resolveRelativeUrl(resolvedUrl, it) }
+        require(pluginListUrls.isNotEmpty()) { "Repository manifest contains no pluginLists URLs" }
 
-        if (pluginListUrls.isEmpty()) {
-            throw IllegalStateException("Repository manifest contains no pluginLists URLs")
-        }
+        val fetchedPlugins = fetchPluginLists(pluginListUrls, useProxy)
+        val plugins = fetchedPlugins.mapNotNull { toPluginModel(it, resolvedUrl, repositoryUuid) }
+        updatedInfo to plugins
+    }
 
-        val listErrors = mutableListOf<String>()
+    private suspend fun fetchPluginLists(pluginListUrls: List<String>, useProxy: Boolean): List<SitePluginJson> {
         val fetchedResults = coroutineScope {
             pluginListUrls.map { listUrl ->
                 async(Dispatchers.IO) {
@@ -143,8 +145,8 @@ class DesktopRepositoryManager(
                 }
             }.awaitAll()
         }
-
         val fetchedPlugins = mutableListOf<SitePluginJson>()
+        val listErrors = mutableListOf<String>()
         fetchedResults.forEachIndexed { idx, res ->
             res.onSuccess { fetchedPlugins += it }
                 .onFailure { err ->
@@ -153,55 +155,56 @@ class DesktopRepositoryManager(
                     System.err.println("[DesktopRepositoryManager] Failed to load plugin list $msg")
                 }
         }
-
         if (fetchedPlugins.isEmpty() && listErrors.isNotEmpty()) {
             throw IllegalStateException("Failed to fetch plugins: ${listErrors.first()}")
         }
+        return fetchedPlugins
+    }
 
-        val plugins = fetchedPlugins.mapNotNull { site ->
-            val useJar = !site.jarUrl.isNullOrBlank()
-            val rawUrl = (if (useJar) site.jarUrl else site.url)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val resolvedPluginUrl = resolveRelativeUrl(resolvedUrl, rawUrl)
-            val chosenSize = if (useJar) site.jarFileSize ?: site.fileSize else site.fileSize
-            val chosenHash = if (useJar) site.jarHash else site.fileHash
-            val internalName = site.internalName?.takeIf { it.isNotBlank() }
-                ?: site.name?.takeIf { it.isNotBlank() }
-                ?: resolvedPluginUrl.substringAfterLast('/').substringBefore('?').substringBeforeLast('.')
-                    .ifBlank { return@mapNotNull null }
-            val displayName = site.name?.takeIf { it.isNotBlank() } ?: internalName
-            val sanitizedName = sanitizePluginFileName(internalName, resolvedPluginUrl)
-            val targetFile = File(pluginsDir, sanitizedName)
-            val existingPath = targetFile.takeIf { it.exists() }?.absolutePath
-            if (existingPath != null) {
-                getArchiveInfo(existingPath)
-            }
-            Plugin(
-                info = PluginInfo(
-                    name = displayName,
-                    internalName = internalName,
-                    version = site.version ?: 1,
-                    tvTypes = parseTvTypes(site.tvTypes).toPersistentList(),
-                    authors = site.authors.orEmpty().toPersistentList(),
-                    status = site.status ?: 1,
-                    iconUrl = site.iconUrl?.let { resolveRelativeUrl(resolvedUrl, it) },
-                    language = site.language,
-                    description = site.description,
-                    repositoryUrl = site.repositoryUrl,
-                ),
-                source = PluginDownloadSource(
-                    size = chosenSize,
-                    internalName = internalName,
-                    pluginUrl = resolvedPluginUrl,
-                    repositoryUrl = resolvedUrl,
-                    digest = DigestPair.parse(chosenHash),
-                ),
-                status = PluginStatus.Idle,
-                downloadLocation = existingPath,
-                repository = repositoryUuid,
-            )
+    private fun toPluginModel(
+        site: SitePluginJson,
+        resolvedRepoUrl: String,
+        repositoryUuid: Uuid,
+    ): Plugin? {
+        val useJar = !site.jarUrl.isNullOrBlank()
+        val rawUrl = (if (useJar) site.jarUrl else site.url)?.takeIf { it.isNotBlank() } ?: return null
+        val resolvedPluginUrl = resolveRelativeUrl(resolvedRepoUrl, rawUrl)
+        val chosenSize = if (useJar) site.jarFileSize ?: site.fileSize else site.fileSize
+        val chosenHash = if (useJar) site.jarHash else site.fileHash
+        val internalName = site.internalName?.takeIf { it.isNotBlank() }
+            ?: site.name?.takeIf { it.isNotBlank() }
+            ?: resolvedPluginUrl.substringAfterLast('/').substringBefore('?').substringBeforeLast('.')
+                .ifBlank { return null }
+        val displayName = site.name?.takeIf { it.isNotBlank() } ?: internalName
+        val targetFile = File(pluginsDir, sanitizePluginFileName(internalName, resolvedPluginUrl))
+        val existingPath = targetFile.takeIf { it.exists() }?.absolutePath
+        if (existingPath != null) {
+            getArchiveInfo(existingPath)
         }
-
-        updatedInfo to plugins
+        return Plugin(
+            info = PluginInfo(
+                name = displayName,
+                internalName = internalName,
+                version = site.version ?: 1,
+                tvTypes = parseTvTypes(site.tvTypes).toPersistentList(),
+                authors = site.authors.orEmpty().toPersistentList(),
+                status = site.status ?: 1,
+                iconUrl = site.iconUrl?.let { resolveRelativeUrl(resolvedRepoUrl, it) },
+                language = site.language,
+                description = site.description,
+                repositoryUrl = site.repositoryUrl,
+            ),
+            source = PluginDownloadSource(
+                size = chosenSize,
+                internalName = internalName,
+                pluginUrl = resolvedPluginUrl,
+                repositoryUrl = resolvedRepoUrl,
+                digest = DigestPair.parse(chosenHash),
+            ),
+            status = PluginStatus.Idle,
+            downloadLocation = existingPath,
+            repository = repositoryUuid,
+        )
     }
 
     override fun getLocalPlugins(localUuid: Uuid): List<Plugin> {

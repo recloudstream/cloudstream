@@ -104,62 +104,7 @@ fun HomeScreen(
             return@LaunchedEffect
         }
         feedState = LoadState.Loading
-        val result = withContext(Dispatchers.IO) {
-            try {
-                val pages = activeProvider.mainPage.take(6).ifEmpty {
-                    listOf(com.lagradost.cloudstream3.MainPageData("", "", false))
-                }
-                val collected = mutableListOf<HomePageList>()
-                var lastError: Throwable? = null
-                if (activeProvider.sequentialMainPage) {
-                    for (entry in pages) {
-                        try {
-                            val resp = activeProvider.getMainPage(
-                                1,
-                                MainPageRequest(entry.name, entry.data, entry.horizontalImages),
-                            )
-                            collected += resp?.items.orEmpty()
-                        } catch (ce: kotlinx.coroutines.CancellationException) {
-                            throw ce
-                        } catch (t: Throwable) {
-                            lastError = t
-                        }
-                    }
-                } else {
-                    val results = kotlinx.coroutines.supervisorScope {
-                        pages.map { entry ->
-                            async(Dispatchers.IO) {
-                                try {
-                                    Result.success(
-                                        activeProvider.getMainPage(
-                                            1,
-                                            MainPageRequest(entry.name, entry.data, entry.horizontalImages),
-                                        )
-                                    )
-                                } catch (ce: kotlinx.coroutines.CancellationException) {
-                                    throw ce
-                                } catch (t: Throwable) {
-                                    Result.failure(t)
-                                }
-                            }
-                        }.map { it.await() }
-                    }
-                    for (r in results) {
-                        r.onSuccess { resp -> collected += resp?.items.orEmpty() }
-                            .onFailure { lastError = it }
-                    }
-                }
-                val failure = lastError
-                if (collected.isEmpty() && failure != null) {
-                    throw failure
-                }
-                Result.success(collected.filter { it.list.isNotEmpty() }.distinctBy { it.name })
-            } catch (ce: kotlinx.coroutines.CancellationException) {
-                throw ce
-            } catch (t: Throwable) {
-                Result.failure(t)
-            }
-        }
+        val result = loadMainPageSections(activeProvider)
         feedState = result.fold(
             onSuccess = { LoadState.Success(it) },
             onFailure = { LoadState.Error(it.message ?: "Failed to load feed from ${activeProvider.name}") },
@@ -447,4 +392,38 @@ private fun FeaturedHeroCard(
             }
         }
     }
+}
+
+private suspend fun loadMainPageSections(provider: MainAPI): Result<List<HomePageList>> =
+    withContext(Dispatchers.IO) {
+        val pages = provider.mainPage.take(6).ifEmpty {
+            listOf(com.lagradost.cloudstream3.MainPageData("", "", false))
+        }
+        val outcomes = if (provider.sequentialMainPage) {
+            pages.map { fetchSinglePage(provider, it) }
+        } else {
+            kotlinx.coroutines.supervisorScope {
+                pages.map { entry -> async(Dispatchers.IO) { fetchSinglePage(provider, entry) } }
+                    .map { it.await() }
+            }
+        }
+        val collected = outcomes.flatMap { it.getOrNull().orEmpty() }
+        val failure = outcomes.firstNotNullOfOrNull { it.exceptionOrNull() }
+        if (collected.isEmpty() && failure != null) {
+            Result.failure(failure)
+        } else {
+            Result.success(collected.filter { it.list.isNotEmpty() }.distinctBy { it.name })
+        }
+    }
+
+private suspend fun fetchSinglePage(
+    provider: MainAPI,
+    entry: com.lagradost.cloudstream3.MainPageData,
+): Result<List<HomePageList>> = try {
+    val resp = provider.getMainPage(1, MainPageRequest(entry.name, entry.data, entry.horizontalImages))
+    Result.success(resp?.items.orEmpty())
+} catch (ce: kotlinx.coroutines.CancellationException) {
+    throw ce
+} catch (t: Throwable) {
+    Result.failure(t)
 }

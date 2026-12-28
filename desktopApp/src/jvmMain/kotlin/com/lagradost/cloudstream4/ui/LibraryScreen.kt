@@ -83,28 +83,7 @@ fun LibraryScreen(
     val posterSize = desktopPrefs.gridPosterSizeDp.get().coerceIn(120, 240).dp
 
     val filteredItems = remember(snapshot.items, activeTab, sortBy, filterQuery) {
-        val base = snapshot.items.filter { item ->
-            val tabMatch = when (activeTab) {
-                LibraryTab.All -> true
-                LibraryTab.Watching -> item.status == WatchStatus.Watching
-                LibraryTab.PlanToWatch -> item.status == WatchStatus.PlanToWatch
-                LibraryTab.Completed -> item.status == WatchStatus.Completed
-                LibraryTab.OnHold -> item.status == WatchStatus.OnHold
-                LibraryTab.Dropped -> item.status == WatchStatus.Dropped
-                LibraryTab.Favorites -> item.isFavorite
-                LibraryTab.History -> false
-            }
-            val queryMatch = filterQuery.isBlank() ||
-                item.title.contains(filterQuery, ignoreCase = true) ||
-                item.apiName.contains(filterQuery, ignoreCase = true)
-            tabMatch && queryMatch
-        }
-        when (sortBy) {
-            LibrarySort.Recent -> base.sortedByDescending { it.updatedAtMs }
-            LibrarySort.Title -> base.sortedBy { it.title.lowercase() }
-            LibrarySort.Year -> base.sortedByDescending { it.year ?: 0 }
-            LibrarySort.Score -> base.sortedByDescending { it.score ?: 0.0 }
-        }
+        filterAndSortLibraryItems(snapshot.items, activeTab, sortBy, filterQuery)
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -273,3 +252,34 @@ fun LibraryScreen(
         }
     }
 }
+
+private fun filterAndSortLibraryItems(
+    items: List<com.lagradost.cloudstream4.data.LibraryItem>,
+    activeTab: LibraryTab,
+    sortBy: LibrarySort,
+    filterQuery: String,
+): List<com.lagradost.cloudstream4.data.LibraryItem> {
+    val base = items.filter { item -> matchesTab(item, activeTab) && matchesQuery(item, filterQuery) }
+    return when (sortBy) {
+        LibrarySort.Recent -> base.sortedByDescending { it.updatedAtMs }
+        LibrarySort.Title -> base.sortedBy { it.title.lowercase() }
+        LibrarySort.Year -> base.sortedByDescending { it.year ?: 0 }
+        LibrarySort.Score -> base.sortedByDescending { it.score ?: 0.0 }
+    }
+}
+
+private fun matchesTab(item: com.lagradost.cloudstream4.data.LibraryItem, tab: LibraryTab): Boolean = when (tab) {
+    LibraryTab.All -> true
+    LibraryTab.Watching -> item.status == WatchStatus.Watching
+    LibraryTab.PlanToWatch -> item.status == WatchStatus.PlanToWatch
+    LibraryTab.Completed -> item.status == WatchStatus.Completed
+    LibraryTab.OnHold -> item.status == WatchStatus.OnHold
+    LibraryTab.Dropped -> item.status == WatchStatus.Dropped
+    LibraryTab.Favorites -> item.isFavorite
+    LibraryTab.History -> false
+}
+
+private fun matchesQuery(item: com.lagradost.cloudstream4.data.LibraryItem, query: String): Boolean =
+    query.isBlank() ||
+        item.title.contains(query, ignoreCase = true) ||
+        item.apiName.contains(query, ignoreCase = true)

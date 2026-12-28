@@ -56,7 +56,7 @@ object Base64 {
     fun decode(input: ByteArray, offset: Int, len: Int, flags: Int): ByteArray {
         val slice = input.copyOfRange(offset, offset + len)
         val cleaned = String(slice, Charsets.UTF_8).replace(Regex("\\s+"), "")
-        val decoder = if ((flags and URL_SAFE) != 0) JavaBase64.getUrlDecoder() else JavaBase64.getDecoder()
+        val decoder = if (flags and URL_SAFE != 0) JavaBase64.getUrlDecoder() else JavaBase64.getDecoder()
         val padded = when (cleaned.length % 4) {
             2 -> "$cleaned=="
             3 -> "$cleaned="
@@ -81,15 +81,15 @@ object Base64 {
     @JvmStatic
     fun encode(input: ByteArray, offset: Int, len: Int, flags: Int): ByteArray {
         val slice = input.copyOfRange(offset, offset + len)
-        var encoder = if ((flags and URL_SAFE) != 0) JavaBase64.getUrlEncoder() else JavaBase64.getEncoder()
-        if ((flags and NO_PADDING) != 0) {
+        var encoder = if (flags and URL_SAFE != 0) JavaBase64.getUrlEncoder() else JavaBase64.getEncoder()
+        if (flags and NO_PADDING != 0) {
             encoder = encoder.withoutPadding()
         }
         val encoded = encoder.encodeToString(slice)
-        val withWrap = if ((flags and NO_WRAP) != 0) {
+        val withWrap = if (flags and NO_WRAP != 0) {
             encoded
         } else {
-            val sep = if ((flags and CRLF) != 0) "\r\n" else "\n"
+            val sep = if (flags and CRLF != 0) "\r\n" else "\n"
             encoded.chunked(76).joinToString(sep)
         }
         return withWrap.toByteArray(Charsets.US_ASCII)
