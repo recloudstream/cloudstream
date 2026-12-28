@@ -164,7 +164,6 @@ import com.lagradost.cloudstream4.compose.FOCUS_EXTRA_WIDTH
 import com.lagradost.cloudstream4.compose.FocusButton
 import com.lagradost.cloudstream4.compose.FocusIconButton
 import com.lagradost.cloudstream4.compose.HORIZONTAL_ASPECT_RATIO
-import com.lagradost.cloudstream4.compose.HORIZONTAL_POSTER_WIDTH
 import com.lagradost.cloudstream4.compose.HorizontalTab
 import com.lagradost.cloudstream4.compose.ImmutableHomePageList
 import com.lagradost.cloudstream4.compose.ImmutableSearchResponse
@@ -184,7 +183,6 @@ import com.lagradost.cloudstream4.compose.SingleSelectDialog
 import com.lagradost.cloudstream4.compose.TINY_SIZE
 import com.lagradost.cloudstream4.compose.TV
 import com.lagradost.cloudstream4.compose.VERTICAL_ASPECT_RATIO
-import com.lagradost.cloudstream4.compose.VERTICAL_POSTER_WIDTH
 import com.lagradost.cloudstream4.compose.WhiteButton
 import com.lagradost.cloudstream4.compose.WhiteFilterChip
 import com.lagradost.cloudstream4.compose.calculateImageSize
@@ -195,6 +193,8 @@ import com.lagradost.cloudstream4.compose.grayColor
 import com.lagradost.cloudstream4.compose.html
 import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.compose.loading
+import com.lagradost.cloudstream4.compose.posterAspectRatio
+import com.lagradost.cloudstream4.compose.posterWidth
 import com.lagradost.cloudstream4.compose.rounded
 import com.lagradost.cloudstream4.compose.shimmerColor
 import com.lagradost.cloudstream4.compose.whiteColor
@@ -2007,7 +2007,7 @@ object HomeScreen : Screen {
                                 hero.response.logoImageRequest()
                             }
 
-                            if(model == null) {
+                            if (model == null) {
                                 imageVisible[hero.response.uuid] = false
                             } else {
                                 AsyncImage(
@@ -2168,20 +2168,8 @@ object HomeScreen : Screen {
         Column {
             Box(
                 modifier = Modifier
-                    .width(
-                        if (isHorizontal) {
-                            HORIZONTAL_POSTER_WIDTH
-                        } else {
-                            VERTICAL_POSTER_WIDTH
-                        }
-                    )
-                    .aspectRatio(
-                        if (isHorizontal) {
-                            HORIZONTAL_ASPECT_RATIO
-                        } else {
-                            VERTICAL_ASPECT_RATIO
-                        }
-                    )
+                    .width(posterWidth(isHorizontal))
+                    .aspectRatio(posterAspectRatio(isHorizontal))
                     .loading()
                     .fadedOutline()
             )
@@ -2583,6 +2571,9 @@ object HomeScreen : Screen {
                     )
                 }
 
+                val posterWidth = posterWidth(isHorizontal)
+                val imageSize = calculateImageSize(isHorizontal)
+
                 if (items.isEmpty()) {
                     Text(
                         style = MaterialTheme.typography.bodyLarge,
@@ -2606,19 +2597,15 @@ object HomeScreen : Screen {
                     ) {
                         itemsIndexed(items, key = key) { _, t ->
                             val response = transform(t)
-                            val width = if (isHorizontal) {
-                                HORIZONTAL_POSTER_WIDTH
-                            } else {
-                                VERTICAL_POSTER_WIDTH
-                            }
                             SearchResponseItem(
+                                imageSize = imageSize,
                                 translation = ::translation,
                                 response = response,
                                 onAction = searchAction,
                                 showText = true,
                                 isHorizontal = isHorizontal,
                                 modifier = Modifier
-                                    .width(width)
+                                    .width(posterWidth)
                                     .focusOutline(),
                                 bottomContent = response.watchEpisode?.let { watchEpisode ->
                                     {
@@ -2697,11 +2684,7 @@ object HomeScreen : Screen {
                     onAction(HomeAction.Expand(rowName))
                 }
             }
-            val width = if (isHorizontal) {
-                HORIZONTAL_POSTER_WIDTH
-            } else {
-                VERTICAL_POSTER_WIDTH
-            }
+            val posterWidth = posterWidth(isHorizontal)
             val imageSize = calculateImageSize(isHorizontal)
             val focusRequester = remember { FocusRequester() }
             val touchSlop = LocalViewConfiguration.current.touchSlop
@@ -2731,7 +2714,7 @@ object HomeScreen : Screen {
                             showText = true,
                             isHorizontal = isHorizontal,
                             modifier = Modifier
-                                .width(width)
+                                .width(posterWidth)
                                 .focusOutline()
                                 .let { modifier ->
                                     if (isFirstItem) {
@@ -2780,11 +2763,7 @@ object HomeScreen : Screen {
             }
         }
 
-        val width = if (isHorizontal) {
-            HORIZONTAL_POSTER_WIDTH
-        } else {
-            VERTICAL_POSTER_WIDTH
-        }
+        val posterWidth = posterWidth(isHorizontal)
         val imageSize = calculateImageSize(isHorizontal)
         val pxValue = with(LocalDensity.current) { MaterialTheme.padding.medium.toPx() }
         val newBringIntoViewSpec = remember(pxValue) { LeftAlignedFocusFollower(pxValue) }
@@ -2850,7 +2829,7 @@ object HomeScreen : Screen {
                                 isHorizontal = isHorizontal,
                                 modifier = Modifier
                                     .width(
-                                        width + if (isFocused) {
+                                        posterWidth + if (isFocused) {
                                             FOCUS_EXTRA_WIDTH
                                         } else {
                                             0.dp
@@ -2924,13 +2903,7 @@ object HomeScreen : Screen {
                                     isClickable = false,
                                     isHorizontal = isHorizontal,
                                     modifier = Modifier
-                                        .width(
-                                            if (isHorizontal) {
-                                                HORIZONTAL_POSTER_WIDTH
-                                            } else {
-                                                VERTICAL_POSTER_WIDTH
-                                            } + FOCUS_EXTRA_WIDTH
-                                        )
+                                        .width(posterWidth + FOCUS_EXTRA_WIDTH)
                                         .background(MaterialTheme.colorScheme.background),
                                     bottomContent = overlayResponse.watchEpisode?.let { watchEpisode ->
                                         {

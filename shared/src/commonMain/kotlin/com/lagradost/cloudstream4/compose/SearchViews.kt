@@ -106,6 +106,18 @@ val HORIZONTAL_POSTER_WIDTH = 240.dp
 val FOCUS_EXTRA_WIDTH = 20.dp
 val TINY_SIZE = 14.dp
 
+fun posterWidth(isHorizontal: Boolean) = if (isHorizontal) {
+    HORIZONTAL_POSTER_WIDTH
+} else {
+    VERTICAL_POSTER_WIDTH
+}
+
+fun posterAspectRatio(isHorizontal: Boolean) = if (isHorizontal) {
+    HORIZONTAL_ASPECT_RATIO
+} else {
+    VERTICAL_ASPECT_RATIO
+}
+
 /** The white color on a poster/shadow/backdrop that should **not** change with theme */
 val whiteColor = Color(0xFFE9EAEE)
 
@@ -261,20 +273,16 @@ fun DubSubLabel(
     }
 }
 
+/**
+ * To prevent oversized posters, and allow posters of different size to
+ * share cache entry, we calculate the expected pixel size of a poster in
+ * its normal configuration.
+ * */
 @Composable
 @ReadOnlyComposable
 fun calculateImageSize(isHorizontal: Boolean): coil3.size.Size {
-    val aspectRatio = if (isHorizontal) {
-        HORIZONTAL_ASPECT_RATIO
-    } else {
-        VERTICAL_ASPECT_RATIO
-    }
-
-    val widthInDp = if (isHorizontal) {
-        HORIZONTAL_POSTER_WIDTH
-    } else {
-        VERTICAL_POSTER_WIDTH
-    }
+    val aspectRatio = posterAspectRatio(isHorizontal)
+    val widthInDp = posterWidth(isHorizontal)
 
     return with(LocalDensity.current) {
         val width = widthInDp.toPx()
@@ -285,7 +293,6 @@ fun calculateImageSize(isHorizontal: Boolean): coil3.size.Size {
             height.roundToInt().coerceAtLeast(1)
         )
     }
-
 }
 
 @Composable
