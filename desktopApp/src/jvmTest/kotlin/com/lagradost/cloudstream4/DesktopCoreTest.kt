@@ -375,7 +375,26 @@ class DesktopCoreTest {
         assertNull(syncRepo.authUser())
         assertEquals(com.lagradost.cloudstream3.syncproviders.SyncIdName.Simkl, syncRepo.syncIdName)
         assertEquals("Vidguardto2", com.lagradost.cloudstream3.extractors.Vidguardto2().name)
+        assertEquals("Vidguardto", com.lagradost.cloudstream3.extractors.Vidguardto().name)
         assertEquals("Okrulink", com.lagradost.cloudstream3.extractors.Okrulink().name)
+
+        com.lagradost.cloudstream3.AcraApplication.setKey("acra_k", "acra_v")
+        assertEquals("acra_v", com.lagradost.cloudstream3.AcraApplication.getKey<String>("acra_k"))
+        com.lagradost.cloudstream3.AcraApplication.removeKey("acra_k")
+        assertNotNull(com.lagradost.cloudstream3.AcraApplication.context)
+
+        val listener = object : android.content.DialogInterface.OnMultiChoiceClickListener {
+            override fun onClick(dialog: android.content.DialogInterface?, which: Int, isChecked: Boolean) = Unit
+        }
+        assertNotNull(listener)
+        assertEquals("{\"a\":1}", com.google.gson.Gson().toJson(mapOf("a" to 1)))
+        assertEquals(
+            "https://example.com/builds/CNC%20Verse.cs3",
+            DesktopRepositoryManager.resolveRelativeUrl(
+                "https://example.com/builds/repo.json",
+                "https://example.com/builds/CNC Verse.cs3"
+            )
+        )
     }
 
     @Test

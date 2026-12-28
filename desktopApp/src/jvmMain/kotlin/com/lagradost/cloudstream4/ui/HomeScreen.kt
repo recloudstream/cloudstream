@@ -105,7 +105,7 @@ fun HomeScreen(
         }
         feedState = LoadState.Loading
         val result = withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 val pages = activeProvider.mainPage.take(6).ifEmpty {
                     listOf(com.lagradost.cloudstream3.MainPageData("", "", false))
                 }
@@ -113,24 +113,33 @@ fun HomeScreen(
                 var lastError: Throwable? = null
                 if (activeProvider.sequentialMainPage) {
                     for (entry in pages) {
-                        runCatching {
-                            activeProvider.getMainPage(
+                        try {
+                            val resp = activeProvider.getMainPage(
                                 1,
                                 MainPageRequest(entry.name, entry.data, entry.horizontalImages),
                             )
-                        }.onSuccess { resp ->
                             collected += resp?.items.orEmpty()
-                        }.onFailure { lastError = it }
+                        } catch (ce: kotlinx.coroutines.CancellationException) {
+                            throw ce
+                        } catch (t: Throwable) {
+                            lastError = t
+                        }
                     }
                 } else {
-                    val results = kotlinx.coroutines.coroutineScope {
+                    val results = kotlinx.coroutines.supervisorScope {
                         pages.map { entry ->
                             async(Dispatchers.IO) {
-                                runCatching {
-                                    activeProvider.getMainPage(
-                                        1,
-                                        MainPageRequest(entry.name, entry.data, entry.horizontalImages),
+                                try {
+                                    Result.success(
+                                        activeProvider.getMainPage(
+                                            1,
+                                            MainPageRequest(entry.name, entry.data, entry.horizontalImages),
+                                        )
                                     )
+                                } catch (ce: kotlinx.coroutines.CancellationException) {
+                                    throw ce
+                                } catch (t: Throwable) {
+                                    Result.failure(t)
                                 }
                             }
                         }.map { it.await() }
@@ -140,10 +149,15 @@ fun HomeScreen(
                             .onFailure { lastError = it }
                     }
                 }
-                if (collected.isEmpty() && lastError != null) {
-                    throw lastError!!
+                val failure = lastError
+                if (collected.isEmpty() && failure != null) {
+                    throw failure
                 }
-                collected.filter { it.list.isNotEmpty() }.distinctBy { it.name }
+                Result.success(collected.filter { it.list.isNotEmpty() }.distinctBy { it.name })
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Result.failure(t)
             }
         }
         feedState = result.fold(

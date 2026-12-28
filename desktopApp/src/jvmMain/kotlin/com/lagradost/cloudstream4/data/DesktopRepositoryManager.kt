@@ -356,7 +356,9 @@ class DesktopRepositoryManager(
             unloadPlugin(target.absolutePath)
             sourceFile.copyTo(target, overwrite = true)
             archiveInfoCache.remove(target.absolutePath)
-            val info = getArchiveInfo(target.absolutePath)!!
+            val info = requireNotNull(getArchiveInfo(target.absolutePath)) {
+                "Could not inspect plugin archive: ${target.name}"
+            }
             if (info.compatibility == PluginCompatibility.JvmCompatible ||
                 info.compatibility == PluginCompatibility.AndroidDexOnly
             ) {
@@ -520,11 +522,11 @@ class DesktopRepositoryManager(
 
     companion object {
         fun resolveRelativeUrl(baseUrl: String, candidate: String): String {
-            val trimmed = candidate.trim()
+            val trimmed = candidate.trim().replace(" ", "%20")
             if (trimmed.startsWith("http://", true) || trimmed.startsWith("https://", true)) {
                 return trimmed
             }
-            return runCatching { URI(baseUrl).resolve(trimmed).toString() }.getOrDefault(trimmed)
+            return runCatching { URI(baseUrl.trim().replace(" ", "%20")).resolve(trimmed).toString() }.getOrDefault(trimmed)
         }
 
         fun normalizeDigestAlgorithm(raw: String): String = when (raw.lowercase().replace("-", "")) {

@@ -204,7 +204,7 @@ fun StreamsScreen(
                             onClick = { selectedGroup = null },
                         )
                     }
-                    items(groups) { group ->
+                    items(groups, key = { it }) { group ->
                         WhiteFilterChip(
                             selected = selectedGroup == group,
                             label = group,

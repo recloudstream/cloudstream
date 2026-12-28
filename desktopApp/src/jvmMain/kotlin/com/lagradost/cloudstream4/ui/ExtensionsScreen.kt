@@ -585,9 +585,10 @@ private fun PluginRow(
 
                 when (val st = plugin.status) {
                     is PluginStatus.Downloading -> {
+                        val total = st.total
                         Text(
-                            text = if (st.total != null && st.total!! > 0) {
-                                "${(st.progress * 100 / st.total!!)}%"
+                            text = if (total != null && total > 0) {
+                                "${(st.progress * 100 / total)}%"
                             } else DesktopDownloadManager.formatBytes(st.progress),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
@@ -623,11 +624,12 @@ private fun PluginRow(
                     )
                 }
             }
-            if (plugin.status is PluginStatus.Downloading) {
-                val dl = plugin.status as PluginStatus.Downloading
-                if (dl.total != null && dl.total!! > 0) {
+            val dl = plugin.status as? PluginStatus.Downloading
+            if (dl != null) {
+                val total = dl.total
+                if (total != null && total > 0) {
                     LinearProgressIndicator(
-                        progress = { (dl.progress.toFloat() / dl.total!!.toFloat()).coerceIn(0f, 1f) },
+                        progress = { (dl.progress.toFloat() / total.toFloat()).coerceIn(0f, 1f) },
                         modifier = Modifier.fillMaxWidth().height(4.dp),
                     )
                 } else {

@@ -102,3 +102,24 @@ private class InMemorySharedPreferences : SharedPreferences {
 }
 
 open class Intent(action: String? = null)
+
+interface DialogInterface {
+    fun cancel()
+    fun dismiss()
+
+    interface OnClickListener {
+        fun onClick(dialog: DialogInterface?, which: Int)
+    }
+
+    interface OnMultiChoiceClickListener {
+        fun onClick(dialog: DialogInterface?, which: Int, isChecked: Boolean)
+    }
+
+    interface OnCancelListener {
+        fun onCancel(dialog: DialogInterface?)
+    }
+
+    interface OnDismissListener {
+        fun onDismiss(dialog: DialogInterface?)
+    }
+}

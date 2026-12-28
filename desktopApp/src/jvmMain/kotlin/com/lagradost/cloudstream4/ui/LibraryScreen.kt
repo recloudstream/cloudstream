@@ -128,7 +128,7 @@ fun LibraryScreen(
             contentPadding = PaddingValues(horizontal = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(LibraryTab.entries) { tab ->
+            items(LibraryTab.entries, key = { it.name }) { tab ->
                 WhiteFilterChip(
                     selected = activeTab == tab,
                     label = tab.label,
@@ -153,7 +153,7 @@ fun LibraryScreen(
                     onValueChange = { filterQuery = it },
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(LibrarySort.entries) { s ->
+                    items(LibrarySort.entries, key = { it.name }) { s ->
                         WhiteFilterChip(
                             selected = sortBy == s,
                             label = s.label,

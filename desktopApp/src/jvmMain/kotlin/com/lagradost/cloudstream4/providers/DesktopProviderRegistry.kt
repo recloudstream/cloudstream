@@ -7,6 +7,7 @@ import com.lagradost.cloudstream3.metaproviders.TmdbProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Built-in discovery provider backed by `:library`'s cross-platform [TmdbProvider].
@@ -39,7 +40,7 @@ class DesktopProviderRegistry {
     val providers: StateFlow<List<ProviderEntry>> = _providers.asStateFlow()
 
     fun refresh() {
-        _providers.value = buildList()
+        _providers.update { buildList() }
     }
 
     fun findByName(name: String?): MainAPI? {

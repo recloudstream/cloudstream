@@ -25,6 +25,10 @@ open class Vidguardto2 : ExtractorApi() {
     }
 }
 
+open class Vidguardto : Vidguardto2() {
+    override val name: String = "Vidguardto"
+}
+
 open class Okrulink : OkRuSSL() {
     override var name: String = "Okrulink"
     override var mainUrl: String = "https://ok.ru"

@@ -32,6 +32,7 @@ kotlin {
             implementation(libs.ktor.client.java)
             implementation(libs.nicehttp)
             implementation(libs.jackson.module.kotlin)
+            implementation("com.google.code.gson:gson:2.11.0")
             implementation(libs.coil.network.ktor3)
             implementation("de.femtopedia.dex2jar:dex-translator:2.4.39")
             implementation(compose.desktop.currentOs) {

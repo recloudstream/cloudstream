@@ -97,13 +97,17 @@ fun SearchScreen(
                 providers.filter { it.name == selectedProvider }.map { it.api }
             }
             val outcome = withContext(Dispatchers.IO) {
-                runCatching {
+                try {
                     val providerErrors = mutableListOf<String>()
-                    val lists = coroutineScope {
+                    val lists = kotlinx.coroutines.supervisorScope {
                         targetProviders.map { api ->
                             async(Dispatchers.IO) {
-                                api.name to runCatching {
-                                    api.search(trimmed, 1)?.items ?: api.search(trimmed).orEmpty()
+                                api.name to try {
+                                    Result.success(api.search(trimmed, 1)?.items ?: api.search(trimmed).orEmpty())
+                                } catch (ce: kotlinx.coroutines.CancellationException) {
+                                    throw ce
+                                } catch (t: Throwable) {
+                                    Result.failure(t)
                                 }
                             }
                         }.awaitAll()
@@ -118,7 +122,11 @@ fun SearchScreen(
                     if (combined.isEmpty() && providerErrors.isNotEmpty()) {
                         error(providerErrors.joinToString("\n"))
                     }
-                    combined
+                    Result.success(combined)
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Result.failure(t)
                 }
             }
             isSearching = false
@@ -202,7 +210,7 @@ fun SearchScreen(
             }
             item { Spacer(Modifier.width(8.dp)) }
             val commonTypes = listOf(TvType.Movie, TvType.TvSeries, TvType.Anime, TvType.Live)
-            items(commonTypes) { type ->
+            items(commonTypes, key = { it.name }) { type ->
                 WhiteFilterChip(
                     selected = selectedType == type,
                     label = formatTvTypeBadge(type) ?: type.name,
@@ -233,7 +241,7 @@ fun SearchScreen(
                 contentPadding = PaddingValues(horizontal = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(librarySnapshot.searchHistory) { past ->
+                items(librarySnapshot.searchHistory, key = { it }) { past ->
                     WhiteFilterChip(
                         selected = false,
                         label = past,
@@ -245,10 +253,11 @@ fun SearchScreen(
 
         Spacer(Modifier.height(14.dp))
 
+        val currentError = errorMessage
         when {
             isSearching -> LoadingView("Searching \"$submittedQuery\"...", modifier = Modifier.weight(1f))
-            errorMessage != null -> ErrorStateView(
-                message = errorMessage!!,
+            currentError != null -> ErrorStateView(
+                message = currentError,
                 onRetry = { executeSearch(submittedQuery) },
                 modifier = Modifier.weight(1f),
             )
