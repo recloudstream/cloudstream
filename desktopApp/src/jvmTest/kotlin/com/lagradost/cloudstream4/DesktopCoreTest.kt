@@ -368,6 +368,14 @@ class DesktopCoreTest {
         assertEquals("https://x.com/p.jar", jarEntry.jarUrl)
         assertEquals(1234L, jarEntry.jarFileSize)
         assertEquals("sha256-deadbeef", jarEntry.jarHash)
+
+        val syncRepo = com.lagradost.cloudstream3.syncproviders.SyncRepo(
+            com.lagradost.cloudstream3.syncproviders.AccountManager.simklApi
+        )
+        assertNull(syncRepo.authUser())
+        assertEquals(com.lagradost.cloudstream3.syncproviders.SyncIdName.Simkl, syncRepo.syncIdName)
+        assertEquals("Vidguardto2", com.lagradost.cloudstream3.extractors.Vidguardto2().name)
+        assertEquals("Okrulink", com.lagradost.cloudstream3.extractors.Okrulink().name)
     }
 
     @Test
