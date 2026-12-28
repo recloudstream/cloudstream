@@ -202,7 +202,7 @@ object PluginManager {
         private set
 
     var loadedOnlinePlugins = false
-        private set
+        internal set
 
 
     init {

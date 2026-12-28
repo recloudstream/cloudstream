@@ -5,6 +5,7 @@ import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.utils.ExtractorApi
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.fixUrl
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -36,7 +37,7 @@ open class Firestream : ExtractorApi() {
             newExtractorLink(
                 source = name,
                 name = name,
-                url = videoResponse.signedVideoUrl,
+                url = fixUrl(videoResponse.signedVideoUrl),
             )
         )
     }

@@ -636,9 +636,11 @@ object VideoDownloadManager {
         private fun updateFileInfo() {
             if (id == null) return
             downloadFileInfoTemplate?.let { template ->
-                /** This looks strange, but fixes an issue where we do an instant retry, and it fails immediately,
-                 * eg. by turning off wifi */
-                val totalBytesValue = if (approxTotalBytes <= bytesDownloaded) {
+                val totalBytesValue = if (internalType == DownloadType.IsDone) {
+                    maxOf(bytesWritten, bytesDownloaded)
+                } else if (approxTotalBytes <= bytesDownloaded) {
+                    /** This looks strange, but fixes an issue where we do an instant retry, and it fails immediately,
+                     * eg. by turning off wifi */
                     val prevInfo = getKey<DownloadedFileInfo>(
                         KEY_DOWNLOAD_INFO,
                         id.toString()
