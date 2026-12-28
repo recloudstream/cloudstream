@@ -118,12 +118,8 @@ import kotlinx.coroutines.delay
 import okhttp3.Interceptor
 import org.chromium.net.CronetEngine
 import java.io.File
-import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.Executors
-import javax.net.ssl.HttpsURLConnection
-import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLSession
 import kotlin.uuid.toJavaUuid
 
 const val TAG = "CS3ExoPlayer"
@@ -145,7 +141,8 @@ class CS3IPlayer : IPlayer {
 
     /** libass for ASS/SSA subtitles, null if disabled */
     private var assSupport: LibassSubtitleSupport? = null
-
+    private var currentSubtitleDecoder: CustomSubtitleDecoderFactory? = null
+    private var currentTextRenderer: TextRenderer? = null
     private var isPlaying = false
     private var exoPlayer: ExoPlayer? = null
         set(value) {
@@ -168,7 +165,6 @@ class CS3IPlayer : IPlayer {
             it.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM) && it.isCurrentMediaItemSeekable
         } ?: false
 
-    private var ignoreSSL: Boolean = true
     private var playBackSpeed: Float = 1.0f
 
     /**
@@ -542,22 +538,13 @@ class CS3IPlayer : IPlayer {
         }
     }
 
-    /**
-     * Audio track ids keep the MergingMediaSource source prefix because separate external
-     * audio sources can each report the same local id (for example "1"); stripping it would
-     * make tracks from different sources indistinguishable when selecting an override.
-     * Video and subtitle ids strip the prefix so they stay comparable with exoPlayer.videoFormat
-     * and embedded subtitle ids, as before.
-     */
     private fun trackIdFor(
         format: Format,
         groupType: Int,
         groupIndex: Int,
         formatIndex: Int,
     ): String {
-        val realId = format.id
-            ?.let { if (groupType == TRACK_TYPE_AUDIO) it else it.stripTrackId() }
-            ?.takeIf { it.isNotBlank() }
+        val realId = format.id?.stripTrackId()?.takeIf { it.isNotBlank() }
         return realId ?: "cs3:$groupIndex:$formatIndex"
     }
 
@@ -1010,9 +997,6 @@ class CS3IPlayer : IPlayer {
                 .build()
             return trackSelector
         }
-
-        private var currentSubtitleDecoder: CustomSubtitleDecoderFactory? = null
-        private var currentTextRenderer: TextRenderer? = null
     }
 
     private fun getCurrentTimestamp(writePosition: Long? = null): VideoSkipStamp? {
@@ -1469,8 +1453,6 @@ class CS3IPlayer : IPlayer {
                 when (drm.uuid) {
                     CLEARKEY_DRM_UUID.toJavaUuid() -> {
                         // Use headers from DrmMetadata for media requests
-                        val client = dataSourceFactory
-                            ?: throw IllegalArgumentException("Must supply onlineSource")
                         val drmCallback =
                             LocalMediaDrmCallback("{\"keys\":[{\"kty\":\"${drm.kty}\",\"k\":\"${drm.key}\",\"kid\":\"${drm.kid}\"}],\"type\":\"temporary\"}".toByteArray())
                         val manager = DefaultDrmSessionManager.Builder()
@@ -1483,7 +1465,7 @@ class CS3IPlayer : IPlayer {
                             )
                             .build(drmCallback)
 
-                        DashMediaSource.Factory(client)
+                        defaultMediaSourceFactory
                             .setDrmSessionManagerProvider { manager }
                             .createMediaSource(item.mediaItem)
                     }
@@ -1504,7 +1486,7 @@ class CS3IPlayer : IPlayer {
                             )
                             .build(drmCallback)
 
-                        DashMediaSource.Factory(client)
+                        defaultMediaSourceFactory
                             .setDrmSessionManagerProvider { manager }
                             .createMediaSource(item.mediaItem)
                     }
@@ -2091,17 +2073,6 @@ class CS3IPlayer : IPlayer {
             }
 
             currentLink = link
-
-            if (ignoreSSL) {
-                // Disables ssl check
-                val sslContext: SSLContext = SSLContext.getInstance("TLS")
-                sslContext.init(null, arrayOf(SSLTrustManager()), SecureRandom())
-                sslContext.createSSLEngine()
-                HttpsURLConnection.setDefaultHostnameVerifier { _: String, _: SSLSession ->
-                    true
-                }
-                HttpsURLConnection.setDefaultSSLSocketFactory(sslContext.socketFactory)
-            }
 
 
             val mediaItems = when (link) {

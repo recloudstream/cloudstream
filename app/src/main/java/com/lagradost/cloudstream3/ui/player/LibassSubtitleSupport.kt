@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.ui.player
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -53,7 +54,8 @@ import kotlin.math.sqrt
 @OptIn(UnstableApi::class)
 class LibassSubtitleSupport private constructor(
     private val library: Long,
-    private val renderer: Long
+    private val renderer: Long,
+    private val maxRenderPixels: Int
 ) : Player.Listener {
     companion object {
         private const val TAG = "LibassSupport"
@@ -66,8 +68,9 @@ class LibassSubtitleSupport private constructor(
          */
         private val nativeLock = Any()
 
-        // Avoid rendering at full 4K on TVs, the bitmap gets scaled instead
-        private const val MAX_RENDER_PIXELS = 1920 * 1080
+        // Render natively up to 4K; cap at 1080p on low-RAM devices
+        private const val MAX_RENDER_PIXELS = 3840 * 2160
+        private const val MAX_RENDER_PIXELS_LOW_RAM = 1920 * 1080
 
         // Used when the subtitle asks for a font that is not embedded
         private val DEFAULT_FONTS = listOf(
@@ -91,13 +94,15 @@ class LibassSubtitleSupport private constructor(
                 return null
             }
             val defaultFont = DEFAULT_FONTS.firstOrNull { File(it).canRead() }
+            val isLowRam = (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+            val maxRenderPixels = if (isLowRam) MAX_RENDER_PIXELS_LOW_RAM else MAX_RENDER_PIXELS
             return synchronized(nativeLock) {
                 var library = 0L
                 var renderer = 0L
                 try {
                     library = LibassNative.libraryInit()
                     if (library != 0L) renderer = LibassNative.rendererInit(library, defaultFont)
-                    if (renderer != 0L) return@synchronized LibassSubtitleSupport(library, renderer)
+                    if (renderer != 0L) return@synchronized LibassSubtitleSupport(library, renderer, maxRenderPixels)
                 } catch (t: Throwable) {
                     logError(t)
                 }
@@ -284,8 +289,8 @@ class LibassSubtitleSupport private constructor(
 
     private fun renderSize(width: Int, height: Int): Pair<Int, Int> {
         val pixels = width.toLong() * height
-        if (pixels <= MAX_RENDER_PIXELS) return width to height
-        val scale = sqrt(MAX_RENDER_PIXELS.toDouble() / pixels)
+        if (pixels <= maxRenderPixels) return width to height
+        val scale = sqrt(maxRenderPixels.toDouble() / pixels)
         return (width * scale).toInt().coerceAtLeast(1) to (height * scale).toInt().coerceAtLeast(1)
     }
 
@@ -410,7 +415,9 @@ class LibassSubtitleSupport private constructor(
         override fun onDraw(canvas: Canvas) {
             val bitmap = shownBitmap ?: return
             destination.set(0, 0, width, height)
-            canvas.drawBitmap(bitmap, null, destination, paint)
+            // Skip bilinear filtering when the bitmap matches the view 1:1 to keep text sharp
+            val drawPaint = if (bitmap.width == width && bitmap.height == height) null else paint
+            canvas.drawBitmap(bitmap, null, destination, drawPaint)
         }
     }
 
