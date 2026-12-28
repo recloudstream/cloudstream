@@ -39,6 +39,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -70,6 +72,7 @@ import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -102,6 +105,7 @@ val VERTICAL_POSTER_WIDTH = 120.dp
 val HORIZONTAL_POSTER_WIDTH = 240.dp
 val FOCUS_EXTRA_WIDTH = 20.dp
 val TINY_SIZE = 14.dp
+
 /** The white color on a poster/shadow/backdrop that should **not** change with theme */
 val whiteColor = Color(0xFFE9EAEE)
 
@@ -258,6 +262,33 @@ fun DubSubLabel(
 }
 
 @Composable
+@ReadOnlyComposable
+fun calculateImageSize(isHorizontal: Boolean): coil3.size.Size {
+    val aspectRatio = if (isHorizontal) {
+        HORIZONTAL_ASPECT_RATIO
+    } else {
+        VERTICAL_ASPECT_RATIO
+    }
+
+    val widthInDp = if (isHorizontal) {
+        HORIZONTAL_POSTER_WIDTH
+    } else {
+        VERTICAL_POSTER_WIDTH
+    }
+
+    return with(LocalDensity.current) {
+        val width = widthInDp.toPx()
+        val height = width / aspectRatio
+
+        coil3.size.Size(
+            width.roundToInt().coerceAtLeast(1),
+            height.roundToInt().coerceAtLeast(1)
+        )
+    }
+
+}
+
+@Composable
 fun SearchResponseItem(
     response: ImmutableSearchResponse,
     onAction: (SearchResponseAction) -> Unit,
@@ -272,10 +303,11 @@ fun SearchResponseItem(
     /** This will be removed after we have fixed how we do the cross-platform translation */
     translation: (@Composable (DubStatus, Int?) -> String)? = null,
     bottomContent: (@Composable () -> Unit)? = null,
+    imageSize: coil3.size.Size? = null,
 ) {
     val settings = LocalItemConfiguration.current
     val interactionSource = remember { MutableInteractionSource() }
-    val imageRequest = response.imageRequest()
+    val imageRequest = response.imageRequest(imageSize)
 
     TvClickable(
         enabled = onRelease && isClickable,
@@ -357,7 +389,7 @@ fun SearchResponseItem(
             if (customImage != null) {
                 customImage()
             } else {
-                val error = BitmapPainter(
+                val errorPainter = BitmapPainter(
                     if (isHorizontal) {
                         settings.horizontalFallbackPoster
                     } else {
@@ -366,9 +398,10 @@ fun SearchResponseItem(
                 )
                 AsyncImage(
                     contentScale = ContentScale.Crop,
-                    model = imageRequest ?: error,
+                    model = imageRequest,
                     contentDescription = response.name,
-                    error =error,
+                    fallback = errorPainter,
+                    error = errorPainter,
                     modifier = Modifier.fillMaxSize()
                 )
             }

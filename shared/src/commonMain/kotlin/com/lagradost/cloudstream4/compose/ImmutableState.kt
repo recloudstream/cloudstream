@@ -116,10 +116,10 @@ data class ImmutableSearchResponse(
     val bookmark: Int? = null,
 ) : UniqueItem {
     @Composable
-    fun imageRequest(): ImageRequest? {
+    fun imageRequest(size: coil3.size.Size? = null): ImageRequest? {
         val context = LocalPlatformContext.current
-        return remember(context, posterUrl, backgroundPosterUrl, posterHeaders) {
-            imageRequest(context)
+        return remember(context, posterUrl, backgroundPosterUrl, posterHeaders, size) {
+            imageRequest(context, size)
         }
     }
 
@@ -140,11 +140,12 @@ data class ImmutableSearchResponse(
     }
 
     fun logoImageRequest(context: PlatformContext): ImageRequest? =
-        buildImageRequest(context, url = logoUrl, headers = posterHeaders)
+        buildImageRequest(context = context, url = logoUrl, headers = posterHeaders, size = null)
 
     fun backgroundImageRequest(context: PlatformContext): ImageRequest? =
         buildImageRequest(
-            context, url = if (backgroundPosterUrl.isNullOrBlank()) {
+            size = null,
+            context = context, url = if (backgroundPosterUrl.isNullOrBlank()) {
                 posterUrl
             } else {
                 backgroundPosterUrl
@@ -152,9 +153,10 @@ data class ImmutableSearchResponse(
         )
 
 
-    fun imageRequest(context: PlatformContext): ImageRequest? =
+    fun imageRequest(context: PlatformContext, size: coil3.size.Size?): ImageRequest? =
         buildImageRequest(
-            context,
+            context = context,
+            size = size,
             url =
                 if (posterUrl.isNullOrBlank()) {
                     backgroundPosterUrl
@@ -294,7 +296,8 @@ data class ImmutableHomePageList(
 private fun buildImageRequest(
     context: PlatformContext,
     url: String?,
-    headers: Map<String, String>
+    headers: Map<String, String>,
+    size: coil3.size.Size?
 ): ImageRequest? {
     if (url.isNullOrBlank()) {
         return null
@@ -319,5 +322,11 @@ private fun buildImageRequest(
             headers.forEach { (key, value) ->
                 headerBuilder[key] = value
             }
-        }.build()).crossfade(true).build()
+        }.build()).let { builder ->
+            if (size != null) {
+                builder.size(size)
+            } else {
+                builder
+            }
+        }.crossfade(true).build()
 }

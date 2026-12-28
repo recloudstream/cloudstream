@@ -3,7 +3,6 @@ package com.lagradost.cloudstream3.ui.home
 import android.annotation.SuppressLint
 import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -188,6 +187,7 @@ import com.lagradost.cloudstream4.compose.VERTICAL_ASPECT_RATIO
 import com.lagradost.cloudstream4.compose.VERTICAL_POSTER_WIDTH
 import com.lagradost.cloudstream4.compose.WhiteButton
 import com.lagradost.cloudstream4.compose.WhiteFilterChip
+import com.lagradost.cloudstream4.compose.calculateImageSize
 import com.lagradost.cloudstream4.compose.fadedOutline
 import com.lagradost.cloudstream4.compose.focusOutline
 import com.lagradost.cloudstream4.compose.gradientEffect
@@ -202,8 +202,6 @@ import com.lagradost.cloudstream4.compose.whiteOutline
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.no_results_found
 import com.lagradost.cloudstream4.generated.resources.poster
-import com.lagradost.cloudstream4.generated.resources.poster_horizontal
-import com.lagradost.cloudstream4.generated.resources.star_filled
 import com.lagradost.cloudstream4.rememberAccountData
 import com.lagradost.cloudstream4.rememberAppSettings
 import com.lagradost.cloudstream4.rememberDatabase
@@ -985,8 +983,9 @@ object HomeScreen : Screen {
                                 }
                             }
                         },
+                    fallback = error,
                     error = error,
-                    model = response.imageRequest() ?: error,
+                    model = response.imageRequest(),
                     contentDescription = stringResource(R.string.poster_image),
                 )
 
@@ -1598,6 +1597,7 @@ object HomeScreen : Screen {
                     val isHorizontal =
                         LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
                     Box(contentAlignment = Alignment.BottomCenter) {
+                        val errorPainter = ColorPainter(Color.Transparent)
                         AsyncImage(
                             model = when {
                                 hero.isLoading -> {
@@ -1608,7 +1608,9 @@ object HomeScreen : Screen {
                                     /** We use backgroundImageRequest to avoid having a double poster */
                                     hero.response.backgroundImageRequest()
                                 }
-                            } ?: ColorPainter(Color.Transparent),
+                            },
+                            error = errorPainter,
+                            fallback = errorPainter,
                             contentDescription = hero.response.name,
                             contentScale = ContentScale.Crop,
                             clipToBounds = true,
@@ -1944,7 +1946,8 @@ object HomeScreen : Screen {
                                 null
                             } else {
                                 hero.response.backgroundImageRequest()
-                            } ?: ColorPainter(Color.Transparent),
+                            },
+                            fallback = ColorPainter(Color.Transparent),
                             /**
                              * Error is not desirable as it acts as transparent
                              * error = painterResource(R.drawable.poster),
@@ -1998,32 +2001,38 @@ object HomeScreen : Screen {
                                 .fillMaxWidth()
                         ) {
                             // var imageVisible by rememberSaveable { mutableStateOf(true) }
-                            AsyncImage(
-                                model = if (hero.isLoading) {
-                                    null
-                                } else {
-                                    hero.response.logoImageRequest()
-                                } ?: ColorPainter(Color.Transparent),
-                                alpha = if (imageVisible[hero.response.uuid] == true) {
-                                    1.0f
-                                } else {
-                                    0.0f
-                                },
-                                contentDescription = null,
-                                onError = {
-                                    imageVisible[hero.response.uuid] = false
-                                },
-                                onLoading = {
-                                    imageVisible[hero.response.uuid] = true
-                                },
-                                onSuccess = {
-                                    imageVisible[hero.response.uuid] = true
-                                },
-                                modifier = Modifier
-                                    .height(100.dp)
-                                    .widthIn(min = 100.dp, max = 200.dp),
-                                contentScale = ContentScale.Fit
-                            )
+                            val model = if (hero.isLoading) {
+                                null
+                            } else {
+                                hero.response.logoImageRequest()
+                            }
+
+                            if(model == null) {
+                                imageVisible[hero.response.uuid] = false
+                            } else {
+                                AsyncImage(
+                                    model = model,
+                                    alpha = if (imageVisible[hero.response.uuid] == true) {
+                                        1.0f
+                                    } else {
+                                        0.0f
+                                    },
+                                    contentDescription = null,
+                                    onError = {
+                                        imageVisible[hero.response.uuid] = false
+                                    },
+                                    onLoading = {
+                                        imageVisible[hero.response.uuid] = true
+                                    },
+                                    onSuccess = {
+                                        imageVisible[hero.response.uuid] = true
+                                    },
+                                    modifier = Modifier
+                                        .height(100.dp)
+                                        .widthIn(min = 100.dp, max = 200.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
                         }
                     }
                 }
@@ -2597,6 +2606,11 @@ object HomeScreen : Screen {
                     ) {
                         itemsIndexed(items, key = key) { _, t ->
                             val response = transform(t)
+                            val width = if (isHorizontal) {
+                                HORIZONTAL_POSTER_WIDTH
+                            } else {
+                                VERTICAL_POSTER_WIDTH
+                            }
                             SearchResponseItem(
                                 translation = ::translation,
                                 response = response,
@@ -2604,13 +2618,7 @@ object HomeScreen : Screen {
                                 showText = true,
                                 isHorizontal = isHorizontal,
                                 modifier = Modifier
-                                    .width(
-                                        if (isHorizontal) {
-                                            HORIZONTAL_POSTER_WIDTH
-                                        } else {
-                                            VERTICAL_POSTER_WIDTH
-                                        }
-                                    )
+                                    .width(width)
                                     .focusOutline(),
                                 bottomContent = response.watchEpisode?.let { watchEpisode ->
                                     {
@@ -2689,6 +2697,12 @@ object HomeScreen : Screen {
                     onAction(HomeAction.Expand(rowName))
                 }
             }
+            val width = if (isHorizontal) {
+                HORIZONTAL_POSTER_WIDTH
+            } else {
+                VERTICAL_POSTER_WIDTH
+            }
+            val imageSize = calculateImageSize(isHorizontal)
             val focusRequester = remember { FocusRequester() }
             val touchSlop = LocalViewConfiguration.current.touchSlop
             CompositionLocalProvider(LocalViewConfiguration provides (object :
@@ -2710,19 +2724,14 @@ object HomeScreen : Screen {
                         val response = transform(t)
                         val isFirstItem = index == 0
                         SearchResponseItem(
+                            imageSize = imageSize,
                             translation = ::translation,
                             response = response,
                             onAction = searchAction,
                             showText = true,
                             isHorizontal = isHorizontal,
                             modifier = Modifier
-                                .width(
-                                    if (isHorizontal) {
-                                        HORIZONTAL_POSTER_WIDTH
-                                    } else {
-                                        VERTICAL_POSTER_WIDTH
-                                    }
-                                )
+                                .width(width)
                                 .focusOutline()
                                 .let { modifier ->
                                     if (isFirstItem) {
@@ -2771,6 +2780,12 @@ object HomeScreen : Screen {
             }
         }
 
+        val width = if (isHorizontal) {
+            HORIZONTAL_POSTER_WIDTH
+        } else {
+            VERTICAL_POSTER_WIDTH
+        }
+        val imageSize = calculateImageSize(isHorizontal)
         val pxValue = with(LocalDensity.current) { MaterialTheme.padding.medium.toPx() }
         val newBringIntoViewSpec = remember(pxValue) { LeftAlignedFocusFollower(pxValue) }
         CompositionLocalProvider(LocalBringIntoViewSpec provides newBringIntoViewSpec) {
@@ -2826,6 +2841,7 @@ object HomeScreen : Screen {
                             val isFirstItem = 0 == index
                             var isFocused by remember { mutableStateOf(false) }
                             SearchResponseItem(
+                                imageSize = imageSize,
                                 translation = ::translation,
                                 response = response,
                                 onAction = searchAction,
@@ -2834,11 +2850,7 @@ object HomeScreen : Screen {
                                 isHorizontal = isHorizontal,
                                 modifier = Modifier
                                     .width(
-                                        if (isHorizontal) {
-                                            HORIZONTAL_POSTER_WIDTH
-                                        } else {
-                                            VERTICAL_POSTER_WIDTH
-                                        } + if (isFocused) {
+                                        width + if (isFocused) {
                                             FOCUS_EXTRA_WIDTH
                                         } else {
                                             0.dp
@@ -2876,16 +2888,18 @@ object HomeScreen : Screen {
                         }
                     }
 
-                    val overlayResponse : ImmutableSearchResponse? = lastFocusIndex.intValue.let(items::getOrNull)?.let(transform)
+                    val overlayResponse: ImmutableSearchResponse? =
+                        lastFocusIndex.intValue.let(items::getOrNull)?.let(transform)
                     if ((hasFocus || isPreview) && overlayResponse != null) {
-                        val settings = LocalItemConfiguration.current
+                        //val settings = LocalItemConfiguration.current
                         Row {
                             Spacer(modifier = Modifier.width(MaterialTheme.padding.medium))
                             Column {
                                 SearchResponseItem(
                                     translation = ::translation,
-                                    customImage = {
-                                        val error = BitmapPainter(
+                                    imageSize = imageSize,
+                                    /*customImage = {
+                                        val errorPainter = BitmapPainter(
                                             if (isHorizontal) {
                                                 settings.horizontalFallbackPoster
                                             } else {
@@ -2895,13 +2909,14 @@ object HomeScreen : Screen {
                                         Crossfade(targetState = overlayResponse) { target ->
                                             AsyncImage(
                                                 contentScale = ContentScale.Crop,
-                                                model = target.imageRequest() ?: error,
+                                                model = target.imageRequest(imageSize),
                                                 contentDescription = target.name,
-                                                error =error,
+                                                error = errorPainter,
+                                                fallback = errorPainter,
                                                 modifier = Modifier.fillMaxSize()
                                             )
                                         }
-                                    },
+                                    },*/
                                     response = overlayResponse,
                                     onAction = searchAction,
                                     innerModifier = Modifier.whiteOutline(hasFocus = true),
