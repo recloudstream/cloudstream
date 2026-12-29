@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.res.Configuration
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -71,6 +73,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -93,6 +96,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.painter.Painter
@@ -502,7 +506,7 @@ object AndroidRepository : PlatformRepository {
     init {
         MainActivity.afterPluginsLoadedEvent += { forceReload ->
             waitForLoad.trySend(Unit)
-            if(forceReload) {
+            if (forceReload) {
                 reloadHomepage.trySend(Unit)
             }
         }
@@ -1574,7 +1578,7 @@ object HomeScreen : Screen {
         val pagerState = rememberPagerState(initialPage = 0) { row.sorted.size }
 
         /** Preload prev and next */
-        LaunchedEffect(pagerState.currentPage) {
+        SideEffect(pagerState.currentPage) {
             for (index in pagerState.currentPage - 1..pagerState.currentPage + 1) {
                 val uuid = row.sorted.getOrNull(index) ?: continue
                 onAction(HomeAction.SelectHero(uuid))
@@ -1908,7 +1912,7 @@ object HomeScreen : Screen {
         val pagerState = rememberPagerState(initialPage = 0) { row.sorted.size }
 
         /** Preload prev and next */
-        LaunchedEffect(pagerState.currentPage) {
+        SideEffect(pagerState.currentPage) {
             for (index in pagerState.currentPage - 1..pagerState.currentPage + 1) {
                 val uuid = row.sorted.getOrNull(index) ?: continue
                 onAction(HomeAction.SelectHero(uuid))
@@ -2220,16 +2224,40 @@ object HomeScreen : Screen {
             }
         }
 
-        HorizontalTab(
-            pagerState = pagerState,
-            size = filteredItems.size,
-            name = {
-                stringResource(bookmarkString(filteredItems[it]))
-            },
-            containerColor = Color.Transparent,
-            edgePadding = MaterialTheme.padding.medium,
-            fillWidth = false
-        )
+        val rowExpanded = rememberSaveable { mutableStateOf(false) }
+
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusOutline()
+                .clickable {
+                    rowExpanded.value = true
+                }
+                .padding(
+                    top = MaterialTheme.padding.extraSmall,
+                    bottom = MaterialTheme.padding.extraSmall,
+                    end = MaterialTheme.padding.medium
+                )) {
+            HorizontalTab(
+                modifier = Modifier.weight(1.0f),
+                pagerState = pagerState,
+                size = filteredItems.size,
+                name = {
+                    stringResource(bookmarkString(filteredItems[it]))
+                },
+                containerColor = Color.Transparent,
+                edgePadding = MaterialTheme.padding.medium,
+                fillWidth = false,
+            )
+            Spacer(Modifier.width(MaterialTheme.padding.small))
+            Icon(
+                painter = painterResource(R.drawable.chevron_right),
+                contentDescription = stringResource(R.string.home_more_info)
+            )
+        }
+
         val focusedInternalId =
             filteredItems.getOrNull(pagerState.currentPage) ?: filteredItems.last()
 
@@ -2266,14 +2294,26 @@ object HomeScreen : Screen {
             rememberLazyListState()
         )
 
-        PhoneResumeRow(
-            showTitle = false,
-            listState = rows[activeInternalId],
-            title =
-                stringResource(bookmarkString(activeInternalId)),
-            row = data.internalData,
-            onAction = onAction,
-        )
+        key(activeInternalId) {
+            val alpha = remember { Animatable(0f) }
+            LaunchedEffect(Unit) {
+                alpha.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween()
+                )
+            }
+            Box(modifier = Modifier.graphicsLayer { this.alpha = alpha.value }) {
+                PhoneResumeRow(
+                    showTitle = false,
+                    listState = rows[activeInternalId],
+                    title =
+                        stringResource(bookmarkString(activeInternalId)),
+                    row = data.internalData,
+                    onAction = onAction,
+                    rowExpanded = rowExpanded,
+                )
+            }
+        }
     }
 
     //@OptIn(ExperimentalFoundationApi::class)
@@ -2303,10 +2343,9 @@ object HomeScreen : Screen {
             val filteredItems = data.state.visibleOrder
 
             val focusedInternalId = filteredItems.getOrNull(focusedIndex) ?: filteredItems.last()
-            LaunchedEffect(focusedInternalId) {
+            SideEffect(focusedInternalId) {
                 onAction(HomeAction.SetBookmarkSet(persistentSetOf(focusedInternalId)))
             }
-
 
             //CompositionLocalProvider(LocalBringIntoViewSpec provides newBringIntoViewSpec) {
             val defaultFocusRequester = remember { FocusRequester() }
@@ -2446,9 +2485,11 @@ object HomeScreen : Screen {
         showTitle: Boolean,
         row: SearchableData<Int, ImmutableSearchResponse>,
         listState: LazyListState = rememberLazyListState(),
-        onAction: (HomeAction) -> Unit
+        onAction: (HomeAction) -> Unit,
+        rowExpanded: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
     ) {
         PhoneRow(
+            rowExpanded = rowExpanded,
             rowName = title,
             isExpandable = true,
             isHorizontal = false,
@@ -2483,9 +2524,11 @@ object HomeScreen : Screen {
     @Composable
     fun PhoneSearchRow(
         row: ImmutableHomePageList,
+        rowExpanded: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
         onAction: (HomeAction) -> Unit,
     ) {
         PhoneRow(
+            rowExpanded = rowExpanded,
             rowName = row.name,
             isExpandable = true,
             isHorizontal = row.isHorizontalImages,
@@ -2503,6 +2546,7 @@ object HomeScreen : Screen {
     fun <T, V : Any> PhoneRow(
         rowName: String,
         isExpandable: Boolean,
+        rowExpanded: MutableState<Boolean>,
         isHorizontal: Boolean,
         isLoading: Boolean,
         showTitle: Boolean,
@@ -2518,7 +2562,7 @@ object HomeScreen : Screen {
             }
         }
 
-        var rowExpanded by rememberSaveable { mutableStateOf(false) }
+        var rowExpanded by rowExpanded
         val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
 
         if (rowExpanded) {
@@ -2531,7 +2575,7 @@ object HomeScreen : Screen {
                     totalItems > 0 && lastVisibleIndex >= totalItems - 5
                 }
             }
-            LaunchedEffect(shouldLoadMore.value) {
+            SideEffect(shouldLoadMore.value) {
                 if (shouldLoadMore.value && !isLoading && isExpandable) {
                     onAction(HomeAction.Expand(rowName))
                 }
@@ -2686,7 +2730,7 @@ object HomeScreen : Screen {
                     totalItems > 0 && lastVisibleIndex >= totalItems - 5
                 }
             }
-            LaunchedEffect(shouldLoadMore.value) {
+            SideEffect(shouldLoadMore.value) {
                 if (shouldLoadMore.value && !isLoading && isExpandable) {
                     onAction(HomeAction.Expand(rowName))
                 }
@@ -2803,7 +2847,7 @@ object HomeScreen : Screen {
                         }
                     }
 
-                    LaunchedEffect(shouldLoadMore.value) {
+                    SideEffect(shouldLoadMore.value) {
                         if (shouldLoadMore.value && !isLoading && isExpandable) {
                             onAction(HomeAction.Expand(rowName))
                         }
@@ -3327,7 +3371,7 @@ object HomeScreen : Screen {
                 LazyColumn {
                     item {
                         val textState = rememberTextFieldState()
-                        LaunchedEffect(textState.text) {
+                        SideEffect(textState.text) {
                             onAction(HomeAction.SearchApi(textState.text.toString()))
                         }
                         SettingsFragmentScreen.SettingsSearch(textState)

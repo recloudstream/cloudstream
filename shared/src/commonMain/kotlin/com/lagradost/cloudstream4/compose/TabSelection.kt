@@ -32,13 +32,14 @@ fun HorizontalTab(
     size: Int,
     name: @Composable (Int) -> String,
     containerColor: Color,
+    modifier: Modifier = Modifier,
     edgePadding: Dp = 0.dp,
     fillWidth: Boolean = true,
 ) {
     require(size > 0)
     val currentPage = pagerState.currentPage.coerceIn(0, size - 1)
 
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier = modifier) {
         val tabWidth =
             if (size > 0 && fillWidth) {
                 (maxWidth - edgePadding * 2.0f) / size
