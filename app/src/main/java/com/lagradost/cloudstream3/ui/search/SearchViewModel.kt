@@ -67,8 +67,11 @@ class SearchViewModel : ViewModel() {
     private var currentSearchIndex = 0
     private var onGoingSearch: Job? = null
 
-    fun reloadRepos() {
+    /** @return true if the sources are not the ones from before */
+    fun reloadRepos(): Boolean {
+        val before = repos.map { it.name }
         repos = apis.withLock { apis.map { APIRepository(it) } }
+        return repos.map { it.name } != before
     }
 
     fun searchAndCancel(
