@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -52,6 +53,8 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -89,6 +92,7 @@ import com.mihon.material.padding
 import com.mihon.presentation.settings.widget.SwitchPreferenceWidget
 import com.mihon.presentation.settings.widget.TextPreferenceWidget
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.flow.first
 
 @PreviewLightDark
 @Composable
@@ -552,12 +556,28 @@ object AccountScreen {
 
     @Composable
     fun PinTextField(value: String, onValueChange: (String) -> Unit) {
+        val focusRequester = remember { FocusRequester() }
+        val keyboardController = LocalSoftwareKeyboardController.current
+        val windowInfo = LocalWindowInfo.current
+
+        LaunchedEffect(windowInfo) {
+            // Wait for the AlertDialog window to gain focus so show() isn't ignored by the IME.
+            snapshotFlow { windowInfo.isWindowFocused }.first { it }
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
+
         BlackTextField(
-            value = value, keyboardOptions = KeyboardOptions.Default.copy(
+            modifier = Modifier.focusRequester(focusRequester),
+            value = value,
+            keyboardOptions = KeyboardOptions.Default.copy(
                 imeAction = ImeAction.Done,
                 autoCorrectEnabled = false,
                 keyboardType = KeyboardType.NumberPassword,
-            ), placeHolder = stringResource(R.string.pin), onValueChange = onValueChange
+                showKeyboardOnFocus = true,
+            ),
+            placeHolder = stringResource(R.string.pin),
+            onValueChange = onValueChange
         )
     }
 
