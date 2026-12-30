@@ -276,7 +276,7 @@ data class FilterMainPageAPI(
     override fun invoke(api: ImmutableAPI): Boolean = api.hasMainPage &&
             query(api) &&
             /** Filter by type */
-            (if (api.supportedTypes.isEmpty()) {
+            (api.isPinned || if (api.supportedTypes.isEmpty()) {
                 /**
                  * This is a strange edge-case, but if no tv-types are recognized they
                  * automatically should be treated as "Other" to avoid always filtering them
