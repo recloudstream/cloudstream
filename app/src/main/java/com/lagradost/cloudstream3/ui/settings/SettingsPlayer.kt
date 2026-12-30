@@ -9,6 +9,7 @@ import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.actions.VideoClickActionHolder
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.ui.BasePreferenceFragmentCompat
+import com.lagradost.cloudstream3.ui.player.TrackLanguageOrder
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityProfileDialog
 import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
 import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
@@ -245,6 +246,21 @@ class SettingsPlayer : BasePreferenceFragmentCompat() {
         getPref(R.string.subtitle_settings_chromecast_key)?.setOnPreferenceClickListener {
             ChromecastSubtitlesFragment.push(activity, false)
             return@setOnPreferenceClickListener true
+        }
+
+        findPreference<androidx.preference.Preference>("audio_language_order")?.setOnPreferenceClickListener {
+            activity?.editLanguageOrder(TrackLanguageOrder.Audio)
+            true
+        }
+
+        findPreference<androidx.preference.Preference>("subtitle_language_order")?.setOnPreferenceClickListener {
+            activity?.editLanguageOrder(TrackLanguageOrder.Subtitles)
+            true
+        }
+
+        findPreference<androidx.preference.Preference>("playback_options")?.setOnPreferenceClickListener {
+            activity?.editPlaybackPreferences()
+            true
         }
 
         getPref(R.string.player_source_priority_key)?.setOnPreferenceClickListener {
