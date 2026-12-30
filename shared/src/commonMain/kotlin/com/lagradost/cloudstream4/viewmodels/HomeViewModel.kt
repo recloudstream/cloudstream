@@ -145,6 +145,7 @@ data class HomeState(
     val activeApiUrl: String? = null,
     val isLoading: Boolean = true,
     val error: Throwable? = null,
+    val errorDialog: Throwable? = null,
     val bookmarksActive: PersistentSet<Int> = persistentSetOf(),
     /** account -> Item id -> response */
     val bookmarks: PersistentMap<Int, SearchableDataState<Int, ImmutableSearchResponse, ImmutableBookmarkSet>> = persistentMapOf(),
@@ -408,7 +409,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
             }
 
             DismissDialog -> {
-                updateState { copy(selectAPIDialog = null, error = null, popup = null) }
+                updateState { copy(selectAPIDialog = null, errorDialog = null, popup = null) }
             }
 
             Reload -> {
@@ -659,7 +660,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
                 try {
                     repository.reloadHomepage.receive()
                     onAction(Reload)
-                } catch (_ : Throwable) {
+                } catch (_: Throwable) {
                     break
                 }
             }
@@ -791,7 +792,8 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
             updateState {
                 copy(hero = hero.updating(uuid) {
                     copy(
-                        error = error, isLoading = false,
+                        error = error,
+                        isLoading = false,
                         /** hasLoaded = true is not strictly true, but prevents glitchy loading */
                         hasLoaded = true
                     )
@@ -816,6 +818,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
                 activeApiUrl = null,
                 isLoading = false,
                 error = null,
+                errorDialog = null,
                 rows = rows.clearing(),
                 hero = hero.clearing(),
             )
@@ -831,6 +834,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
                 activeApiUrl = null,
                 isLoading = true,
                 error = null,
+                errorDialog = null,
                 rows = rows.clearing()
             )
         }
@@ -877,7 +881,11 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
                 return@launch
             }
             updateState {
-                copy(error = error, isLoading = false)
+                copy(
+                    error = error,
+                    errorDialog = error,
+                    isLoading = false
+                )
             }
         }.onSuccess { items ->
             // For the first page we actually define how they should be rendered
@@ -925,6 +933,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
                     rowsRemoved = removedRows,
                     isLoading = false,
                     error = null,
+                    errorDialog = null,
                     rows = rows.setTo(orderedResponses),
                     hero = hero.setTo(items)
                 )
@@ -976,7 +985,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
             // If page > 1 then we only append to the end
             updateState {
                 if (activeApi != apiName) return@updateState this // Sanity check
-                copy(isLoading = false, error = null, rows = rows.setTo(rows.data.mutate { edit ->
+                copy(isLoading = false, error = null, errorDialog = null, rows = rows.setTo(rows.data.mutate { edit ->
                     var containsTheRequest = false
                     response.forEach { list ->
                         list?.items?.forEach { item ->
@@ -1015,10 +1024,12 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
     }
 
     fun showNoApi(apiName: String) = updateState {
+        val error = ErrorLoadingException("API $apiName not loaded")
         copy(
             activeApi = apiName,
             isLoading = false,
-            error = ErrorLoadingException("API $apiName not loaded")
+            error = error,
+            errorDialog = error
         )
     }
 }

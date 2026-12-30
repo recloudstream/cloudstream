@@ -1384,9 +1384,9 @@ object HomeScreen : Screen {
                     fabExpanded.value = false
                 })
 
-                if (state.error != null) {
+                if (state.errorDialog != null) {
                     val error =
-                        state.error?.let { throwAbleToResource<Nothing>(it) } as? Resource.Failure
+                        state.errorDialog?.let { throwAbleToResource<Nothing>(it) } as? Resource.Failure
 
                     AlertDialog(
                         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -3214,23 +3214,23 @@ object HomeScreen : Screen {
                 end = MaterialTheme.padding.extraSmall
             )
         ) {
-            val state = rememberTextFieldState()
+            val textFieldState = rememberTextFieldState()
 
             SettingsFragmentScreen.SettingsSearch(
                 placeHolder = if (api != null) {
                     stringResource(R.string.search_hint_site, api)
                 } else {
                     stringResource(R.string.search_hint)
-                }, textFieldState = state, onKeyboardAction = { default ->
+                }, textFieldState = textFieldState, onKeyboardAction = { default ->
                     if (api != null) {
                         QuickSearchFragment.pushSearch(
                             activity = activity,
-                            autoSearch = state.text.toString(),
+                            autoSearch = textFieldState.text.toString(),
                             providers = arrayOf(api)
                         )
                     } else {
                         QuickSearchFragment.pushSearch(
-                            activity = activity, autoSearch = state.text.toString()
+                            activity = activity, autoSearch = textFieldState.text.toString()
                         )
                     }
                     default()
@@ -3238,8 +3238,26 @@ object HomeScreen : Screen {
                 trailingIcon = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
                     ) {
+                        /**
+                         * We show the reload button
+                         * only if the provider gave an error
+                         * as then the user has the option to reload
+                         * if they dismissed the reload dialog.
+                         *
+                         * The reason why we keep this hidden otherwise is because
+                         * of UI Bloat, where we have too many icons.
+                         * */
+                        if(state.error != null) {
+                            FocusIconButton(onClick = {
+                                onAction(HomeAction.Reload)
+                            }, transparent = false) {
+                                Icon(
+                                    painter = painterResource(R.drawable.refresh),
+                                    contentDescription = stringResource(R.string.reload_provider),
+                                )
+                            }
+                        }
                         FocusIconButton(onClick = {
                             editMenu = true
                         }, transparent = false) {
@@ -3248,8 +3266,9 @@ object HomeScreen : Screen {
                                 contentDescription = stringResource(R.string.edit),
                             )
                         }
+                        Spacer(Modifier.width(MaterialTheme.padding.small))
                         AccountPin(35.dp)
-                        Spacer(Modifier.width(MaterialTheme.padding.extraSmall))
+                        Spacer(Modifier.width(MaterialTheme.padding.extraSmall+MaterialTheme.padding.small))
                     }
                 })
             /*
@@ -3355,6 +3374,26 @@ object HomeScreen : Screen {
                     painter = painterResource(R.drawable.page_info),
                     contentDescription = stringResource(R.string.edit),
                 )
+            }
+
+            /**
+             * We show the reload button
+             * only if the provider gave an error
+             * as then the user has the option to reload
+             * if they dismissed the reload dialog.
+             *
+             * The reason why we keep this hidden otherwise is because
+             * of UI Bloat, where we have too many icons.
+             * */
+            if(state.error != null) {
+                FocusIconButton(onClick = {
+                    onAction(HomeAction.Reload)
+                }, transparent = true) {
+                    Icon(
+                        painter = painterResource(R.drawable.refresh),
+                        contentDescription = stringResource(R.string.reload_provider),
+                    )
+                }
             }
 
             FocusButton(
