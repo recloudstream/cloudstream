@@ -122,6 +122,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
 import com.lagradost.cloudstream3.APIHolder.unixTimeMS
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKey
@@ -144,6 +145,7 @@ import com.lagradost.cloudstream3.ui.WatchType
 import com.lagradost.cloudstream3.ui.download.DOWNLOAD_ACTION_PLAY_FILE
 import com.lagradost.cloudstream3.ui.download.DownloadButtonSetup.handleDownloadClick
 import com.lagradost.cloudstream3.ui.download.DownloadClickEvent
+import com.lagradost.cloudstream3.ui.home.AndroidRepository.noPluginsFound
 import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
 import com.lagradost.cloudstream3.ui.result.START_ACTION_RESUME_LATEST
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen
@@ -503,16 +505,21 @@ object AndroidRepository : PlatformRepository {
         capacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
 
+    val noPluginsFound = mutableStateOf(false)
+
     init {
         MainActivity.afterPluginsLoadedEvent += { forceReload ->
             waitForLoad.trySend(Unit)
             if (forceReload) {
                 reloadHomepage.trySend(Unit)
             }
+            noPluginsFound.value = APIHolder.apis.isEmpty()
         }
         MainActivity.mainPluginsLoadedEvent += {
             waitForLoad.trySend(Unit)
+            noPluginsFound.value = APIHolder.apis.isEmpty()
         }
+        noPluginsFound.value = APIHolder.apis.isEmpty()
     }
 
     override suspend fun getApi(name: String): MainAPI? {
@@ -1428,6 +1435,30 @@ object HomeScreen : Screen {
                             PhoneHeader(state, onAction = onAction)
                         } else {
                             TvHeader(state, onAction = onAction)
+                        }
+                    }
+                    item("empty state") {
+                        /** To help onboard people, we display an extra message if we have a blank screen */
+                        if (
+                            !state.isLoading
+                            && state.activeApi == null
+                            && state.continueWatching[state.accountIndex]?.data.isNullOrEmpty()
+                            && state.bookmarks[state.accountIndex]?.data.isNullOrEmpty()
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (noPluginsFound.value) {
+                                        R.string.blank_repo_message
+                                    } else {
+                                        R.string.no_provider_selected
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .secondaryItemAlpha()
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                     item("hero") {
