@@ -16,6 +16,8 @@ import androidx.compose.ui.res.stringResource
 import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.actions.VideoClickActionHolder
+import com.lagradost.cloudstream3.ui.APIRepository
+import com.lagradost.cloudstream3.ui.player.RepoLinkGenerator
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityProfileDialog
 import com.lagradost.cloudstream3.ui.settings.SettingsFragment.Companion.getFolderSize
 import com.lagradost.cloudstream3.ui.subtitles.ChromecastSubtitlesFragment
@@ -395,6 +397,15 @@ object SettingsPlayerScreen : SearchableSettings {
                         ).toMap()
                     ),
 
+                    Preference.PreferenceItem.ListPreference(
+                        preference = settings.player.homepageCacheMinutes,
+                        title = stringResource(R.string.cache_time_settings),
+                        icon = painterResource(R.drawable.ic_baseline_clock_24),
+                        entries = integerArrayResource(R.array.cache_time_values).zip(
+                            stringArrayResource(R.array.cache_time_names)
+                        ).toMap()
+                    ),
+
                     Preference.PreferenceItem.TextPreference(
                         icon = painterResource(R.drawable.ic_baseline_delete_outline_24),
                         title = stringResource(R.string.video_buffer_clear_settings),
@@ -402,6 +413,10 @@ object SettingsPlayerScreen : SearchableSettings {
                         onClick = {
                             ioSafe {
                                 cacheDir.deleteRecursively()
+                                APIRepository.clearCache()
+                                synchronized(RepoLinkGenerator.cache) {
+                                    RepoLinkGenerator.cache.clear()
+                                }
                                 cacheCleared += 1
                             }
                         })

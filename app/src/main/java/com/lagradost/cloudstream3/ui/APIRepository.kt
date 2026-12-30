@@ -17,12 +17,15 @@ import com.lagradost.cloudstream3.mvvm.Resource
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.safeApiCall
 import com.lagradost.cloudstream3.newSearchResponseList
+import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.utils.Coroutines.atomicListOf
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream4.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.Serializable
 
 class APIRepository(val api: MainAPI) {
     companion object {
@@ -55,19 +58,51 @@ class APIRepository(val api: MainAPI) {
             val hash: Pair<String, String>
         )
 
+        @Serializable
+        data class SavedHomePageResponse(
+            val unixTime: Long,
+            val response: List<HomePageResponse?>,
+        )
+
         private val cache = atomicListOf<SavedLoadResponse>()
-
-        init {
-            afterPluginsLoadedEvent += { forceReload ->
-                if (forceReload) cache.clear()
-            }
-        }
-
         private var cacheIndex: Int = 0
         const val CACHE_SIZE = 20
 
+        const val HOME_CACHE_SIZE = 20
+        const val HOME_CACHE_FOLDER = "home_cache"
+        private val homeCache = object : LinkedHashMap<String, SavedHomePageResponse>(HOME_CACHE_SIZE, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, SavedHomePageResponse>?) =
+                size > HOME_CACHE_SIZE
+        }
+
+        init {
+            afterPluginsLoadedEvent += { forceReload ->
+                if (forceReload) clearCache()
+            }
+        }
+
         fun getTimeout(desired: Long?): Long {
             return (desired ?: DEFAULT_TIMEOUT).coerceIn(MIN_TIMEOUT, MAX_TIMEOUT)
+        }
+
+        fun clearCache(apiName: String? = null) {
+            if (apiName == null) {
+                cache.clear()
+                synchronized(homeCache) { homeCache.clear() }
+                CloudStreamApp.removeKeys(HOME_CACHE_FOLDER)
+            } else {
+                val prefix = "$apiName/"
+                synchronized(homeCache) { homeCache.keys.removeAll { it.startsWith(prefix) } }
+                CloudStreamApp.removeKeys("$HOME_CACHE_FOLDER/$apiName")
+            }
+        }
+
+        fun getEffectiveHomepageCacheTtl(maxHomepageCacheTimeMs: Long?): Long {
+            val userTtl = CloudStreamApp.context
+                ?.let { AppSettings(it).player.homepageCacheMinutes.get() * 60L }
+                ?.coerceAtLeast(0L) ?: 0L
+            val providerMax = maxHomepageCacheTimeMs?.div(1000L) ?: return userTtl
+            return minOf(userTtl, providerMax).coerceAtLeast(0L)
         }
     }
 
@@ -150,12 +185,36 @@ class APIRepository(val api: MainAPI) {
         delay(delta)
     }
 
-    suspend fun getMainPage(page: Int, nameIndex: Int? = null): Resource<List<HomePageResponse?>> {
+    fun getCachedMainPage(page: Int, nameIndex: Int? = null): List<HomePageResponse?>? =
+        getCachedMainPage(page, nameIndex, getEffectiveHomepageCacheTtl(api.maxHomepageCacheTime))
+
+    private fun getCachedMainPage(page: Int, nameIndex: Int?, cacheTtl: Long): List<HomePageResponse?>? {
+        if (cacheTtl <= 0L) return null
+        val entryKey = "${page}_${nameIndex}"
+        val ramKey = "${api.name}/$entryKey"
+        synchronized(homeCache) {
+            homeCache[ramKey]?.takeIf { unixTime - it.unixTime < cacheTtl }?.response
+        }?.let { return it }
+
+        val cachedOnDisk = CloudStreamApp.getKey<SavedHomePageResponse>("$HOME_CACHE_FOLDER/${api.name}", entryKey)
+        if (cachedOnDisk != null && unixTime - cachedOnDisk.unixTime < cacheTtl) {
+            synchronized(homeCache) { homeCache[ramKey] = cachedOnDisk }
+            return cachedOnDisk.response
+        }
+        return null
+    }
+
+    suspend fun getMainPage(page: Int, nameIndex: Int? = null, forceReload: Boolean = false): Resource<List<HomePageResponse?>> {
+        val cacheTtl = getEffectiveHomepageCacheTtl(api.maxHomepageCacheTime)
+        if (!forceReload) {
+            getCachedMainPage(page, nameIndex, cacheTtl)?.let { return Resource.Success(it) }
+        }
+
         return safeApiCall {
             withTimeout(getTimeout(api.getMainPageTimeoutMs)) {
                 api.lastHomepageRequest = unixTimeMS
 
-                nameIndex?.let { api.mainPage.getOrNull(it) }?.let { data ->
+                val res = nameIndex?.let { api.mainPage.getOrNull(it) }?.let { data ->
                     listOf(
                         api.getMainPage(
                             page,
@@ -188,6 +247,15 @@ class APIRepository(val api: MainAPI) {
                         }
                     }
                 }
+
+                if (cacheTtl > 0L && res.isNotEmpty()) {
+                    val entryKey = "${page}_${nameIndex}"
+                    val entry = SavedHomePageResponse(unixTime, res)
+                    synchronized(homeCache) { homeCache["${api.name}/$entryKey"] = entry }
+                    CloudStreamApp.setKey("$HOME_CACHE_FOLDER/${api.name}", entryKey, entry)
+                }
+
+                res
             }
         }
     }

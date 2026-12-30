@@ -211,11 +211,11 @@ class HomeViewModel : ViewModel() {
 
     private var onGoingLoad: Job? = null
     private var isCurrentlyLoadingName: String? = null
-    private fun loadAndCancel(api: MainAPI) {
+    private fun loadAndCancel(api: MainAPI, forceReload: Boolean = false) {
         //println("loaded ${api.name}")
         onGoingLoad?.cancel()
         isCurrentlyLoadingName = api.name
-        onGoingLoad = load(api)
+        onGoingLoad = load(api, forceReload)
     }
 
     data class ExpandableHomepageList(
@@ -226,7 +226,7 @@ class HomeViewModel : ViewModel() {
 
     private val expandable: MutableMap<String, ExpandableHomepageList> = mutableMapOf()
     private val _page =
-        MutableLiveData<Resource<Map<String, ExpandableHomepageList>>>(Resource.Loading())
+        MutableLiveData<Resource<Map<String, ExpandableHomepageList>>>()
     val page: LiveData<Resource<Map<String, ExpandableHomepageList>>> = _page
 
     val lock: MutableSet<String> = mutableSetOf()
@@ -316,29 +316,35 @@ class HomeViewModel : ViewModel() {
         }
     }
 
-    private fun load(api: MainAPI): Job = ioSafe {
-        repo = //if (api != null) {
-            APIRepository(api)
-        //} else {
-        //    autoloadRepo()
-        //}
+    private fun postNoPreview() {
+        _preview.postValue(Resource.Failure(false, "No homepage responses"))
+    }
 
-        _apiName.postValue(repo?.name)
+    private fun load(api: MainAPI, forceReload: Boolean = false): Job = ioSafe {
+        val repository = APIRepository(api)
+        repo = repository
+
+        _apiName.postValue(repository.name)
         _randomItems.postValue(listOf())
+        _preview.postValue(Resource.Loading())
+        previewResponses.clear()
+        previewResponsesAdded.clear()
+        currentShuffledList = emptyList()
+        addJob?.cancel()
 
-        if (repo?.hasMainPage != true) {
+        if (!repository.hasMainPage) {
             _page.postValue(Resource.Success(emptyMap()))
             _preview.postValue(Resource.Failure(false, "No homepage"))
             return@ioSafe
         }
 
+        val data = (if (!forceReload) repository.getCachedMainPage(1, null)?.let { Resource.Success(it) } else null)
+            ?: run {
+                _page.postValue(Resource.Loading())
+                repository.getMainPage(1, null, forceReload)
+            }
 
-        _page.postValue(Resource.Loading())
-        _preview.postValue(Resource.Loading())
-        // cancel the current preview expand as that is no longer relevant
-        addJob?.cancel()
-
-        when (val data = repo?.getMainPage(1, null)) {
+        when (data) {
             is Resource.Success -> {
                 try {
                     expandable.clear()
@@ -357,24 +363,23 @@ class HomeViewModel : ViewModel() {
                         }
                     }
 
-                    val items = data.value.mapNotNull { it?.items }.flatten()
+                    _page.postValue(Resource.Success(expandable.toMap()))
 
+                    val randomItems = data.value.asSequence()
+                        .filterNotNull()
+                        .flatMap { it.items }
+                        .flatMap { it.list }
+                        .distinctBy { it.url }
+                        .toList()
+                        .shuffled()
+                        .let { context?.filterSearchResultByFilmQuality(it) ?: it }
 
-                    previewResponses.clear()
-                    previewResponsesAdded.clear()
+                    if (randomItems.isNotEmpty()) {
+                        _randomItems.postValue(randomItems)
+                        currentShuffledList = randomItems
 
-                    //val home = data.value
-                    if (items.isNotEmpty()) {
-                        val currentList =
-                            items.shuffled().filter { it.list.isNotEmpty() }
-                                .flatMap { it.list }
-                                .distinctBy { it.url }.toList()
-
-                        if (currentList.isNotEmpty()) {
-                            val randomItems =
-                                context?.filterSearchResultByFilmQuality(currentList.shuffled())
-                                    ?: currentList.shuffled()
-
+                        addJob?.cancel()
+                        addJob = ioSafe {
                             updatePreviewResponses(
                                 previewResponses,
                                 previewResponsesAdded,
@@ -382,32 +387,29 @@ class HomeViewModel : ViewModel() {
                                 3
                             )
 
-                            _randomItems.postValue(randomItems)
-                            currentShuffledList = randomItems
+                            if (previewResponses.isEmpty()) {
+                                postNoPreview()
+                            } else {
+                                _preview.postValue(
+                                    Resource.Success(
+                                        (previewResponsesAdded.size < currentShuffledList.size) to previewResponses.toList()
+                                    )
+                                )
+                            }
                         }
-                    }
-                    if (previewResponses.isEmpty()) {
-                        _preview.postValue(
-                            Resource.Failure(
-                                false,
-                                "No homepage responses"
-                            )
-                        )
                     } else {
-                        _preview.postValue(Resource.Success((previewResponsesAdded.size < currentShuffledList.size) to previewResponses))
+                        postNoPreview()
                     }
-                    _page.postValue(Resource.Success(expandable))
                 } catch (e: Exception) {
                     _randomItems.postValue(emptyList())
+                    postNoPreview()
                     logError(e)
                 }
             }
 
             is Resource.Failure -> {
-                @Suppress("UNNECESSARY_NOT_NULL_ASSERTION")
-                _page.postValue(data!!)
-                @Suppress("UNNECESSARY_NOT_NULL_ASSERTION")
-                _preview.postValue(data!!)
+                _page.postValue(data)
+                _preview.postValue(data)
             }
 
             else -> Unit
@@ -500,7 +502,7 @@ class HomeViewModel : ViewModel() {
     // only save the key if it is from UI, as we don't want internal functions changing the setting
     fun loadAndCancel(
         preferredApiName: String?,
-        forceReload: Boolean = true,
+        forceReload: Boolean = false,
         fromUI: Boolean = false
     ) =
         ioSafe {
@@ -511,32 +513,39 @@ class HomeViewModel : ViewModel() {
             val currentPage = page.value
 
             // if we don't need to reload and we have a valid homepage or currently loading the same thing then return
-            val currentLoading = isCurrentlyLoadingName
-            if (!forceReload && (currentPage is Resource.Success && currentPage.value.isNotEmpty() || (currentLoading != null && currentLoading == preferredApiName))) {
+            val alreadyLoaded = _apiName.value == preferredApiName &&
+                currentPage is Resource.Success &&
+                currentPage.value.isNotEmpty()
+            val alreadyLoading = isCurrentlyLoadingName != null && isCurrentlyLoadingName == preferredApiName
+            if (!forceReload && (alreadyLoaded || alreadyLoading)) {
                 return@ioSafe
+            }
+
+            if (forceReload && preferredApiName != null) {
+                APIRepository.clearCache(preferredApiName)
             }
 
             val api = getApiFromNameNull(preferredApiName)
             if (preferredApiName == noneApi.name) {
                 // just set to random
                 if (fromUI) DataStoreHelper.currentHomePage = noneApi.name
-                loadAndCancel(noneApi)
+                loadAndCancel(noneApi, forceReload)
             } else if (preferredApiName == randomApi.name) {
                 // randomize the api, if none exist like if not loaded or not installed
                 // then use nothing
                 val validAPIs = context?.filterProviderByPreferredMedia()
                 if (validAPIs.isNullOrEmpty()) {
-                    loadAndCancel(noneApi)
+                    loadAndCancel(noneApi, forceReload)
                 } else {
                     val apiRandom = validAPIs.random()
-                    loadAndCancel(apiRandom)
+                    loadAndCancel(apiRandom, forceReload)
                     if (fromUI) DataStoreHelper.currentHomePage = apiRandom.name
                 }
             } else if (api == null) {
                 // API is not found aka not loaded or removed, post the loading
                 // progress if waiting for plugins, otherwise nothing
                 if (PluginManager.loadedOnlinePlugins || PluginManager.isSafeMode()) {
-                    loadAndCancel(noneApi)
+                    loadAndCancel(noneApi, forceReload)
                 } else {
                     _page.postValue(Resource.Loading())
                     if (preferredApiName != null)
@@ -545,7 +554,7 @@ class HomeViewModel : ViewModel() {
             } else {
                 // if the api is found, then set it to it and save key
                 if (fromUI) DataStoreHelper.currentHomePage = api.name
-                loadAndCancel(api)
+                loadAndCancel(api, forceReload)
             }
             reloadAccount()
         }
