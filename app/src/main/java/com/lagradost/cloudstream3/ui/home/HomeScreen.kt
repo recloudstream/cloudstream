@@ -1552,6 +1552,7 @@ object HomeScreen : Screen {
                 modifier = Modifier
                     .aspectRatio(aspectRatioPhoneHero(isHorizontal))
                     .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
                     .loading()
                     .fadedOutline()
             )
@@ -1598,7 +1599,6 @@ object HomeScreen : Screen {
                         .semantics { role = Role.Carousel }
                         .fillMaxWidth()
                         .rounded()
-                        .background(grayColor)
                         .fadedOutline()
                         .focusOutline(),
                 ) { page ->
@@ -1629,6 +1629,11 @@ object HomeScreen : Screen {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(aspectRatioPhoneHero(isHorizontal))
+                                .background(MaterialTheme.colorScheme.background)
+                                /** This is semi transparent,
+                                 * so we actually cant remove
+                                 * MaterialTheme.colorScheme.background here */
+                                .background(grayColor)
                                 .let { modifier ->
                                     if (hero.isLoading) {
                                         modifier.gradientEffect(shimmerColor)
@@ -1660,10 +1665,21 @@ object HomeScreen : Screen {
                                             )
                                         )
                                     }
-                                ) /*.graphicsLayer {
-                                val offset = pagerState.currentPageOffsetFraction + pagerState.currentPage - page
-                                this.translationX = maxOf(offset, 0.0f) * 300.dp.toPx()
-                            }*/
+                                )
+                                .graphicsLayer {
+                                    val horizontalOffset =
+                                        (pagerState.currentPage - page + pagerState.currentPageOffsetFraction) *
+                                                size.width * 0.5f
+
+                                    if (horizontalOffset > 0) {
+                                        this.translationX = horizontalOffset
+                                    }
+                                }
+
+                            /*.graphicsLayer {
+                                    val offset = pagerState.currentPageOffsetFraction + pagerState.currentPage - page
+                                    this.translationX = maxOf(offset, 0.0f) * 300.dp.toPx()
+                                }*/
                         )
 
                         Box(
@@ -2294,7 +2310,7 @@ object HomeScreen : Screen {
             rememberLazyListState()
         )
 
-        key(activeInternalId) {
+        key("bookmark id" to activeInternalId) {
             val alpha = remember { Animatable(0f) }
             LaunchedEffect(Unit) {
                 alpha.animateTo(
@@ -2441,18 +2457,28 @@ object HomeScreen : Screen {
                 rememberLazyListState()
             )*/
 
+
             /**
              * Key is needed to reset to focus
              * between two different compositions of different rows.
              * */
             key("bookmark id" to activeInternalId) {
-                TvResumeRow(
-                    showTitle = false,
-                    listState = rowListState,
-                    title = stringResource(bookmarkString(activeInternalId)),
-                    row = data.internalData,
-                    onAction = onAction,
-                )
+                val alpha = remember { Animatable(0f) }
+                LaunchedEffect(Unit) {
+                    alpha.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween()
+                    )
+                }
+                Box(modifier = Modifier.graphicsLayer { this.alpha = alpha.value }) {
+                    TvResumeRow(
+                        showTitle = false,
+                        listState = rowListState,
+                        title = stringResource(bookmarkString(activeInternalId)),
+                        row = data.internalData,
+                        onAction = onAction,
+                    )
+                }
             }
         }
     }
