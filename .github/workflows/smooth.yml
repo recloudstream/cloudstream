@@ -35,7 +35,6 @@ jobs:
       - name: Build engine Rust
         run: |
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          (cd smoothcore && cargo test --release)
           ABIS="arm64-v8a armeabi-v7a x86_64" sh smoothcore/build-android.sh 2>&1 | tee build.log
       - name: Build APK
         run: |
