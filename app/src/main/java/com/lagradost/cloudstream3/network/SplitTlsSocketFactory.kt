@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.network
 
+import androidx.annotation.VisibleForTesting
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -11,29 +12,33 @@ class SplitTlsSocketFactory : SocketFactory() {
     override fun createSocket(): Socket = SplitTlsSocket()
 
     override fun createSocket(host: String, port: Int): Socket =
-        createSocket().apply { connect(InetSocketAddress(host, port)) }
+        open(InetSocketAddress(host, port))
 
     override fun createSocket(
         host: String,
         port: Int,
         localHost: InetAddress,
         localPort: Int
-    ): Socket = createSocket().apply {
-        bind(InetSocketAddress(localHost, localPort))
-        connect(InetSocketAddress(host, port))
-    }
+    ): Socket = open(InetSocketAddress(host, port), InetSocketAddress(localHost, localPort))
 
     override fun createSocket(host: InetAddress, port: Int): Socket =
-        createSocket().apply { connect(InetSocketAddress(host, port)) }
+        open(InetSocketAddress(host, port))
 
     override fun createSocket(
         address: InetAddress,
         port: Int,
         localAddress: InetAddress,
         localPort: Int
-    ): Socket = createSocket().apply {
-        bind(InetSocketAddress(localAddress, localPort))
-        connect(InetSocketAddress(address, port))
+    ): Socket = open(InetSocketAddress(address, port), InetSocketAddress(localAddress, localPort))
+
+    // Like the JDK's own sockets, it is closed again if it cannot bind or connect.
+    private fun open(remote: SocketAddress, local: SocketAddress? = null): Socket {
+        val socket = createSocket()
+        runCatching {
+            if (local != null) socket.bind(local)
+            socket.connect(remote)
+        }.onFailure { socket.close() }.getOrThrow()
+        return socket
     }
 }
 
@@ -45,19 +50,29 @@ private class SplitTlsSocket : Socket() {
         tcpNoDelay = true
     }
 
-    override fun getOutputStream(): OutputStream = output
+    override fun getOutputStream(): OutputStream {
+        // Keeps the checks of a normal socket, which throws when closed, unconnected or shut down.
+        super.getOutputStream()
+        return output
+    }
 }
 
-private class SplitTlsOutputStream(private val out: OutputStream) : OutputStream() {
+@VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+internal class SplitTlsOutputStream(private val out: OutputStream) : OutputStream() {
     private var firstWrite = true
 
+    @Synchronized
     override fun write(b: Int) {
         firstWrite = false
         out.write(b)
     }
 
+    // Only the first write is split. Conscrypt writes the whole ClientHello in one call; if a TLS
+    // library wrote it in pieces, the cut could miss the site name, but the bytes stay unchanged.
+    @Synchronized
     override fun write(b: ByteArray, off: Int, len: Int) {
-        if (!firstWrite) return out.write(b, off, len)
+        // An empty write must not use up the one chance to split.
+        if (!firstWrite || len == 0) return out.write(b, off, len)
         firstWrite = false
         val splitAt = splitPoint(b, off, len)
         if (splitAt <= 0) return out.write(b, off, len)
