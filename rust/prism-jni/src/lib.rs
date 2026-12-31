@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -11,16 +12,21 @@ use prism_engine::{
 };
 use tokio::runtime::Runtime;
 
+struct JobEntry {
+    handle: DownloadHandle,
+    resume_path: String,
+}
+
 struct PrismRuntime {
     rt: Runtime,
     engine: Engine,
-    jobs: Mutex<HashMap<i64, DownloadHandle>>,
+    jobs: Mutex<HashMap<i64, JobEntry>>,
     resumes: Mutex<HashMap<i64, ResumeState>>,
 }
 
 static RUNTIME: OnceLock<PrismRuntime> = OnceLock::new();
 
-fn get_runtime(max_connections: u8) -> &'static PrismRuntime {
+fn get_runtime() -> &'static PrismRuntime {
     RUNTIME.get_or_init(|| {
         let rt = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -28,10 +34,8 @@ fn get_runtime(max_connections: u8) -> &'static PrismRuntime {
             .build()
             .expect("failed to create tokio runtime");
         let mut cfg = EngineConfig::default();
-        if max_connections > 0 {
-            cfg.default_connections = max_connections;
-            cfg.max_connections_cap = max_connections.max(16);
-        }
+        cfg.max_connections_cap = 32;
+        cfg.default_connections = 16;
         let engine = Engine::new(cfg);
         PrismRuntime {
             rt,
@@ -40,6 +44,37 @@ fn get_runtime(max_connections: u8) -> &'static PrismRuntime {
             resumes: Mutex::new(HashMap::new()),
         }
     })
+}
+
+fn save_resume_to_disk(path: &str, state: &ResumeState) {
+    if path.is_empty() {
+        return;
+    }
+    if let Ok(json) = serde_json::to_vec(state) {
+        let target = Path::new(path);
+        if let Some(parent) = target.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let tmp = format!("{path}.tmp");
+        if std::fs::write(&tmp, &json).is_ok() {
+            let _ = std::fs::rename(&tmp, target);
+        }
+    }
+}
+
+fn load_resume_from_disk(path: &str) -> Option<ResumeState> {
+    if path.is_empty() {
+        return None;
+    }
+    let data = std::fs::read(path).ok()?;
+    serde_json::from_slice(&data).ok()
+}
+
+fn remove_resume_from_disk(path: &str) {
+    if !path.is_empty() {
+        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(format!("{path}.tmp"));
+    }
 }
 
 fn state_code(state: DownloadState) -> jint {
@@ -60,7 +95,7 @@ pub extern "system" fn Java_com_lagradost_cloudstream3_utils_downloader_PrismBri
     mut unowned_env: EnvUnowned<'local>,
     _class: JClass<'local>,
     context: JObject<'local>,
-    max_connections: jint,
+    _max_connections: jint,
 ) -> jboolean {
     let res = unowned_env
         .with_env(|env| -> jni::errors::Result<jboolean> {
@@ -71,8 +106,7 @@ pub extern "system" fn Java_com_lagradost_cloudstream3_utils_downloader_PrismBri
                 }
             }
             let _ = env;
-            let conns = max_connections.clamp(1, 32) as u8;
-            let _ = get_runtime(conns);
+            let _ = get_runtime();
             Ok(JNI_TRUE)
         })
         .into_outcome();
@@ -88,6 +122,7 @@ pub extern "system" fn Java_com_lagradost_cloudstream3_utils_downloader_PrismBri
     _class: JClass<'local>,
     job_id: jlong,
     request_json: JString<'local>,
+    resume_path: JString<'local>,
     is_media: jboolean,
     try_resume: jboolean,
     callback: JObject<'local>,
@@ -95,14 +130,16 @@ pub extern "system" fn Java_com_lagradost_cloudstream3_utils_downloader_PrismBri
     let res = unowned_env
         .with_env(|env| -> jni::errors::Result<jboolean> {
             let req_str: String = request_json.try_to_string(env)?;
+            let r_path: String = resume_path.try_to_string(env)?;
             let cb_ref = env.new_global_ref(callback)?;
             let jvm = env.get_java_vm()?;
 
-            let runtime = get_runtime(3);
+            let runtime = get_runtime();
+            let mem_resume = runtime.resumes.lock().ok().and_then(|mut m| m.remove(&job_id));
             let resume = if try_resume == JNI_TRUE {
-                runtime.resumes.lock().ok().and_then(|mut m| m.remove(&job_id))
+                mem_resume.or_else(|| load_resume_from_disk(&r_path))
             } else {
-                None
+                load_resume_from_disk(&r_path)
             };
 
             let handle_res: Result<DownloadHandle, String> = runtime.rt.block_on(async {
@@ -127,13 +164,21 @@ pub extern "system" fn Java_com_lagradost_cloudstream3_utils_downloader_PrismBri
 
             let observer = handle.clone();
             if let Ok(mut jobs) = runtime.jobs.lock() {
-                jobs.insert(job_id, handle.clone());
+                jobs.insert(
+                    job_id,
+                    JobEntry {
+                        handle: handle.clone(),
+                        resume_path: r_path.clone(),
+                    },
+                );
             }
 
             runtime.rt.spawn(async move {
                 let mut ticker = tokio::time::interval(Duration::from_millis(500));
+                let mut tick_count: u64 = 0;
                 loop {
                     ticker.tick().await;
+                    tick_count += 1;
                     let snap = observer.snapshot();
                     notify_progress(
                         &jvm,
@@ -143,6 +188,11 @@ pub extern "system" fn Java_com_lagradost_cloudstream3_utils_downloader_PrismBri
                         snap.speed as i64,
                         state_code(snap.state),
                     );
+                    if tick_count % 4 == 0 && !snap.state.is_terminal() {
+                        if let Some(state) = observer.checkpoint().await {
+                            save_resume_to_disk(&r_path, &state);
+                        }
+                    }
                     if snap.state.is_terminal() {
                         break;
                     }
@@ -150,16 +200,20 @@ pub extern "system" fn Java_com_lagradost_cloudstream3_utils_downloader_PrismBri
 
                 match handle.wait().await {
                     Ok(done) => {
+                        remove_resume_from_disk(&r_path);
                         let path_str = done.path.to_string_lossy().to_string();
                         notify_complete(&jvm, &cb_ref, true, Some(&path_str), None);
                     }
                     Err(err) => {
+                        if let Some(state) = handle.checkpoint().await {
+                            save_resume_to_disk(&r_path, &state);
+                        }
                         let msg = err.to_string();
                         notify_complete(&jvm, &cb_ref, false, None, Some(&msg));
                     }
                 }
 
-                if let Ok(mut jobs) = get_runtime(3).jobs.lock() {
+                if let Ok(mut jobs) = get_runtime().jobs.lock() {
                     jobs.remove(&job_id);
                 }
             });
@@ -180,14 +234,15 @@ pub extern "system" fn Java_com_lagradost_cloudstream3_utils_downloader_PrismBri
     _class: JClass<'local>,
     job_id: jlong,
 ) -> jboolean {
-    let runtime = get_runtime(3);
-    let handle = runtime.jobs.lock().ok().and_then(|mut m| m.remove(&job_id));
-    let Some(handle) = handle else {
+    let runtime = get_runtime();
+    let entry = runtime.jobs.lock().ok().and_then(|mut m| m.remove(&job_id));
+    let Some(entry) = entry else {
         return JNI_FALSE;
     };
     let ok = runtime.rt.block_on(async {
-        match handle.pause().await {
+        match entry.handle.pause().await {
             Some(state) => {
+                save_resume_to_disk(&entry.resume_path, &state);
                 if let Ok(mut resumes) = runtime.resumes.lock() {
                     resumes.insert(job_id, state);
                 }
@@ -206,16 +261,19 @@ pub extern "system" fn Java_com_lagradost_cloudstream3_utils_downloader_PrismBri
     job_id: jlong,
     delete_file: jboolean,
 ) -> jboolean {
-    let runtime = get_runtime(3);
-    let handle = runtime.jobs.lock().ok().and_then(|mut m| m.remove(&job_id));
+    let runtime = get_runtime();
+    let entry = runtime.jobs.lock().ok().and_then(|mut m| m.remove(&job_id));
     if let Ok(mut resumes) = runtime.resumes.lock() {
         resumes.remove(&job_id);
     }
-    let Some(handle) = handle else {
+    let Some(entry) = entry else {
         return JNI_FALSE;
     };
     let del = delete_file == JNI_TRUE;
-    handle.cancel(del);
+    if del {
+        remove_resume_from_disk(&entry.resume_path);
+    }
+    entry.handle.cancel(del);
     JNI_TRUE
 }
 

@@ -20,9 +20,11 @@ import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.download
 import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.downloadStatus
 import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.downloadStatusEvent
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -63,6 +65,7 @@ object PrismBridge {
     external fun nativeStartDownload(
         jobId: Long,
         requestJson: String,
+        resumePath: String,
         isMedia: Boolean,
         tryResume: Boolean,
         callback: PrismProgressCallback
@@ -143,14 +146,16 @@ object PrismBridge {
 
         val isMedia = link.type == ExtractorLinkType.M3U8 || link.type == ExtractorLinkType.DASH
         val displayName = VideoDownloadManager.getDisplayName(name, extension)
-        val tempDir = File(context.cacheDir, "prism_downloads/$parentId")
+        val tempDir = File(context.filesDir, "prism_downloads/$parentId")
         tempDir.mkdirs()
+        val resumeFile = File(tempDir, "resume_state.json")
 
+        val connections = maxOf(parallelConnections, 32).coerceAtMost(32)
         val requestJson = buildRequestJson(
             link = link,
             tempDir = tempDir,
             fileName = displayName,
-            connections = parallelConnections,
+            connections = connections,
             isMedia = isMedia,
             userAgent = userAgent
         )
@@ -189,11 +194,15 @@ object PrismBridge {
                 when (action) {
                     DownloadActionType.Pause -> {
                         pauseRequested.set(true)
-                        nativePause(jobId)
+                        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                            nativePause(jobId)
+                        }
                     }
                     DownloadActionType.Stop -> {
                         cancelRequested.set(true)
-                        nativeCancel(jobId, true)
+                        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                            nativeCancel(jobId, true)
+                        }
                     }
                     DownloadActionType.Resume -> {
                         pauseRequested.set(false)
@@ -227,8 +236,9 @@ object PrismBridge {
                 val started = nativeStartDownload(
                     jobId = jobId,
                     requestJson = requestJson,
+                    resumePath = resumeFile.absolutePath,
                     isMedia = isMedia,
-                    tryResume = resumeNext,
+                    tryResume = resumeNext || resumeFile.exists(),
                     callback = callback
                 )
                 if (!started) {
