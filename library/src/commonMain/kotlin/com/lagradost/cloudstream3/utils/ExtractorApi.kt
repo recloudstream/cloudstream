@@ -310,6 +310,7 @@ import com.lagradost.cloudstream3.extractors.Vidmatrixa
 import com.lagradost.cloudstream3.extractors.Vids
 import com.lagradost.cloudstream3.extractors.Vidsonic
 import com.lagradost.cloudstream3.extractors.Vixeo
+import com.lagradost.cloudstream3.extractors.Vixstream
 import com.lagradost.cloudstream3.extractors.VkExtractor
 import com.lagradost.cloudstream3.extractors.Voe
 import com.lagradost.cloudstream3.extractors.Voe1
@@ -1312,6 +1313,7 @@ val extractorApis: AtomicMutableList<ExtractorApi> = atomicListOf(
     Ds2video(),
     Vidsonic(),
     Vixeo(),
+    Vixstream(),
     InternetArchive(),
     VidStack(),
     GDMirrorbot(),
