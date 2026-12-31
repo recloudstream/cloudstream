@@ -1490,14 +1490,14 @@ object HomeScreen : Screen {
                                         showTitle = true,
                                         title = stringResource(R.string.continue_watching),
                                         row = continueWatching,
-                                        onAction = onAction
+                                        onAction = redirectToPlay(onAction)
                                     )
                                 } else {
                                     TvResumeRow(
                                         showTitle = true,
                                         title = stringResource(R.string.continue_watching),
                                         row = continueWatching,
-                                        onAction = onAction
+                                        onAction = redirectToPlay(onAction)
                                     )
                                 }
                             }
@@ -2019,7 +2019,7 @@ object HomeScreen : Screen {
                                 .animateContentSize()
                                 .height(
                                     if (hasFocus) {
-                                        250.dp
+                                        300.dp
                                     } else {
                                         200.dp
                                     }
@@ -2534,6 +2534,22 @@ object HomeScreen : Screen {
             transform = { id -> row[id]!! },
             onAction = onAction
         )
+    }
+
+    /** Redirect the standard Open -> Play for pressing a continue watching item */
+    fun redirectToPlay(onAction: (HomeAction) -> Unit): (HomeAction) -> Unit = { action ->
+        if (action !is HomeAction.ResultAction || action.data.operation != SearchResponseOperation.Open) {
+            onAction(action)
+        } else {
+            onAction(
+                HomeAction.ResultAction(
+                    SearchResponseAction(
+                        response = action.data.response,
+                        operation = SearchResponseOperation.Play
+                    )
+                )
+            )
+        }
     }
 
     @Composable
@@ -3248,7 +3264,7 @@ object HomeScreen : Screen {
                          * The reason why we keep this hidden otherwise is because
                          * of UI Bloat, where we have too many icons.
                          * */
-                        if(state.error != null) {
+                        if (state.error != null) {
                             FocusIconButton(onClick = {
                                 onAction(HomeAction.Reload)
                             }, transparent = false) {
@@ -3268,7 +3284,7 @@ object HomeScreen : Screen {
                         }
                         Spacer(Modifier.width(MaterialTheme.padding.small))
                         AccountPin(35.dp)
-                        Spacer(Modifier.width(MaterialTheme.padding.extraSmall+MaterialTheme.padding.small))
+                        Spacer(Modifier.width(MaterialTheme.padding.extraSmall + MaterialTheme.padding.small))
                     }
                 })
             /*
@@ -3385,7 +3401,7 @@ object HomeScreen : Screen {
              * The reason why we keep this hidden otherwise is because
              * of UI Bloat, where we have too many icons.
              * */
-            if(state.error != null) {
+            if (state.error != null) {
                 FocusIconButton(onClick = {
                     onAction(HomeAction.Reload)
                 }, transparent = true) {
