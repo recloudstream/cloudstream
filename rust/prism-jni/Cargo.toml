@@ -7,7 +7,7 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-prism-engine = { path = "../../../prism-download-manager/crates/prism-engine" }
+prism-engine = { git = "https://github.com/FortoGraphy/prism-download-manager.git", branch = "main" }
 tokio = { version = "1.53", features = ["rt-multi-thread", "sync", "time"] }
 jni = "0.22"
 serde = { version = "1", features = ["derive"] }

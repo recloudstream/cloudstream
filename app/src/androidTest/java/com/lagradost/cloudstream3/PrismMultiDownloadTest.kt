@@ -52,8 +52,8 @@ class PrismMultiDownloadTest {
                             var isPartial = false
                             if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
                                 val parts = rangeHeader.removePrefix("bytes=").split("-")
-                                start = parts[0].toIntOrNull() ?: 0
-                                end = parts.getOrNull(1)?.toIntOrNull() ?: (payload.size - 1)
+                                start = (parts[0].toIntOrNull() ?: 0).coerceIn(0, payload.size - 1)
+                                end = (parts.getOrNull(1)?.toIntOrNull() ?: (payload.size - 1)).coerceAtMost(payload.size - 1)
                                 isPartial = true
                             }
                             val len = (end - start + 1).coerceAtLeast(0)
