@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
+import java.util.concurrent.atomic.AtomicBoolean
 
 // 1. Put a download on the queue
 // 2. The queue manager starts a foreground service to handle the queue
@@ -47,13 +48,18 @@ object DownloadQueueManager {
 
     val queue: StateFlow<Array<DownloadQueueWrapper>> by lazy { _queue }
 
+    private val isPersistenceInitialized = AtomicBoolean(false)
+    private val isStartingService = AtomicBoolean(false)
+
     /** Start the queue, marks all queue objects as in progress.
      * Note that this may run twice without the service restarting
      * because MainActivity may be recreated. */
     fun init(context: Context) {
-        ioSafe {
-            _queue.collect { queue ->
-                setKey(QUEUE_KEY, queue)
+        if (isPersistenceInitialized.compareAndSet(false, true)) {
+            ioSafe {
+                _queue.collect { queue ->
+                    setKey(QUEUE_KEY, queue)
+                }
             }
         }
 
@@ -175,14 +181,25 @@ object DownloadQueueManager {
             Log.d(TAG, "Cannot start download queue service, null context.")
             return
         }
-        // Do not restart the download queue service
-        if (DownloadQueueService.isRunning) {
+        // Do not restart the download queue service or flood startForegroundService calls
+        if (DownloadQueueService.isRunning || !isStartingService.compareAndSet(false, true)) {
             return
         }
         ioSafe {
-            val intent = DownloadQueueService.getIntent(context)
-            ContextCompat.startForegroundService(context, intent)
+            try {
+                if (!DownloadQueueService.isRunning) {
+                    val intent = DownloadQueueService.getIntent(context)
+                    ContextCompat.startForegroundService(context, intent)
+                }
+            } catch (t: Throwable) {
+                isStartingService.set(false)
+                com.lagradost.cloudstream3.mvvm.logError(t)
+            }
         }
+    }
+
+    internal fun onQueueServiceStarted() {
+        isStartingService.set(false)
     }
 
     /** Cancels an active download or removes it from queue depending on where it is. */

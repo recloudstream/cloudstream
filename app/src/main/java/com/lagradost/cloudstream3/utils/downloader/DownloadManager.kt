@@ -104,6 +104,8 @@ import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.io.IOException
 import java.io.OutputStream
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 
 const val DOWNLOAD_CHANNEL_ID = "cloudstream3.general"
 const val DOWNLOAD_CHANNEL_NAME = "Downloads"
@@ -233,7 +235,7 @@ object VideoDownloadManager {
     const val KEY_RESUME_IN_QUEUE = "download_resume_queue_key"
 //    private const val KEY_RESUME_QUEUE_PACKAGES = "download_q_resume"
 
-    val downloadStatus = HashMap<Int, DownloadType>()
+    val downloadStatus: MutableMap<Int, DownloadType> = ConcurrentHashMap()
     val downloadStatusEvent = Event<Pair<Int, DownloadType>>()
     val downloadDeleteEvent = Event<Int>()
     val downloadEvent = Event<Pair<Int, DownloadActionType>>()
@@ -2061,8 +2063,8 @@ object VideoDownloadManager {
             val downloadItem = downloadQueueWrapper.downloadItem ?: return
 
             val generator = RepoLinkGenerator(listOf(downloadItem.episode))
-            val currentLinks = mutableSetOf<ExtractorLink>()
-            val currentSubs = mutableSetOf<SubtitleData>()
+            val currentLinks = Collections.synchronizedSet(mutableSetOf<ExtractorLink>())
+            val currentSubs = Collections.synchronizedSet(mutableSetOf<SubtitleData>())
             val meta =
                 getDownloadEpisodeMetadata(
                     downloadItem.episode,
@@ -2142,14 +2144,14 @@ object VideoDownloadManager {
                 )
             }
 
-            val sortedLinks = currentLinks.sortedBy { link ->
+            val sortedLinks = synchronized(currentLinks) { currentLinks.toList() }.sortedBy { link ->
                 // Negative, because the highest priority should be first
                 -getLinkPriority(profile.id, link)
             }
 
             downloadEpisodeWithLinks(
                 sortedLinks,
-                sortSubs(currentSubs),
+                sortSubs(synchronized(currentSubs) { currentSubs.toSet() }),
             )
         }
     }

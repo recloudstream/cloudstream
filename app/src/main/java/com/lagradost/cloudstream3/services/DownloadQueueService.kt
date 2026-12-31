@@ -144,6 +144,7 @@ class DownloadQueueService : Service() {
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     override fun onCreate() {
         isRunning = true
+        DownloadQueueManager.onQueueServiceStarted()
         val context: Context = this // To make code more readable
 
         Log.d(TAG, "Download queue service started.")
@@ -223,13 +224,11 @@ class DownloadQueueService : Service() {
 
                     // Cant start multiple downloads at once. If this is rerun it may start too many downloads.
                     if (newDownloads > 0) {
-                        _downloadInstances.update { instances ->
-                            val downloadInstance = DownloadQueueManager.popQueue(context)
-                            if (downloadInstance != null) {
-                                downloadInstance.startDownload()
+                        val downloadInstance = DownloadQueueManager.popQueue(context)
+                        if (downloadInstance != null) {
+                            downloadInstance.startDownload()
+                            _downloadInstances.update { instances ->
                                 instances + downloadInstance
-                            } else {
-                                instances
                             }
                         }
                     }
@@ -252,6 +251,8 @@ class DownloadQueueService : Service() {
             if (throwable != null) {
                 logError(throwable)
             }
+            isRunning = false
+            DownloadQueueManager.onQueueServiceStarted()
             safe {
                 stopSelf()
             }

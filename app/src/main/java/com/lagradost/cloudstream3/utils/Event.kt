@@ -18,10 +18,11 @@ class Event<T> {
     }
 
     operator fun invoke(value: T) {
-        synchronized(observers) {
-            for (observer in observers)
-                observer(value)
+        val snapshot = synchronized(observers) {
+            observers.toList()
         }
+        for (observer in snapshot)
+            observer(value)
     }
 }
 
@@ -43,9 +44,10 @@ class EmptyEvent {
     }
 
     operator fun invoke() {
-        synchronized(observers) {
-            for (observer in observers)
-                observer.run()
+        val snapshot = synchronized(observers) {
+            observers.toList()
         }
+        for (observer in snapshot)
+            observer.run()
     }
 }
