@@ -1502,7 +1502,7 @@ object VideoDownloadManager {
         }
     }
 
-    private fun getDisplayName(name: String, extension: String): String {
+    internal fun getDisplayName(name: String, extension: String): String {
         return "$name.$extension"
     }
 
@@ -1516,7 +1516,10 @@ object VideoDownloadManager {
         tryResume: Boolean = false,
     ): DownloadStatus {
         // no support for these file formats
-        if (link.type == ExtractorLinkType.MAGNET || link.type == ExtractorLinkType.TORRENT || link.type == ExtractorLinkType.DASH) {
+        if (link.type == ExtractorLinkType.MAGNET || link.type == ExtractorLinkType.TORRENT) {
+            return DownloadStatus.InvalidInput
+        }
+        if (link.type == ExtractorLinkType.DASH && !PrismBridge.isAvailable) {
             return DownloadStatus.InvalidInput
         }
 
@@ -1548,6 +1551,28 @@ object VideoDownloadManager {
         }
 
         try {
+            if (PrismBridge.isAvailable &&
+                (link.type == ExtractorLinkType.VIDEO || link.type == ExtractorLinkType.M3U8 || link.type == ExtractorLinkType.DASH)
+            ) {
+                val minimumSize = if (link.type == ExtractorLinkType.VIDEO) (1L shl 20) * 10 else 100L
+                val prismResult = PrismBridge.downloadWithPrism(
+                    context = context,
+                    link = link,
+                    name = name,
+                    folder = folder ?: "",
+                    extension = "mp4",
+                    parentId = ep.id,
+                    tryResume = tryResume,
+                    parallelConnections = maxConcurrentConnections(context),
+                    minimumSize = minimumSize,
+                    userAgent = USER_AGENT,
+                    createNotificationCallback = callback
+                )
+                if (prismResult != DownloadStatus.BadConfig) {
+                    return prismResult
+                }
+            }
+
             when (link.type) {
                 ExtractorLinkType.M3U8 -> {
                     val startIndex = if (tryResume) {

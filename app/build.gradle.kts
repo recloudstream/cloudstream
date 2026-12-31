@@ -215,6 +215,8 @@ android {
 }
 
 dependencies {
+    implementation("org.rustls:rustls-platform-verifier:0.2.0")
+
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.json)
