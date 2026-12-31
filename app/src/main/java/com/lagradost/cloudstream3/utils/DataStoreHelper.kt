@@ -25,6 +25,8 @@ import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.syncproviders.AccountManager
 import com.lagradost.cloudstream3.syncproviders.SyncAPI
 import com.lagradost.cloudstream3.ui.WatchType
+import com.lagradost.cloudstream3.ui.home.AndroidRepository
+import com.lagradost.cloudstream3.ui.home.ContinueWatching
 import com.lagradost.cloudstream3.ui.library.ListSorting
 import com.lagradost.cloudstream3.ui.player.ExtractorUri
 import com.lagradost.cloudstream3.ui.player.NEXT_WATCH_EPISODE_PERCENTAGE
@@ -34,6 +36,8 @@ import com.lagradost.cloudstream3.ui.result.VideoWatchState
 import com.lagradost.cloudstream3.utils.AppContextUtils.filterProviderByPreferredMedia
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
 import com.lagradost.cloudstream3.utils.serializers.WriteOnlySerializer
+import com.mihon.common.preference.AndroidAccountPreferenceStore
+import com.mihon.common.preference.DataPreferenceStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -218,6 +222,10 @@ object DataStoreHelper {
             MainActivity.reloadHomeEvent(true)
         }
         _selectedAccountNumberFlow.value += 1
+
+        // Notify that the associated keys have changed to make the view models update them
+        AndroidAccountPreferenceStore.setAccount(account.keyIndex)
+        DataPreferenceStore.keyFlow.tryEmit("data_store_helper/account_key_index")
     }
 
     fun getDefaultAccount(context: Context): Account {
@@ -537,9 +545,11 @@ object DataStoreHelper {
 
     fun deleteBookmarkedData(id: Int?) {
         if (id == null) return
+        AndroidRepository.bookmarks.set(selectedKeyIndex,id,null)
+        /*
         AccountManager.localListApi.requireLibraryRefresh = true
         removeKey("$currentAccount/$RESULT_WATCH_STATE", id.toString())
-        removeKey("$currentAccount/$RESULT_WATCH_STATE_DATA", id.toString())
+        removeKey("$currentAccount/$RESULT_WATCH_STATE_DATA", id.toString())*/
     }
 
     fun getAllResumeStateIds(): List<Int>? {
@@ -584,8 +594,9 @@ object DataStoreHelper {
         updateTime: Long? = null,
     ) {
         if (parentId == null) return
+        val account = selectedKeyIndex
         setKey(
-            "$currentAccount/$RESULT_RESUME_WATCHING",
+            "$account/$RESULT_RESUME_WATCHING",
             parentId.toString(),
             DownloadObjects.ResumeWatching(
                 parentId,
@@ -596,6 +607,7 @@ object DataStoreHelper {
                 isFromDownload,
             )
         )
+        ContinueWatching.notifyChanged(account, parentId)
     }
 
     private fun removeLastWatchedOld(parentId: Int?) {
@@ -605,7 +617,9 @@ object DataStoreHelper {
 
     fun removeLastWatched(parentId: Int?) {
         if (parentId == null) return
-        removeKey("$currentAccount/$RESULT_RESUME_WATCHING", parentId.toString())
+        val account = selectedKeyIndex
+        removeKey("$account/$RESULT_RESUME_WATCHING", parentId.toString())
+        ContinueWatching.notifyChanged(account, parentId)
     }
 
     fun getLastWatched(id: Int?): DownloadObjects.ResumeWatching? {
@@ -624,11 +638,11 @@ object DataStoreHelper {
         )
     }
 
-    fun setBookmarkedData(id: Int?, data: BookmarkedData) {
+    /*fun setBookmarkedData(id: Int?, data: BookmarkedData) {
         if (id == null) return
         setKey("$currentAccount/$RESULT_WATCH_STATE_DATA", id.toString(), data)
         AccountManager.localListApi.requireLibraryRefresh = true
-    }
+    }*/
 
     fun getBookmarkedData(id: Int?): BookmarkedData? {
         if (id == null) return null
@@ -797,14 +811,14 @@ object DataStoreHelper {
         setKey("$currentAccount/$RESULT_DUB", id.toString(), status.ordinal)
     }
 
-    fun setResultWatchState(id: Int?, status: Int) {
+    /*fun setResultWatchState(id: Int?, status: Int) {
         if (id == null) return
         if (status == WatchType.NONE.internalId) {
             deleteBookmarkedData(id)
         } else {
             setKey("$currentAccount/$RESULT_WATCH_STATE", id.toString(), status)
         }
-    }
+    }*/
 
     fun getResultWatchState(id: Int): WatchType {
         return WatchType.fromInternalId(

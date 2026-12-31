@@ -2,7 +2,9 @@ package com.mihon.common.preference
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 
 interface PreferenceData<T> {
 
@@ -20,7 +22,9 @@ interface PreferenceData<T> {
 
     fun changes(): Flow<T>
 
-    fun stateIn(scope: CoroutineScope): StateFlow<T>
+    fun stateIn(scope: CoroutineScope): StateFlow<T> {
+        return changes().stateIn(scope, SharingStarted.Eagerly, get())
+    }
 
     companion object {
         /**

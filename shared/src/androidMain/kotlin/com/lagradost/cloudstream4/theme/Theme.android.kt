@@ -1,12 +1,8 @@
 package com.lagradost.cloudstream4.theme
 
-import android.content.Context
 import android.os.Build
-import androidx.preference.PreferenceManager
 
-/** TODO: This should be replaced with a better system */
-
-fun perfToMode(perf: String?) =
+actual fun perfToMode(perf: String?): CloudStreamThemeMode =
     when (perf) {
         "System" -> CloudStreamThemeMode.FollowSystem
         "Black" -> CloudStreamThemeMode.Dark
@@ -25,7 +21,7 @@ fun perfToMode(perf: String?) =
         else -> CloudStreamThemeMode.Dark
     }
 
-fun perfToColor(perf : String?) = when (perf) {
+actual fun perfToColor(perf: String?): CloudStreamPrimaryColor = when (perf) {
     "Normal" -> CloudStreamPrimaryColor.NORMAL
     "Blue" -> CloudStreamPrimaryColor.BLUE
     "Purple" -> CloudStreamPrimaryColor.PURPLE
@@ -59,14 +55,4 @@ fun perfToColor(perf : String?) = when (perf) {
     }
 
     else -> CloudStreamPrimaryColor.NORMAL
-}
-
-fun Context.loadThemeMode(): CloudStreamThemeMode {
-    val prefs = PreferenceManager.getDefaultSharedPreferences(this)
-    return perfToMode(prefs.getString("theme_key", "AmoledLight"))
-}
-
-fun Context.loadPrimaryColor(): CloudStreamPrimaryColor {
-    val prefs = PreferenceManager.getDefaultSharedPreferences(this)
-    return perfToColor(prefs.getString("primary_color_key", "Normal"))
 }
