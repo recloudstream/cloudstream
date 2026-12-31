@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smooth_motion_desc">Membuat frame tambahan supaya video lebih mulus. Lebih boros baterai.</string>
+    <string name="smooth_motion_fps">Target FPS Smooth Motion</string>
+    <string name="smooth_motion_quality">Kualitas proses Smooth Motion</string>
+    <string name="smooth_motion_on">Smooth Motion aktif</string>
+    <string name="smooth_motion_off">Smooth Motion nonaktif</string>
+    <string name="smooth_motion_protected">Smooth Motion tidak tersedia untuk video DRM atau HDR</string>
+    <string name="smooth_motion_unsupported">Perangkat ini tidak mendukung Smooth Motion</string>
+</resources>

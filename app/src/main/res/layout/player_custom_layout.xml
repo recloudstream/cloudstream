@@ -309,7 +309,7 @@
                             android:layout_width="70dp"
                             android:layout_height="70dp"
                             android:layout_gravity="center"
-                            android:background="@drawable/video_tap_button_always_white"
+                            android:background="@drawable/glass_button_small"
                             android:clickable="true"
                             android:contentDescription="@string/go_back_img_des"
                             android:focusable="true"
@@ -344,7 +344,7 @@
                             android:layout_width="30dp"
                             android:layout_height="30dp"
                             android:layout_gravity="center"
-                            android:background="@drawable/video_tap_button_always_white"
+                            android:background="@drawable/glass_button_small"
                             android:clickable="true"
                             android:contentDescription="@string/restart"
                             android:focusable="true"
@@ -377,7 +377,7 @@
                             android:layout_width="30dp"
                             android:layout_height="30dp"
                             android:layout_gravity="center"
-                            android:background="@drawable/video_tap_button_always_white"
+                            android:background="@drawable/glass_button_small"
                             android:clickable="true"
                             android:contentDescription="@string/next_episode"
                             android:focusable="true"
@@ -467,7 +467,7 @@
                         android:layout_height="70dp"
                         android:layout_gravity="center"
 
-                        android:background="@drawable/video_tap_button_skip"
+                        android:background="@drawable/glass_button_medium"
                         android:nextFocusLeft="@id/player_rew"
                         android:nextFocusUp="@id/player_go_back"
                         android:nextFocusDown="@id/player_lock"
@@ -494,7 +494,7 @@
                         android:layout_width="70dp"
                         android:layout_height="70dp"
                         android:layout_gravity="center"
-                        android:background="@drawable/video_tap_button"
+                        android:background="@drawable/glass_button_large"
                         android:nextFocusLeft="@id/player_rew"
 
                         android:nextFocusRight="@id/player_ffwd"
@@ -535,7 +535,7 @@
                         android:layout_height="70dp"
                         android:layout_gravity="center"
 
-                        android:background="@drawable/video_tap_button_skip"
+                        android:background="@drawable/glass_button_medium"
                         android:nextFocusRight="@id/player_rew"
                         android:nextFocusUp="@id/player_go_back"
                         android:nextFocusDown="@id/player_lock"
@@ -725,6 +725,18 @@
                     android:orientation="horizontal"
                     tools:visibility="visible">
 
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_marginStart="12dp"
+                        android:layout_marginEnd="12dp"
+                        android:background="@drawable/glass_panel"
+                        android:importantForAccessibility="no"
+                        app:layout_constraintBottom_toBottomOf="@id/exo_position"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="@id/exo_position" />
+
                     <TextView
                         android:id="@id/exo_position"
                         android:layout_width="wrap_content"
@@ -847,7 +859,14 @@
                     android:id="@+id/player_controls_scroll"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center">
+                    android:layout_gravity="center"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginEnd="12dp"
+                    android:background="@drawable/glass_panel"
+                    android:clipToOutline="true"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp">
 
                     <LinearLayout
                         android:layout_width="wrap_content"
@@ -887,14 +906,23 @@
                                 style="@style/VideoButton"
                                 android:nextFocusLeft="@id/player_rotate_btt"
 
-                                android:nextFocusRight="@id/player_speed_btt"
+                                android:nextFocusRight="@id/player_smooth_btt"
                                 android:text="@string/video_aspect_ratio_resize"
                                 app:icon="@drawable/ic_baseline_aspect_ratio_24" />
 
                             <com.google.android.material.button.MaterialButton
-                                android:id="@+id/player_speed_btt"
+                                android:id="@+id/player_smooth_btt"
                                 style="@style/VideoButton"
                                 android:nextFocusLeft="@id/player_resize_btt"
+                                android:nextFocusRight="@id/player_speed_btt"
+                                android:nextFocusUp="@id/player_pause_play"
+                                android:text="@string/smooth_motion"
+                                app:icon="@drawable/ic_smooth_motion" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/player_speed_btt"
+                                style="@style/VideoButton"
+                                android:nextFocusLeft="@id/player_smooth_btt"
 
                                 android:nextFocusRight="@id/player_subtitle_offset_btt"
                                 app:icon="@drawable/ic_baseline_speed_24"

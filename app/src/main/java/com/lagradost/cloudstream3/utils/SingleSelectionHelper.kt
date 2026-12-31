@@ -16,6 +16,7 @@ import androidx.core.view.marginLeft
 import androidx.core.view.marginRight
 import androidx.core.view.marginTop
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.lagradost.cloudstream3.ui.applyGlass
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.databinding.BottomInputDialogBinding
 import com.lagradost.cloudstream3.databinding.BottomSelectionDialogBinding
@@ -65,6 +66,7 @@ object SingleSelectionHelper {
                 .create()
 
             dialog.show()
+            dialog.applyGlass()
 
             binding.listview1.let { listView ->
                 listView.choiceMode = AbsListView.CHOICE_MODE_SINGLE
@@ -241,6 +243,7 @@ object SingleSelectionHelper {
 
         val dialog = builder.create()
         dialog.show()
+        dialog.applyGlass()
         showDialog(
             binding,
             dialog,
@@ -273,6 +276,7 @@ object SingleSelectionHelper {
 
         val dialog = builder.create()
         dialog.show()
+        dialog.applyGlass()
 
 
         showDialog(
@@ -308,6 +312,7 @@ object SingleSelectionHelper {
         builder.setContentView(binding.root)
 
         builder.show()
+        builder.applyGlass()
         showDialog(
             binding,
             builder,
@@ -337,6 +342,7 @@ object SingleSelectionHelper {
         //builder.setContentView(R.layout.bottom_selection_dialog_direct)
         builder.setContentView(binding.root)
         builder.show()
+        builder.applyGlass()
         showDialog(
             binding,
             builder,
@@ -368,6 +374,7 @@ object SingleSelectionHelper {
         builder.setContentView(binding.root)
 
         builder.show()
+        builder.applyGlass()
         showInputDialog(
             binding,
             builder,
@@ -397,5 +404,6 @@ object SingleSelectionHelper {
         }
 
         dialog.show()
+        dialog.applyGlass()
     }
 }

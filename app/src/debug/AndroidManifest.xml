@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nama di launcher dibuat berbeda supaya tidak tertukar dengan CloudStream resmi. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application
+        android:label="CS Smooth"
+        tools:replace="android:label" />
+</manifest>

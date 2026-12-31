@@ -1,0 +1,24 @@
+#version 310 es
+// Vector median 3x3: membuang vektor gerak yang "nyasar"
+precision highp float;
+precision highp sampler2D;
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform sampler2D uSrc;
+layout(rgba16f, binding = 0) writeonly uniform highp image2D uOut;
+void main() {
+    ivec2 id = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(id, imageSize(uOut)))) return;
+    ivec2 hi = textureSize(uSrc, 0) - 1;
+    vec2 v[9];
+    for (int i = 0; i < 9; i++) {
+        v[i] = texelFetch(uSrc, clamp(id + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), hi), 0).xy;
+    }
+    vec2 best = v[4];
+    float bestSum = 1e9;
+    for (int i = 0; i < 9; i++) {
+        float s = 0.0;
+        for (int j = 0; j < 9; j++) s += abs(v[i].x - v[j].x) + abs(v[i].y - v[j].y);
+        if (s < bestSum) { bestSum = s; best = v[i]; }
+    }
+    imageStore(uOut, id, vec4(best, texelFetch(uSrc, id, 0).z, 0.0));
+}

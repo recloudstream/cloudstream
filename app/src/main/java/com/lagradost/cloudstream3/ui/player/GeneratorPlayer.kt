@@ -47,6 +47,7 @@ import androidx.media3.ui.PlayerNotificationManager.MediaDescriptionAdapter
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.lagradost.cloudstream3.ui.applyGlass
 import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
 import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
@@ -666,6 +667,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             }
 
         dialog.show()
+        dialog.applyGlass()
         binding.cancelBtt.setOnClickListener {
             dialog.dismissSafe()
         }
@@ -870,6 +872,7 @@ class GeneratorPlayer : FullScreenPlayer() {
         }
 
         dialog.show()
+        dialog.applyGlass()
         binding.subtitlesSearch.setQuery(currentTempMeta.name, true)
         //TODO: Set year text from currently loaded movie on Player
         //dialog.subtitles_search_year?.setText(currentTempMeta.year)
@@ -1041,6 +1044,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                 selectSourceDialog = sourceDialog
 
                 sourceDialog.show()
+                sourceDialog.applyGlass()
                 val providerList = binding.sortProviders
                 val subtitleList = binding.sortSubtitles
                 val subtitleOptionList = binding.sortSubtitlesOptions
@@ -1345,6 +1349,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                     }
 
                     dialog.show()
+                    dialog.applyGlass()
                 }
 
                 binding.subtitlesEncodingFormat.apply {
@@ -1439,6 +1444,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                 this.selectTrackDialog = trackDialog
                 trackDialog.setContentView(binding.root)
                 trackDialog.show()
+                trackDialog.applyGlass()
 
                 fixSystemBarsPadding(binding.root)
 

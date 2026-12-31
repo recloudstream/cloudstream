@@ -55,6 +55,7 @@ import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.ui.player.live.LivePreviewTimeBar
+import com.lagradost.cloudstream3.ui.player.smooth.SmoothMotion
 import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
 import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
 import com.lagradost.cloudstream3.ui.settings.Globals.TV
@@ -187,6 +188,8 @@ class PlayerView @JvmOverloads constructor(
     var playerBuffering: ProgressBar? = null
     /** The Media3/ExoPlayer [androidx.media3.ui.PlayerView] widget. */
     var exoPlayerView: androidx.media3.ui.PlayerView? = null
+    /** Interpolasi frame (engine Rust); lihat [SmoothMotion]. */
+    val smoothMotion = SmoothMotion { exoPlayerView }
     var piphide: FrameLayout? = null
     var subtitleHolder: FrameLayout? = null
     internal var playerRew: View? = null
@@ -492,6 +495,7 @@ class PlayerView @JvmOverloads constructor(
 
         mMediaSession?.release()
         mMediaSession = null
+        smoothMotion.release()
         exoPlayerView?.player = null
 
         SubtitlesFragment.applyStyleEvent -= subStyleListener
@@ -656,6 +660,7 @@ class PlayerView @JvmOverloads constructor(
             exoPlayerView?.player = player
             exoPlayerView?.performClick()
         }
+        smoothMotion.setPlayer(player as? ExoPlayer)
         callbacks?.playerUpdated(player)
     }
 

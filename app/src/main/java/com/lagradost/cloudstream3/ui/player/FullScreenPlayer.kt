@@ -4,11 +4,13 @@ import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
+import com.lagradost.cloudstream3.ui.applyGlass
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import android.content.Context
 import android.content.DialogInterface
 import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
+import android.widget.Toast
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
@@ -41,6 +43,8 @@ import androidx.recyclerview.widget.SimpleItemAnimator
 import com.google.android.material.button.MaterialButton
 import com.lagradost.cloudstream3.CommonActivity.keyEventListener
 import com.lagradost.cloudstream3.LoadResponse
+import androidx.core.content.ContextCompat
+import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.databinding.FragmentPlayerBinding
 import com.lagradost.cloudstream3.databinding.PlayerCustomLayoutBinding
@@ -48,6 +52,7 @@ import com.lagradost.cloudstream3.databinding.SpeedDialogBinding
 import com.lagradost.cloudstream3.databinding.SubtitleOffsetBinding
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.ui.player.GeneratorPlayer.Companion.subsProvidersIsActive
+import com.lagradost.cloudstream3.ui.player.smooth.SmoothSettings
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper
 import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
 import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
@@ -528,6 +533,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         }
         this.selectSubtitlesDialog = dialog
         dialog.show()
+        dialog.applyGlass()
 
         val isPortrait =
             ctx.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
@@ -711,6 +717,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         val dialog = builder.create()
         this.selectSpeedDialog = dialog
         dialog.show()
+        dialog.applyGlass()
         //}
     }
 
@@ -961,6 +968,7 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         }
 
         dialog.show()
+        dialog.applyGlass()
     }
 
     private fun saveCompressorSettings(c: DynamicRangeCompressor) {
@@ -1396,6 +1404,8 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
 
         // This player is always full-screen; tell PlayerView so volume-key handling is active.
         playerHostView?.isFullScreen = true
+        playerHostView?.smoothMotion?.allowed = true
+        updateSmoothButton()
 
         // Wire up the snap-hint outline view and schedule brightness overlay bounds update
         playerHostView?.videoOutline = playerBinding?.videoOutline
@@ -1524,6 +1534,12 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 nextResize()
             }
 
+            playerSmoothBtt.setOnClickListener {
+                onPlayerInteraction()
+                autoHide()
+                toggleSmoothMotion()
+            }
+
             playerSpeedBtt.setOnClickListener {
                 onPlayerInteraction()
                 autoHide()
@@ -1628,6 +1644,33 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             toggleOrientationWithSensor(it)
             rotatedManually = true
         }
+    }
+
+    private fun toggleSmoothMotion() {
+        val context = context ?: return
+        if (!SmoothSettings.isSupported(context)) {
+            showToast(R.string.smooth_motion_unsupported, Toast.LENGTH_LONG)
+            return
+        }
+        val enabled = !SmoothSettings.isEnabled(context)
+        SmoothSettings.setEnabled(context, enabled)
+        showToast(
+            if (enabled) R.string.smooth_motion_on else R.string.smooth_motion_off,
+            Toast.LENGTH_SHORT
+        )
+        updateSmoothButton()
+        playerHostView?.smoothMotion?.apply()
+    }
+
+    private fun updateSmoothButton() {
+        val context = context ?: return
+        val button = playerBinding?.playerSmoothBtt ?: return
+        val color = if (SmoothSettings.isEnabled(context)) {
+            context.colorFromAttribute(R.attr.colorPrimary)
+        } else {
+            ContextCompat.getColor(context, R.color.white)
+        }
+        button.iconTint = ColorStateList.valueOf(color)
     }
 
     private fun PlayerCustomLayoutBinding.hideControlsNames() {

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Panel "kaca": lapisan gelap tipis, kilau putih dari atas, dan garis tepi terang. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#590E1016" />
+            <corners android:radius="30dp" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#0DFFFFFF"
+                android:endColor="#17FFFFFF"
+                android:startColor="#33FFFFFF" />
+            <stroke android:width="1dp" android:color="#3DFFFFFF" />
+            <corners android:radius="30dp" />
+        </shape>
+    </item>
+</layer-list>

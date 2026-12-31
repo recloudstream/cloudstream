@@ -1,0 +1,81 @@
+#version 310 es
+// Block matching hierarkis, simetris terhadap titik tengah dua frame
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform sampler2D uA;
+layout(binding = 1) uniform sampler2D uB;
+layout(binding = 2) uniform sampler2D uCoarse;
+layout(rgba16f, binding = 0) writeonly uniform highp image2D uOut;
+uniform int uHasCoarse;
+uniform int uRadius;
+uniform int uSubpixel;
+
+const float LAMBDA = 0.001;   // penalti agar medan gerak tetap halus
+
+vec2 gCenter;
+vec2 gInv;
+
+float sad(vec2 v) {
+    vec2 a = gCenter - floor(v * 0.5);
+    vec2 b = a + v;
+    float s = 0.0;
+    for (int y = 0; y < 8; y++) {
+        for (int x = 0; x < 8; x++) {
+            vec2 o = vec2(float(x), float(y)) * 2.0 - 6.5;
+            s += abs(textureLod(uA, (a + o) * gInv, 0.0).r - textureLod(uB, (b + o) * gInv, 0.0).r);
+        }
+    }
+    return s / 64.0;
+}
+
+void main() {
+    ivec2 id = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(id, imageSize(uOut)))) return;
+    gCenter = vec2(id * 8 + 4);
+    gInv = 1.0 / vec2(textureSize(uA, 0));
+
+    vec2 cand[6];
+    int n = 0;
+    cand[n++] = vec2(0.0);
+    vec2 pred = vec2(0.0);
+    if (uHasCoarse == 1) {
+        ivec2 hi = textureSize(uCoarse, 0) - 1;
+        ivec2 c = min(id / 2, hi);
+        pred = round(texelFetch(uCoarse, c, 0).xy * 2.0);
+        cand[n++] = pred;
+        ivec2 off[4] = ivec2[4](ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1));
+        for (int i = 0; i < 4; i++) {
+            cand[n++] = round(texelFetch(uCoarse, clamp(c + off[i], ivec2(0), hi), 0).xy * 2.0);
+        }
+    }
+
+    vec2 best = pred;
+    float bestCost = sad(pred);
+    for (int i = 0; i < n; i++) {
+        float cost = sad(cand[i]) + LAMBDA * length(cand[i] - pred);
+        if (cost < bestCost) { bestCost = cost; best = cand[i]; }
+    }
+
+    vec2 center = best;
+    for (int dy = -uRadius; dy <= uRadius; dy++) {
+        for (int dx = -uRadius; dx <= uRadius; dx++) {
+            if (dx == 0 && dy == 0) continue;
+            vec2 v = center + vec2(float(dx), float(dy));
+            float cost = sad(v) + LAMBDA * length(v - pred);
+            if (cost < bestCost) { bestCost = cost; best = v; }
+        }
+    }
+
+    float err = sad(best);
+    vec2 sub = vec2(0.0);
+    if (uSubpixel == 1) {
+        float l = sad(best - vec2(1, 0)), r = sad(best + vec2(1, 0));
+        float u = sad(best - vec2(0, 1)), d = sad(best + vec2(0, 1));
+        float dx = l - 2.0 * err + r, dy = u - 2.0 * err + d;
+        if (dx > 1e-5) sub.x = clamp(0.5 * (l - r) / dx, -0.5, 0.5);
+        if (dy > 1e-5) sub.y = clamp(0.5 * (u - d) / dy, -0.5, 0.5);
+    }
+    imageStore(uOut, id, vec4(best + sub, err, 0.0));
+}

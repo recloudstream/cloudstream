@@ -1,0 +1,15 @@
+#version 310 es
+// Perkecil 2x sambil mengambil luma (piramida untuk motion estimation)
+precision highp float;
+precision highp sampler2D;
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform sampler2D uSrc;
+layout(rgba8, binding = 0) writeonly uniform highp image2D uOut;
+void main() {
+    ivec2 id = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(uOut);
+    if (any(greaterThanEqual(id, size))) return;
+    vec2 uv = (vec2(id) * 2.0 + 1.0) / vec2(textureSize(uSrc, 0));
+    float y = dot(textureLod(uSrc, uv, 0.0).rgb, vec3(0.299, 0.587, 0.114));
+    imageStore(uOut, id, vec4(y, y, y, 1.0));
+}

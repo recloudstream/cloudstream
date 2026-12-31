@@ -128,6 +128,28 @@
             android:title="@string/preview_seekbar"
             app:defaultValue="true"
             app:key="@string/preview_seekbar_key" />
+        <SwitchPreference
+            android:icon="@drawable/ic_smooth_motion"
+            android:summary="@string/smooth_motion_desc"
+            android:title="@string/smooth_motion"
+            app:defaultValue="false"
+            app:key="@string/smooth_motion_key" />
+        <ListPreference
+            android:entries="@array/smooth_motion_fps_names"
+            android:entryValues="@array/smooth_motion_fps_values"
+            android:icon="@drawable/ic_smooth_motion"
+            android:title="@string/smooth_motion_fps"
+            app:defaultValue="60"
+            app:key="@string/smooth_motion_fps_key"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            android:entries="@array/smooth_motion_quality_names"
+            android:entryValues="@array/smooth_motion_quality_values"
+            android:icon="@drawable/ic_smooth_motion"
+            android:title="@string/smooth_motion_quality"
+            app:defaultValue="1280"
+            app:key="@string/smooth_motion_quality_key"
+            app:useSimpleSummaryProvider="true" />
         <Preference
             android:icon="@drawable/ic_baseline_extension_24"
             android:summary="@string/software_decoding_desc"

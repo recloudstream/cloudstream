@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smooth_motion_key" translatable="false">smooth_motion_key</string>
+    <string name="smooth_motion_fps_key" translatable="false">smooth_motion_fps_key</string>
+    <string name="smooth_motion_quality_key" translatable="false">smooth_motion_quality_key</string>
+
+    <string name="smooth_motion">Smooth Motion</string>
+    <string name="smooth_motion_desc">Creates in-between frames for smoother video. Uses more battery.</string>
+    <string name="smooth_motion_fps">Smooth Motion target FPS</string>
+    <string name="smooth_motion_quality">Smooth Motion processing quality</string>
+    <string name="smooth_motion_on">Smooth Motion on</string>
+    <string name="smooth_motion_off">Smooth Motion off</string>
+    <string name="smooth_motion_stats">Smooth Motion: %1$d → %2$d fps</string>
+    <string name="smooth_motion_protected">Smooth Motion is not available for DRM or HDR video</string>
+    <string name="smooth_motion_unsupported">This device does not support Smooth Motion</string>
+
+    <string-array name="smooth_motion_fps_names" translatable="false">
+        <item>60 fps</item>
+        <item>90 fps</item>
+        <item>120 fps</item>
+    </string-array>
+    <string-array name="smooth_motion_fps_values" translatable="false">
+        <item>60</item>
+        <item>90</item>
+        <item>120</item>
+    </string-array>
+    <string-array name="smooth_motion_quality_names" translatable="false">
+        <item>960p</item>
+        <item>1280p</item>
+        <item>1920p</item>
+    </string-array>
+    <string-array name="smooth_motion_quality_values" translatable="false">
+        <item>960</item>
+        <item>1280</item>
+        <item>1920</item>
+    </string-array>
+</resources>

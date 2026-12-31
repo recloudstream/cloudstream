@@ -1,0 +1,29 @@
+#version 310 es
+// Deteksi pergantian adegan: error pencocokan dibandingkan dengan kontras gambar
+precision highp float;
+precision highp sampler2D;
+layout(local_size_x = 1, local_size_y = 1) in;
+layout(binding = 0) uniform sampler2D uField;
+layout(binding = 1) uniform sampler2D uLuma;
+layout(rgba16f, binding = 0) writeonly uniform highp image2D uOut;
+void main() {
+    ivec2 size = textureSize(uField, 0);
+    ivec2 hi = textureSize(uLuma, 0) - 1;
+    float err = 0.0, bad = 0.0, activity = 0.0;
+    for (int y = 0; y < size.y; y++) {
+        for (int x = 0; x < size.x; x++) {
+            float e = texelFetch(uField, ivec2(x, y), 0).z;
+            err += e;
+            bad += step(0.10, e);
+            ivec2 p = min(ivec2(x, y) * 8 + 4, hi);
+            ivec2 q = (p + ivec2(24, 16)) % (hi + 1);
+            activity += abs(texelFetch(uLuma, p, 0).r - texelFetch(uLuma, q, 0).r);
+        }
+    }
+    float n = float(size.x * size.y);
+    err /= n;
+    bad /= n;
+    activity /= n;
+    bool cut = err > 0.12 || bad > 0.45 || (err > 0.03 && err > 0.45 * activity);
+    imageStore(uOut, ivec2(0), vec4(cut ? 1.0 : 0.0, err, activity, 0.0));
+}

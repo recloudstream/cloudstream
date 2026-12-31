@@ -1,0 +1,83 @@
+name: CS Smooth APK
+on:
+  push:
+    branches: [smooth]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      # Kunci debug yang sama di setiap build, supaya update bisa dipasang di atas versi lama.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.android/debug.keystore
+          key: cs-smooth-debug-keystore-v1
+      - name: Siapkan kunci debug
+        run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      - name: Build engine Rust
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          (cd smoothcore && cargo test --release)
+          ABIS="arm64-v8a armeabi-v7a x86_64" sh smoothcore/build-android.sh 2>&1 | tee build.log
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleStableDebug --no-daemon 2>&1 | tee build.log
+          unzip -l app/build/outputs/apk/stable/debug/*.apk | grep libsmoothcore
+      - name: Laporkan error
+        if: failure()
+        run: |
+          set +e +o pipefail
+          { grep -E "^error|^e:|^ERROR|\.(kt|java|xml):[0-9]+|AAPT:" build.log | head -60
+            grep -A30 "What went wrong" build.log | head -50; } | cut -c1-300 | bash ci/annotate.sh error build
+          exit 0
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CS-Smooth-apk
+          path: app/build/outputs/apk/stable/debug/*.apk
+
+  uji-emulator:
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: CS-Smooth-apk
+          path: apk
+      - name: Layar virtual dengan OpenGL Mesa (supaya emulator punya OpenGL ES 3.1)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri imagemagick > /dev/null
+          Xvfb :99 -screen 0 2400x2400x24 > /dev/null 2>&1 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+      - name: Aktifkan KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -feature GLESDynamicVersion -no-window -gpu host -no-audio -no-boot-anim -camera-back none
+          script: bash ci/smoke.sh
