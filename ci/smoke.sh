@@ -5,6 +5,7 @@ PKG=com.lagradost.cloudstream3.debug
 PLAYER=com.lagradost.cloudstream3.ui.player.DownloadedPlayerActivity
 
 adb install -r apk/*.apk || exit 1
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb push ci/test.mkv /data/local/tmp/test.mkv
 adb shell "cat /data/local/tmp/test.mkv | run-as $PKG sh -c 'mkdir -p files && cat > files/test.mkv'"
@@ -42,7 +43,7 @@ shot() { adb exec-out screencap -p > "shot-$1.png"; }
 mark() { adb shell log -t SmoothTest "$1"; }
 
 play
-sleep 35
+sleep 25
 mark "1 biasa"; shot 1
 tap "Smooth Motion"; shot 2          # kontrol glass, saat dijeda
 resume 14; mark "2 smooth aktif"; shot 3
