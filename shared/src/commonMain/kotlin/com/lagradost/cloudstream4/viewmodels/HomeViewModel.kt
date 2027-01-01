@@ -681,7 +681,7 @@ class HomeViewModel(val repository: PlatformRepository, val db: Database) :
                                         SearchableDataState.from(
                                             data = persistentMapOf(),
                                             state = ImmutableBookmarkSet.zero,
-                                            sortedBy = sortByLong { it.updateTime ?: 0L },
+                                            sortedBy = sortByLong { -(it.updateTime ?: 0L) },
                                             filteredBy = {
                                                 it.bookmark != null && bookmarksActive.contains(
                                                     it.bookmark
