@@ -147,6 +147,7 @@ import com.lagradost.cloudstream3.ui.download.DownloadButtonSetup.handleDownload
 import com.lagradost.cloudstream3.ui.download.DownloadClickEvent
 import com.lagradost.cloudstream3.ui.home.AndroidRepository.noPluginsFound
 import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
+import com.lagradost.cloudstream3.ui.result.START_ACTION_LOAD_EP
 import com.lagradost.cloudstream3.ui.result.START_ACTION_RESUME_LATEST
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.AccountPin
@@ -720,24 +721,34 @@ object HomeScreen : Screen {
 
                         SearchResponseOperation.Play -> {
                             val watchEpisode = response.watchEpisode
-                            val id = response.id
-                            if (id != null && watchEpisode != null && watchEpisode.isFromDownload) {
-                                handleDownloadClick(
-                                    DownloadClickEvent(
-                                        DOWNLOAD_ACTION_PLAY_FILE,
-                                        DownloadObjects.DownloadEpisodeCached(
-                                            name = response.name,
-                                            poster = response.posterUrl,
-                                            episode = watchEpisode.episode ?: 0,
-                                            season = watchEpisode.season,
-                                            id = id,
-                                            parentId = watchEpisode.parentId,
-                                            score = null,
-                                            description = null,
-                                            cacheTime = System.currentTimeMillis(),
+                            val episodeId = watchEpisode?.episodeId
+                            if (episodeId != null) {
+                                if (watchEpisode.isFromDownload) {
+                                    handleDownloadClick(
+                                        DownloadClickEvent(
+                                            DOWNLOAD_ACTION_PLAY_FILE,
+                                            DownloadObjects.DownloadEpisodeCached(
+                                                name = response.name,
+                                                poster = response.posterUrl,
+                                                episode = watchEpisode.episode ?: 0,
+                                                season = watchEpisode.season,
+                                                id = episodeId,
+                                                parentId = watchEpisode.parentId,
+                                                score = null,
+                                                description = null,
+                                                cacheTime = System.currentTimeMillis(),
+                                            )
                                         )
                                     )
-                                )
+                                } else {
+                                    loadResult(
+                                        response.url,
+                                        response.apiName,
+                                        response.name,
+                                        START_ACTION_LOAD_EP,
+                                        episodeId
+                                    )
+                                }
                             } else {
                                 loadResult(
                                     response.url,
