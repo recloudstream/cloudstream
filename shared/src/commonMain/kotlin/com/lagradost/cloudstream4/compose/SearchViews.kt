@@ -106,10 +106,20 @@ val HORIZONTAL_POSTER_WIDTH = 240.dp
 val FOCUS_EXTRA_WIDTH = 20.dp
 val TINY_SIZE = 14.dp
 
+@Composable
+@ReadOnlyComposable
 fun posterWidth(isHorizontal: Boolean) = if (isHorizontal) {
-    HORIZONTAL_POSTER_WIDTH
+    LocalItemConfiguration.current.horizontalPosterWidth
 } else {
-    VERTICAL_POSTER_WIDTH
+    LocalItemConfiguration.current.verticalPosterWidth
+}
+
+@Composable
+@ReadOnlyComposable
+fun posterHeight(isHorizontal: Boolean) = if (isHorizontal) {
+    LocalItemConfiguration.current.horizontalPosterHeight
+} else {
+    LocalItemConfiguration.current.verticalPosterHeight
 }
 
 fun posterAspectRatio(isHorizontal: Boolean) = if (isHorizontal) {

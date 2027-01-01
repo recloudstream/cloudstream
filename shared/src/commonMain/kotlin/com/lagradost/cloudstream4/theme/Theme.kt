@@ -12,8 +12,12 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.lagradost.cloudstream4.compose.HORIZONTAL_ASPECT_RATIO
+import com.lagradost.cloudstream4.compose.HORIZONTAL_POSTER_WIDTH
 import com.lagradost.cloudstream4.compose.ItemConfiguration
 import com.lagradost.cloudstream4.compose.LocalItemConfiguration
+import com.lagradost.cloudstream4.compose.VERTICAL_ASPECT_RATIO
+import com.lagradost.cloudstream4.compose.VERTICAL_POSTER_WIDTH
 import com.lagradost.cloudstream4.compose.rememberVectorAsBitmap
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.poster
@@ -62,30 +66,34 @@ expect fun perfToColor(
 ): CloudStreamPrimaryColor
 
 @Composable
-fun modeToTheme(mode : CloudStreamThemeMode, primaryColor: CloudStreamPrimaryColor) : CloudStreamColorScheme {
+fun modeToTheme(
+    mode: CloudStreamThemeMode,
+    primaryColor: CloudStreamPrimaryColor
+): CloudStreamColorScheme {
     val dynamicTheme = DeviceTheme.resolveDynamicTheme()
     val dynamicPrimary = DeviceTheme.resolveDynamicPrimaryColor()
     val dynamicSecondary = DeviceTheme.resolveDynamicSecondaryColor()
     val systemDark = isSystemInDarkTheme()
-    val color = remember(mode, primaryColor, systemDark, dynamicTheme, dynamicPrimary, dynamicSecondary) {
-        val base = when (mode) {
-            CloudStreamThemeMode.Dark -> darkScheme()
-            CloudStreamThemeMode.Amoled -> amoledScheme()
-            CloudStreamThemeMode.AmoledLight -> amoledLightScheme()
-            CloudStreamThemeMode.Light -> lightScheme()
-            CloudStreamThemeMode.Dracula -> draculaScheme()
-            CloudStreamThemeMode.Lavender -> lavenderScheme()
-            CloudStreamThemeMode.SilentBlue -> silentBlueScheme()
-            CloudStreamThemeMode.FollowSystem -> if (systemDark) darkScheme() else lightScheme()
-            CloudStreamThemeMode.Dynamic -> dynamicTheme
+    val color =
+        remember(mode, primaryColor, systemDark, dynamicTheme, dynamicPrimary, dynamicSecondary) {
+            val base = when (mode) {
+                CloudStreamThemeMode.Dark -> darkScheme()
+                CloudStreamThemeMode.Amoled -> amoledScheme()
+                CloudStreamThemeMode.AmoledLight -> amoledLightScheme()
+                CloudStreamThemeMode.Light -> lightScheme()
+                CloudStreamThemeMode.Dracula -> draculaScheme()
+                CloudStreamThemeMode.Lavender -> lavenderScheme()
+                CloudStreamThemeMode.SilentBlue -> silentBlueScheme()
+                CloudStreamThemeMode.FollowSystem -> if (systemDark) darkScheme() else lightScheme()
+                CloudStreamThemeMode.Dynamic -> dynamicTheme
+            }
+            when {
+                mode == CloudStreamThemeMode.Dynamic -> base
+                primaryColor == CloudStreamPrimaryColor.DYNAMIC -> base.copy(primary = dynamicPrimary)
+                primaryColor == CloudStreamPrimaryColor.DYNAMIC_TWO -> base.copy(primary = dynamicSecondary)
+                else -> base.copy(primary = primaryColor.color)
+            }
         }
-        when {
-            mode == CloudStreamThemeMode.Dynamic -> base
-            primaryColor == CloudStreamPrimaryColor.DYNAMIC -> base.copy(primary = dynamicPrimary)
-            primaryColor == CloudStreamPrimaryColor.DYNAMIC_TWO -> base.copy(primary = dynamicSecondary)
-            else -> base.copy(primary = primaryColor.color)
-        }
-    }
     return color
 }
 
@@ -115,7 +123,8 @@ private fun CloudStreamColorScheme.toMaterial3ColorScheme() = if (isLight) {
     )
 }
 
-internal val LocalSharedInfiniteTransition = staticCompositionLocalOf<InfiniteTransition> { throw NotImplementedError() }
+internal val LocalSharedInfiniteTransition =
+    staticCompositionLocalOf<InfiniteTransition> { throw NotImplementedError() }
 
 /**
  * Global synchronized animation, so many items in e.g. a LazyList can animate at the same time,
@@ -127,8 +136,12 @@ fun MaterialTheme.infiniteSharedTransition() = LocalSharedInfiniteTransition.cur
 
 @Composable
 fun CloudStreamPreviewTheme(content: @Composable () -> Unit) {
+    val verticalPosterWidth = VERTICAL_POSTER_WIDTH
+    val verticalPosterHeight = verticalPosterWidth / VERTICAL_ASPECT_RATIO
+    val horizontalPosterWidth = HORIZONTAL_POSTER_WIDTH
+    val horizontalPosterHeight = horizontalPosterWidth / HORIZONTAL_ASPECT_RATIO
     CompositionLocalProvider(
-        LocalBackPress provides {  },
+        LocalBackPress provides { },
         LocalItemConfiguration provides ItemConfiguration(
             dub = true,
             hd = true,
@@ -139,8 +152,20 @@ fun CloudStreamPreviewTheme(content: @Composable () -> Unit) {
             rating = true,
             bottomTitle = true,
             star = rememberVectorAsBitmap(Res.drawable.star_filled),
-            verticalFallbackPoster = rememberVectorAsBitmap(Res.drawable.poster),
-            horizontalFallbackPoster = rememberVectorAsBitmap(Res.drawable.poster_horizontal)
+            verticalFallbackPoster = rememberVectorAsBitmap(
+                Res.drawable.poster,
+                verticalPosterWidth,
+                verticalPosterHeight
+            ),
+            horizontalFallbackPoster = rememberVectorAsBitmap(
+                Res.drawable.poster_horizontal,
+                horizontalPosterWidth,
+                horizontalPosterHeight
+            ),
+            verticalPosterWidth = verticalPosterWidth,
+            verticalPosterHeight = verticalPosterHeight,
+            horizontalPosterWidth = horizontalPosterWidth,
+            horizontalPosterHeight = horizontalPosterHeight,
         )
     ) {
         CloudStreamTheme(content = content)
