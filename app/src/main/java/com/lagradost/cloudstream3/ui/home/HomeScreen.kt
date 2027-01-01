@@ -3478,8 +3478,6 @@ object HomeScreen : Screen {
         selectedAPIName: String?,
         onAction: (HomeAction) -> Unit,
     ) {
-        val defaultFocusRequester: FocusRequester = remember { FocusRequester() }
-
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.background,
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -3491,7 +3489,18 @@ object HomeScreen : Screen {
             },
             dismissButton = {},
             text = {
-                LazyColumn {
+                val firstIndex =
+                    dialog.data.sorted.indexOfFirst { dialog.data[it]?.name == selectedAPIName }
+                val listState: LazyListState = rememberLazyListState(
+                    if (firstIndex != -1) {
+                        firstIndex + 2
+                    } else {
+                        0
+                    }
+                )
+                val defaultFocusRequester = remember { FocusRequester() }
+
+                LazyColumn(state = listState, modifier = Modifier.focusRestorer(defaultFocusRequester)) {
                     item {
                         val textState = rememberTextFieldState()
                         SideEffect(textState.text) {
@@ -3502,11 +3511,12 @@ object HomeScreen : Screen {
                     }
 
                     item {
+                        val defaultHorizontalFocusRequester = remember { FocusRequester() }
                         LazyRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusGroup()
-                                .focusRestorer(defaultFocusRequester),
+                                .focusRestorer(defaultHorizontalFocusRequester),
                             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
                             contentPadding = PaddingValues(horizontal = MaterialTheme.padding.small)
                         ) {
@@ -3517,7 +3527,7 @@ object HomeScreen : Screen {
                                 }
                                 val modifier = if (first) {
                                     first = false
-                                    Modifier.focusRequester(defaultFocusRequester)
+                                    Modifier.focusRequester(defaultHorizontalFocusRequester)
                                 } else {
                                     Modifier
                                 }
@@ -3551,7 +3561,13 @@ object HomeScreen : Screen {
                     items(dialog.data.sorted, key = { uuid -> uuid }) { uuid ->
                         val api = dialog.data[uuid]!!
                         val isSelected = selectedAPIName == api.name
-                        val (backgroundFocusRequester, button1FocusRequester, button2FocusRequester) = remember { FocusRequester.createRefs() }
+                        val (defaultBackgroundFocusRequester, button1FocusRequester, button2FocusRequester) = remember { FocusRequester.createRefs() }
+
+                        val backgroundFocusRequester = if(isSelected) {
+                            defaultFocusRequester
+                        } else {
+                            defaultBackgroundFocusRequester
+                        }
 
                         val interactionSource = remember { MutableInteractionSource() }
 

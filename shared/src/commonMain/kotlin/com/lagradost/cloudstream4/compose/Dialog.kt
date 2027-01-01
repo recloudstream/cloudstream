@@ -7,11 +7,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
@@ -112,7 +114,6 @@ fun SingleSelectDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> SingleSelectDialog(
     modifier: Modifier = Modifier,
@@ -148,7 +149,17 @@ fun <T> SingleSelectDialog(
         onDismissRequest = dismiss,
         title = title?.let { { Text(text = it) } },
         text = {
-            LazyColumn {
+            val scrollToIndex = entries.keys.indexOf(selected)
+            val listState: LazyListState = rememberLazyListState(
+                if (scrollToIndex != -1) {
+                    scrollToIndex
+                } else {
+                    0
+                }
+            )
+            val defaultFocusRequester = remember { FocusRequester() }
+
+            LazyColumn(state = listState, modifier = Modifier.focusRestorer(defaultFocusRequester)) {
                 entries.forEach { (key, value) ->
                     item(key = key) {
                         val isSelected = selected == key
@@ -161,6 +172,12 @@ fun <T> SingleSelectDialog(
                             modifier = Modifier.focusProperties {
                                 start = dismissFocus
                                 end = confirmFocus
+                            }.let { modifier ->
+                                if(isSelected) {
+                                    modifier.focusRequester(defaultFocusRequester)
+                                } else {
+                                    modifier
+                                }
                             }) {
                             if (confirmText == null) {
                                 confirm(key)
