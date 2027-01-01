@@ -553,12 +553,21 @@ object AccountScreen {
 
     @Composable
     fun PinTextField(value: String, onValueChange: (String) -> Unit) {
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+        }
+
         BlackTextField(
-            value = value, keyboardOptions = KeyboardOptions.Default.copy(
+            modifier = Modifier.focusRequester(focusRequester),
+            value = value,
+            keyboardOptions = KeyboardOptions.Default.copy(
                 imeAction = ImeAction.Done,
                 autoCorrectEnabled = false,
                 keyboardType = KeyboardType.NumberPassword,
-            ), placeHolder = stringResource(R.string.pin), onValueChange = onValueChange
+            ),
+            placeHolder = stringResource(R.string.pin),
+            onValueChange = onValueChange
         )
     }
 
