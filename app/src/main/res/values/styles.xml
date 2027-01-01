@@ -620,7 +620,12 @@
         <item name="android:navigationBarColor">?attr/primaryBlackBackground</item>
     </style>
 
+    <style name="GlassOverflowMenu" parent="Widget.AppCompat.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/glass_menu</item>
+    </style>
+
     <style name="PopupMenu" parent="@android:style/Widget.PopupMenu">
+        <item name="actionOverflowMenuStyle">@style/GlassOverflowMenu</item>
         <item name="android:backgroundTint">?attr/primaryBlackBackground</item>
     </style>
 

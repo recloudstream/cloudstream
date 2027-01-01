@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="liquid_glass">Liquid Glass</string>
+    <string name="liquid_glass_desc">Tampilan kaca, preset, dan pengaturan per komponen, dengan pratinjau</string>
+    <string name="floating_tab_bar">Floating Tab Bar</string>
+    <string name="floating_tab_bar_desc">Posisi, ukuran, transparansi, blur, dan sembunyi otomatis</string>
+    <string name="pref_category_appearance">Tampilan</string>
+    <string name="glass_component">Komponen</string>
+    <string name="glass_enable">Efek kaca</string>
+    <string name="glass_use_global">Pakai pengaturan global</string>
+    <string name="glass_blur_style">Gaya blur</string>
+    <string name="glass_reset">Kembalikan</string>
+    <string name="glass_reset_component">Reset komponen ini</string>
+    <string name="glass_reset_all">Reset semua ke bawaan</string>
+    <string name="glass_appearance">Nuansa kaca</string>
+    <string name="glass_quality">Kualitas render</string>
+    <string name="glass_animation">Animasi dan interaksi</string>
+    <string name="glass_anim_enable">Animasi</string>
+    <string name="glass_anim_speed">Kecepatan animasi (%)</string>
+    <string name="glass_anim_duration">Durasi transisi (ms)</string>
+    <string name="glass_spring">Pantulan (spring)</string>
+    <string name="glass_touch">Respons tekan</string>
+    <string name="glass_interactive">Kilau mengikuti sentuhan</string>
+    <string name="glass_parallax">Parallax saat menggulir</string>
+    <string name="glass_movement">Kilau bergerak (lebih boros baterai)</string>
+    <string name="glass_presets">Preset</string>
+    <string name="glass_apply">Terapkan ke semua</string>
+    <string name="glass_rename">Ubah nama</string>
+    <string name="glass_delete">Hapus</string>
+    <string name="glass_save_preset">Simpan tampilan sekarang sebagai preset</string>
+    <string name="glass_preset_name">Nama preset</string>
+    <string name="glass_dynamic_tint">Warna dinamis (ikuti warna tema)</string>
+    <string name="glass_hue">Rona</string>
+    <string name="glass_saturation">Saturasi</string>
+    <string name="glass_lightness">Terang</string>
+    <string name="tabbar_floating">Tab bar melayang</string>
+    <string name="tabbar_align">Perataan</string>
+    <string name="tabbar_width">Lebar (%)</string>
+    <string name="tabbar_height">Tinggi (dp)</string>
+    <string name="tabbar_gap">Jarak dari bawah (dp)</string>
+    <string name="tabbar_spacing">Jarak samping isi (dp)</string>
+    <string name="tabbar_animation">Animasi muncul/sembunyi</string>
+    <string name="tabbar_autohide">Sembunyi otomatis saat gulir ke bawah</string>
+    <string-array name="glass_parts">
+        <item>Global</item>
+        <item>Floating tab bar</item>
+        <item>Navigation bar (TV/landscape)</item>
+        <item>Top app bar</item>
+        <item>Panel pengaturan</item>
+        <item>Dialog dan popup</item>
+        <item>Kontrol pemutar</item>
+        <item>Bottom sheet</item>
+        <item>Kartu dan wadah</item>
+        <item>Menu dan dropdown</item>
+    </string-array>
+    <string-array name="glass_params">
+        <item>Intensitas efek</item>
+        <item>Blur latar</item>
+        <item>Kepekatan</item>
+        <item>Pembiasan (Android 13+)</item>
+        <item>Distorsi permukaan (Android 13+)</item>
+        <item>Pantulan</item>
+        <item>Highlight tepi</item>
+        <item>Kilau titik (specular)</item>
+        <item>Kekuatan warna</item>
+        <item>Kepekatan garis tepi</item>
+        <item>Pendar tepi</item>
+        <item>Bayangan</item>
+        <item>Radius sudut (dp)</item>
+        <item>Kedalaman lapisan</item>
+        <item>Kecerahan permukaan</item>
+        <item>Efek frost</item>
+        <item>Gaya blur</item>
+    </string-array>
+    <string-array name="glass_blur_styles">
+        <item>Lembut</item>
+        <item>Cerah</item>
+        <item>Matte</item>
+    </string-array>
+    <string-array name="glass_appearance_names">
+        <item>Ikuti tema</item>
+        <item>Kaca terang</item>
+        <item>Kaca gelap</item>
+    </string-array>
+    <string-array name="glass_quality_names">
+        <item>Auto adaptif</item>
+        <item>Kualitas tinggi</item>
+        <item>Seimbang</item>
+        <item>Performa (tanpa blur)</item>
+    </string-array>
+    <string-array name="glass_preset_names">
+        <item>Default</item>
+        <item>Bening</item>
+        <item>Frosted</item>
+        <item>Kristal</item>
+        <item>Gelap</item>
+        <item>Minimal</item>
+    </string-array>
+    <string-array name="tabbar_align_names">
+        <item>Kiri</item>
+        <item>Tengah</item>
+        <item>Kanan</item>
+    </string-array>
+</resources>

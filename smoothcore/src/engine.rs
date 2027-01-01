@@ -44,6 +44,8 @@ pub struct Engine {
     pub width: i32,
     pub height: i32,
     external: bool,
+    /// 0 = ringan, 1 = seimbang, 2 = teliti (jangkauan pencarian gerak).
+    quality: i32,
     frames: [Frame; 2],
     cur: usize,
     count: u32,
@@ -106,7 +108,7 @@ unsafe fn dispatch(out: Tex, fmt: u32) {
 
 impl Engine {
     /// `external` = true kalau sumbernya SurfaceTexture Android (samplerExternalOES).
-    pub unsafe fn new(width: i32, height: i32, external: bool) -> Result<Engine, String> {
+    pub unsafe fn new(width: i32, height: i32, external: bool, quality: i32) -> Result<Engine, String> {
         if width < 64 || height < 64 {
             return Err("video terlalu kecil".into());
         }
@@ -149,6 +151,7 @@ impl Engine {
             width,
             height,
             external,
+            quality,
             frames,
             cur: 0,
             count: 0,
@@ -220,9 +223,15 @@ impl Engine {
             // level terkasar tidak memakai uCoarse, tapi sampler tetap harus valid
             self.field[if coarsest { 0 } else { l + 1 }].bind(2);
             glUniform1i(loc(self.motion, c"uHasCoarse"), i32::from(!coarsest));
-            let radius = if coarsest { 4 } else if l == 0 { 1 } else { 2 };
+            // [terkasar, tengah, terhalus]
+            let [wide, mid, fine] = match self.quality {
+                0 => [3, 1, 0],
+                2 => [5, 2, 2],
+                _ => [4, 2, 1],
+            };
+            let radius = if coarsest { wide } else if l == 0 { fine } else { mid };
             glUniform1i(loc(self.motion, c"uRadius"), radius);
-            glUniform1i(loc(self.motion, c"uSubpixel"), i32::from(l == 0));
+            glUniform1i(loc(self.motion, c"uSubpixel"), i32::from(l == 0 && self.quality > 0));
             dispatch(self.field[l], RGBA16F);
         }
         glUseProgram(self.median);

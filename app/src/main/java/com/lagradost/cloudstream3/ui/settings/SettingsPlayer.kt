@@ -9,6 +9,7 @@ import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.actions.VideoClickActionHolder
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.ui.BasePreferenceFragmentCompat
+import com.lagradost.cloudstream3.ui.player.smooth.showDiagnosticDialog
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityProfileDialog
 import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
 import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
@@ -52,6 +53,22 @@ class SettingsPlayer : BasePreferenceFragmentCompat() {
             ),
             TV or EMULATOR
         )
+
+        // Resolusi dan pencarian gerak hanya dipakai pada mode Kustom.
+        fun showCustomSmooth(mode: Any?) {
+            getPref(R.string.smooth_motion_quality_key)?.isVisible = mode == "custom"
+            getPref(R.string.smooth_motion_level_key)?.isVisible = mode == "custom"
+        }
+        showCustomSmooth(settingsManager.getString(getString(R.string.smooth_motion_mode_key), "auto"))
+        getPref(R.string.smooth_motion_mode_key)?.setOnPreferenceChangeListener { _, value ->
+            showCustomSmooth(value)
+            true
+        }
+
+        getPref(R.string.diagnostic_key)?.setOnPreferenceClickListener {
+            activity?.let { showDiagnosticDialog(it) }
+            return@setOnPreferenceClickListener true
+        }
 
         getPref(R.string.preview_seekbar_key)?.hideOn(TV)
         getPref(R.string.pref_category_android_tv_key)?.hideOn(PHONE)

@@ -1,37 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="smooth_motion_key" translatable="false">smooth_motion_key</string>
+    <string name="smooth_motion_mode_key" translatable="false">smooth_motion_mode_key</string>
     <string name="smooth_motion_fps_key" translatable="false">smooth_motion_fps_key</string>
     <string name="smooth_motion_quality_key" translatable="false">smooth_motion_quality_key</string>
+    <string name="smooth_motion_level_key" translatable="false">smooth_motion_level_key</string>
+    <string name="smooth_motion_strength_key" translatable="false">smooth_motion_strength_key</string>
+    <string name="smooth_motion_offset_key" translatable="false">smooth_motion_offset_key</string>
+    <string name="smooth_motion_compare_key" translatable="false">smooth_motion_compare_key</string>
+    <string name="stats_for_nerds_key" translatable="false">stats_for_nerds_key</string>
+    <string name="diagnostic_key" translatable="false">diagnostic_key</string>
 
     <string name="smooth_motion">Smooth Motion</string>
     <string name="smooth_motion_desc">Creates in-between frames for smoother video. Uses more battery.</string>
-    <string name="smooth_motion_fps">Smooth Motion target FPS</string>
-    <string name="smooth_motion_quality">Smooth Motion processing quality</string>
+    <string name="smooth_motion_mode">Smooth Motion mode</string>
+    <string name="smooth_motion_fps">Target FPS</string>
+    <string name="smooth_motion_strength">Motion intensity (%)</string>
+    <string name="smooth_motion_strength_desc">100 = fully interpolated. Lower it if moving edges look odd.</string>
+    <string name="smooth_motion_quality">Processing resolution (Custom mode)</string>
+    <string name="smooth_motion_level">Motion search (Custom mode)</string>
+    <string name="smooth_motion_offset">A/V sync correction (ms)</string>
+    <string name="smooth_motion_offset_desc">Positive delays the picture (sound late, e.g. Bluetooth). Negative shows it earlier.</string>
+    <string name="smooth_motion_compare">Compare split screen</string>
+    <string name="smooth_motion_compare_desc">Left: original. Right: Smooth Motion.</string>
     <string name="smooth_motion_on">Smooth Motion on</string>
     <string name="smooth_motion_off">Smooth Motion off</string>
     <string name="smooth_motion_stats">Smooth Motion: %1$d → %2$d fps</string>
     <string name="smooth_motion_protected">Smooth Motion is not available for DRM or HDR video</string>
     <string name="smooth_motion_unsupported">This device does not support Smooth Motion</string>
-
-    <string-array name="smooth_motion_fps_names" translatable="false">
-        <item>60 fps</item>
-        <item>90 fps</item>
-        <item>120 fps</item>
+    <string name="pref_category_stats">Stats and diagnostics</string>
+    <string name="stats_for_nerds">Stats for Nerds</string>
+    <string name="stats_for_nerds_desc">Show live playback numbers on the video. Also: hold the Smooth Motion button.</string>
+    <string name="diagnostic">Diagnostics</string>
+    <string name="diagnostic_desc">Player errors, buffering and warnings. Can be copied or shared.</string>
+    <string name="diagnostic_empty">No events yet. Play a video first.</string>
+    <string name="diagnostic_copy">Copy</string>
+    <string name="diagnostic_share">Share</string>
+    <string name="diagnostic_clear">Clear</string>
+    <string-array name="smooth_motion_mode_names">
+        <item>Auto: lowers load by itself (recommended)</item>
+        <item>Performance: 960p, coolest</item>
+        <item>Balanced: 1280p</item>
+        <item>Quality: 1920p, needs a fast GPU</item>
+        <item>Custom: use the two settings below</item>
+    </string-array>
+    <string-array name="smooth_motion_mode_values" translatable="false">
+        <item>auto</item>
+        <item>performance</item>
+        <item>balanced</item>
+        <item>quality</item>
+        <item>custom</item>
+    </string-array>
+    <string-array name="smooth_motion_fps_names">
+        <item>60 fps: recommended</item>
+        <item>90 fps: needs a 90/120 Hz screen</item>
+        <item>120 fps: heaviest</item>
+        <item>Follow the screen refresh rate</item>
     </string-array>
     <string-array name="smooth_motion_fps_values" translatable="false">
         <item>60</item>
         <item>90</item>
         <item>120</item>
+        <item>0</item>
     </string-array>
-    <string-array name="smooth_motion_quality_names" translatable="false">
-        <item>960p</item>
-        <item>1280p</item>
-        <item>1920p</item>
+    <string-array name="smooth_motion_quality_names">
+        <item>640p: very light</item>
+        <item>960p: light</item>
+        <item>1280p: balanced</item>
+        <item>1920p: sharpest</item>
     </string-array>
     <string-array name="smooth_motion_quality_values" translatable="false">
+        <item>640</item>
         <item>960</item>
         <item>1280</item>
         <item>1920</item>
+    </string-array>
+    <string-array name="smooth_motion_level_names">
+        <item>Fast: small movements</item>
+        <item>Normal</item>
+        <item>Wide: very large movements, heavier</item>
+    </string-array>
+    <string-array name="smooth_motion_level_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
     </string-array>
 </resources>

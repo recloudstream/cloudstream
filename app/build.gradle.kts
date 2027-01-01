@@ -162,6 +162,30 @@ android {
         }
     }
 
+    buildTypes {
+        // APK untuk dipakai sehari-hari: tidak debuggable (jauh lebih responsif), tapi
+        // applicationId dan kunci tanda tangan sama dengan debug supaya bisa dipasang menimpa.
+        create("smooth") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
+    }
+
+    // ikon dan nama debug dipakai juga, supaya tidak tertukar dengan CloudStream resmi
+    sourceSets.getByName("smooth").res.directories.add("src/debug/res")
+
+    splits {
+        abi {
+            // -PabiSplits: satu APK per arsitektur CPU (jauh lebih kecil)
+            isEnable = providers.gradleProperty("abiSplits").isPresent
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+
     flavorDimensions.add("state")
     productFlavors {
         create("stable") {

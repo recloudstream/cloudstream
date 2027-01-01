@@ -86,8 +86,8 @@ object InAppUpdater {
     private suspend fun Activity.getAppUpdate(installPrerelease: Boolean): Update {
         return try {
             when {
-                // No updates on debug version
-                BuildConfig.DEBUG -> Update(false, null, null, null, null)
+                // No updates on debug version; build "smooth" jangan ditimpa rilis resmi
+                BuildConfig.DEBUG || BuildConfig.BUILD_TYPE == "smooth" -> Update(false, null, null, null, null)
                 BuildConfig.FLAVOR == "prerelease" || installPrerelease -> getPreReleaseUpdate()
                 else -> getReleaseUpdate()
             }

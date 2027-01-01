@@ -82,6 +82,8 @@ import com.lagradost.cloudstream3.databinding.ActivityMainTvBinding
 import com.lagradost.cloudstream3.databinding.BottomResultviewPreviewBinding
 import com.lagradost.cloudstream3.mvvm.Resource
 import com.lagradost.cloudstream3.mvvm.logError
+import com.lagradost.cloudstream3.ui.glass.FloatingTabBar
+import com.lagradost.cloudstream3.ui.glass.GlassStyler
 import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.mvvm.observe
 import com.lagradost.cloudstream3.mvvm.observeNullable
@@ -607,6 +609,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 }
             }
         }
+
+        tabBar?.onDestination(destination.id)
     }
 
     //private var mCastSession: CastSession? = null
@@ -912,6 +916,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
     }
 
     var binding: ActivityMainBinding? = null
+    private var tabBar: FloatingTabBar? = null
 
     object TvFocus {
         data class FocusTarget(
@@ -1203,6 +1208,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         MainAPI.settingsForProvider = settingsForProvider
 
         loadThemes(this)
+        supportFragmentManager.registerFragmentLifecycleCallbacks(GlassStyler, true)
         enableEdgeToEdgeCompat()
         setNavigationBarColorCompat(R.attr.primaryGrayBackground)
         updateLocale()
@@ -1312,6 +1318,11 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     }
                 }
             }
+        }
+
+        // Liquid Glass + tab bar melayang; dipasang setelah padding inset di atas
+        tabBar = binding?.let {
+            FloatingTabBar(this, it.navView, it.navRailView, it.backdropSource).also { bar -> bar.apply() }
         }
 
         // overscan

@@ -1,6 +1,6 @@
 //! Jembatan ke Java: objek com.lagradost.cloudstream3.ui.player.smooth.SmoothNative
 #![allow(non_snake_case)]
-use crate::clock::FrameClock;
+use crate::clock::{soften, FrameClock};
 use crate::engine::Engine;
 use std::ffi::c_void;
 
@@ -27,8 +27,8 @@ fn log_error(msg: &str) {
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_lagradost_cloudstream3_ui_player_smooth_SmoothNative_create(_e: Env, _c: Class, w: i32, h: i32) -> i64 {
-    match unsafe { Engine::new(w, h, true) } {
+pub extern "system" fn Java_com_lagradost_cloudstream3_ui_player_smooth_SmoothNative_create(_e: Env, _c: Class, w: i32, h: i32, quality: i32) -> i64 {
+    match unsafe { Engine::new(w, h, true, quality) } {
         Ok(engine) => Box::into_raw(Box::new(Session { engine, clock: FrameClock::default() })) as i64,
         Err(e) => {
             log_error(&e);
@@ -56,15 +56,15 @@ pub extern "system" fn Java_com_lagradost_cloudstream3_ui_player_smooth_SmoothNa
     d: f32,
     tx: f32,
     ty: f32,
-    pts_ns: i64,
-    arrival_ns: i64,
+    due_ns: i64,
     estimate: u8,
-) {
-    let Some(s) = (unsafe { (handle as *mut Session).as_mut() }) else { return };
-    if s.clock.on_frame(pts_ns, arrival_ns) {
+) -> i64 {
+    let Some(s) = (unsafe { (handle as *mut Session).as_mut() }) else { return 0 };
+    if s.clock.on_frame(due_ns, due_ns) {
         s.engine.reset();
     }
     unsafe { s.engine.push_frame(texture as u32, [a, b, c, d, tx, ty], estimate != 0) };
+    s.clock.due_ns()
 }
 
 #[no_mangle]
@@ -73,7 +73,7 @@ pub extern "system" fn Java_com_lagradost_cloudstream3_ui_player_smooth_SmoothNa
     _c: Class,
     handle: i64,
     fbo: i32,
-    vsync_ns: i64,
+    content_ns: i64,
     x: i32,
     y: i32,
     w: i32,
@@ -85,7 +85,8 @@ pub extern "system" fn Java_com_lagradost_cloudstream3_ui_player_smooth_SmoothNa
     tx: f32,
     ty: f32,
     mode: i32,
+    strength: f32,
 ) {
     let Some(s) = (unsafe { (handle as *mut Session).as_mut() }) else { return };
-    unsafe { s.engine.render(fbo as u32, [x, y, w, h], [a, b, c, d, tx, ty], s.clock.phase(vsync_ns), mode) };
+    unsafe { s.engine.render(fbo as u32, [x, y, w, h], [a, b, c, d, tx, ty], soften(s.clock.phase(content_ns), strength), mode) };
 }

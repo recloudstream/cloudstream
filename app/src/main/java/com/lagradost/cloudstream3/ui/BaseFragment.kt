@@ -15,6 +15,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.mvvm.logError
+import com.lagradost.cloudstream3.ui.glass.GlassPart
 import com.lagradost.cloudstream3.ui.settings.SettingsFragment.Companion.setSystemBarsPadding
 import com.lagradost.cloudstream3.utils.txt
 
@@ -240,6 +241,11 @@ abstract class BaseBottomSheetDialogFragment<T : ViewBinding>(
     override val bindingCreator: BaseFragment.BindingCreator<T>
 ) : BottomSheetDialogFragment(), BaseFragmentHelper<T> {
     override var _binding: T? = null
+
+    override fun onStart() {
+        super.onStart()
+        dialog?.applyGlass(GlassPart.SHEET)
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,

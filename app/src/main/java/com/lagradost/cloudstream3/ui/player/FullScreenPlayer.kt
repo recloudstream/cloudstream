@@ -1405,6 +1405,8 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         // This player is always full-screen; tell PlayerView so volume-key handling is active.
         playerHostView?.isFullScreen = true
         playerHostView?.smoothMotion?.allowed = true
+        playerHostView?.playerStats?.allowed = true
+        playerHostView?.playerStats?.apply()
         updateSmoothButton()
 
         // Wire up the snap-hint outline view and schedule brightness overlay bounds update
@@ -1538,6 +1540,11 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
                 onPlayerInteraction()
                 autoHide()
                 toggleSmoothMotion()
+            }
+            // tekan lama: tampilkan / sembunyikan Stats for Nerds
+            playerSmoothBtt.setOnLongClickListener {
+                playerHostView?.playerStats?.toggle()
+                true
             }
 
             playerSpeedBtt.setOnClickListener {

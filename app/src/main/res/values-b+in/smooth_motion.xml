@@ -1,10 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="smooth_motion_desc">Membuat frame tambahan supaya video lebih mulus. Lebih boros baterai.</string>
-    <string name="smooth_motion_fps">Target FPS Smooth Motion</string>
-    <string name="smooth_motion_quality">Kualitas proses Smooth Motion</string>
+    <string name="smooth_motion_mode">Mode Smooth Motion</string>
+    <string name="smooth_motion_fps">Target FPS</string>
+    <string name="smooth_motion_strength">Intensitas gerak (%)</string>
+    <string name="smooth_motion_strength_desc">100 = interpolasi penuh. Turunkan kalau tepi benda bergerak terlihat aneh.</string>
+    <string name="smooth_motion_quality">Resolusi proses (mode Kustom)</string>
+    <string name="smooth_motion_level">Pencarian gerak (mode Kustom)</string>
+    <string name="smooth_motion_offset">Koreksi sinkron suara (ms)</string>
+    <string name="smooth_motion_offset_desc">Positif menunda gambar (suara telat, mis. Bluetooth). Negatif memajukan gambar.</string>
+    <string name="smooth_motion_compare">Bandingkan layar terbagi</string>
+    <string name="smooth_motion_compare_desc">Kiri: asli. Kanan: Smooth Motion.</string>
     <string name="smooth_motion_on">Smooth Motion aktif</string>
     <string name="smooth_motion_off">Smooth Motion nonaktif</string>
     <string name="smooth_motion_protected">Smooth Motion tidak tersedia untuk video DRM atau HDR</string>
     <string name="smooth_motion_unsupported">Perangkat ini tidak mendukung Smooth Motion</string>
+    <string name="pref_category_stats">Statistik dan diagnostik</string>
+    <string name="stats_for_nerds">Stats for Nerds</string>
+    <string name="stats_for_nerds_desc">Tampilkan angka pemutaran di atas video. Bisa juga: tekan lama tombol Smooth Motion.</string>
+    <string name="diagnostic">Diagnostik</string>
+    <string name="diagnostic_desc">Error pemutar, buffering, dan peringatan. Bisa disalin atau dibagikan.</string>
+    <string name="diagnostic_empty">Belum ada catatan. Putar video dulu.</string>
+    <string name="diagnostic_copy">Salin</string>
+    <string name="diagnostic_share">Bagikan</string>
+    <string name="diagnostic_clear">Hapus</string>
+    <string-array name="smooth_motion_mode_names">
+        <item>Auto: turunkan beban sendiri (disarankan)</item>
+        <item>Hemat: 960p, paling adem</item>
+        <item>Seimbang: 1280p</item>
+        <item>Kualitas: 1920p, butuh GPU kencang</item>
+        <item>Kustom: pakai dua pengaturan di bawah</item>
+    </string-array>
+    <string-array name="smooth_motion_fps_names">
+        <item>60 fps: disarankan</item>
+        <item>90 fps: butuh layar 90/120 Hz</item>
+        <item>120 fps: paling berat</item>
+        <item>Ikuti refresh rate layar</item>
+    </string-array>
+    <string-array name="smooth_motion_quality_names">
+        <item>640p: sangat ringan</item>
+        <item>960p: ringan</item>
+        <item>1280p: seimbang</item>
+        <item>1920p: paling tajam</item>
+    </string-array>
+    <string-array name="smooth_motion_level_names">
+        <item>Cepat: gerakan kecil</item>
+        <item>Normal</item>
+        <item>Luas: gerakan sangat besar, lebih berat</item>
+    </string-array>
 </resources>

@@ -13,6 +13,7 @@ import com.lagradost.cloudstream3.SearchQuality
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.ui.BasePreferenceFragmentCompat
 import com.lagradost.cloudstream3.ui.clear
+import com.lagradost.cloudstream3.ui.glass.showGlassSettings
 import com.lagradost.cloudstream3.ui.home.HomeChildItemAdapter
 import com.lagradost.cloudstream3.ui.home.ParentItemAdapter
 import com.lagradost.cloudstream3.ui.search.SearchAdapter
@@ -48,6 +49,16 @@ class SettingsUI : BasePreferenceFragmentCompat() {
             val padding = (newValue as? Int)?.toPx ?: return@setOnPreferenceChangeListener true
             (pref.context.getActivity() as? MainActivity)?.binding?.homeRoot?.setPadding(padding, padding, padding, padding)
             return@setOnPreferenceChangeListener true
+        }
+
+        getPref(R.string.liquid_glass_key)?.setOnPreferenceClickListener {
+            activity?.let { showGlassSettings(it, tabBarPage = false) }
+            return@setOnPreferenceClickListener true
+        }
+
+        getPref(R.string.floating_tab_bar_key)?.setOnPreferenceClickListener {
+            activity?.let { showGlassSettings(it, tabBarPage = true) }
+            return@setOnPreferenceClickListener true
         }
 
         getPref(R.string.bottom_title_key)?.setOnPreferenceChangeListener { _, _ ->

@@ -2,6 +2,19 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
+    <PreferenceCategory android:title="@string/pref_category_appearance">
+        <Preference
+            android:icon="@drawable/ic_baseline_color_lens_24"
+            android:key="@string/liquid_glass_key"
+            android:summary="@string/liquid_glass_desc"
+            android:title="@string/liquid_glass" />
+        <Preference
+            android:icon="@drawable/ic_baseline_color_lens_24"
+            android:key="@string/floating_tab_bar_key"
+            android:summary="@string/floating_tab_bar_desc"
+            android:title="@string/floating_tab_bar" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/pref_category_looks">
         <Preference
             android:icon="@drawable/ic_baseline_color_lens_24"

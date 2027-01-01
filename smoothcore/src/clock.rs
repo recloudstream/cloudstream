@@ -48,13 +48,26 @@ impl FrameClock {
         jumped
     }
 
+    /// Posisi di antara frame lama (0) dan frame baru (1) untuk waktu konten `now`.
+    /// `start` adalah jadwal tampil frame baru, jadi t = 1 tepat pada jadwalnya.
     pub fn phase(&self, now: i64) -> f32 {
-        ((now - self.start) as f64 / self.interval as f64).clamp(0.0, 1.0) as f32
+        ((now - self.start + self.interval) as f64 / self.interval as f64).clamp(0.0, 1.0) as f32
+    }
+
+    /// Jadwal tampil (sudah diratakan) frame terbaru.
+    pub fn due_ns(&self) -> i64 {
+        self.start
     }
 
     pub fn interval_ns(&self) -> i64 {
         self.interval
     }
+}
+
+/// Intensitas gerak: 1 = interpolasi penuh, 0 = hanya frame asli (tanpa frame buatan).
+pub fn soften(t: f32, strength: f32) -> f32 {
+    let nearest = if t < 0.5 { 0.0 } else { 1.0 };
+    nearest + (t - nearest) * strength.clamp(0.0, 1.0)
 }
 
 #[cfg(test)]
@@ -70,8 +83,9 @@ mod tests {
             c.on_frame(i * step, i * step + jitter);
         }
         assert!((c.interval_ns() - step).abs() < 100_000);
-        let mid = c.phase(99 * step + step / 2);
+        let mid = c.phase(99 * step - step / 2);
         assert!((mid - 0.5).abs() < 0.1, "phase {mid}");
+        assert!((c.due_ns() - 99 * step).abs() < 1_000_000);
     }
 
     #[test]
@@ -93,5 +107,13 @@ mod tests {
         assert!(!c.on_frame(33_000_000, 33_001_000));
         assert!(c.on_frame(10_000_000_000, 66_000_000));
         assert_eq!(c.phase(5_000_000_000), 1.0);
+    }
+
+    #[test]
+    fn intensity_pulls_towards_real_frames() {
+        assert_eq!(soften(0.25, 1.0), 0.25);
+        assert_eq!(soften(0.25, 0.0), 0.0);
+        assert_eq!(soften(0.75, 0.0), 1.0);
+        assert_eq!(soften(0.75, 0.5), 0.875);
     }
 }

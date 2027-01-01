@@ -36,7 +36,7 @@ fn main() {
     let mut output = Vec::new();
     unsafe {
         init_egl();
-        let mut engine = Engine::new(w, h, false).expect("engine");
+        let mut engine = Engine::new(w, h, false, std::env::var("QUALITY").ok().and_then(|v| v.parse().ok()).unwrap_or(1)).expect("engine");
         let make = || {
             let mut t = 0;
             glGenTextures(1, &mut t);

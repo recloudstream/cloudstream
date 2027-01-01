@@ -36,22 +36,38 @@ jobs:
         run: |
           export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           ABIS="arm64-v8a armeabi-v7a x86_64" sh smoothcore/build-android.sh 2>&1 | tee build.log
-      - name: Build APK
+      - name: Uji unit dan build APK
         run: |
           chmod +x gradlew
-          ./gradlew assembleStableDebug --no-daemon 2>&1 | tee build.log
-          unzip -l app/build/outputs/apk/stable/debug/*.apk | grep libsmoothcore
+          ./gradlew testStableDebugUnitTest --tests '*GlassStyleTest' assembleStableSmooth -PabiSplits --no-daemon 2>&1 | tee build.log
+          unzip -l app/build/outputs/apk/stable/smooth/*arm64-v8a*.apk | grep libsmoothcore
+      - name: Ukuran APK
+        run: |
+          set +o pipefail
+          dir=app/build/outputs/apk/stable/smooth
+          { ls -l $dir/*.apk | awk '{printf "%.1f MB  %s\n", $5/1048576, $NF}' | sed "s|$dir/||"
+            echo "isi APK arm64 (terkompres):"
+            unzip -lv $dir/*arm64-v8a*.apk | awk 'NF>=8 && $1 ~ /^[0-9]+$/ {name=$8; if (name ~ /^lib\//) {n=split(name,p,"/"); name=p[n]} else if (name ~ /\.dex$/) name="dex"; else {split(name,p,"/"); name=p[1]} size[name]+=$3} END {for (k in size) printf "%.1f MB  %s\n", size[k]/1048576, k}' | sort -nr | head -16
+          } | bash ci/annotate.sh notice ukuran-apk
       - name: Laporkan error
         if: failure()
         run: |
           set +e +o pipefail
-          { grep -E "^error|^e:|^ERROR|\.(kt|java|xml):[0-9]+|AAPT:" build.log | head -60
+          { grep -E "^error|^e:|^ERROR|\.(kt|java|xml):[0-9]+|AAPT:|FAILED|Test.*(Exception|Error)" build.log | head -60
             grep -A30 "What went wrong" build.log | head -50; } | cut -c1-300 | bash ci/annotate.sh error build
           exit 0
       - uses: actions/upload-artifact@v7
         with:
-          name: CS-Smooth-apk
-          path: app/build/outputs/apk/stable/debug/*.apk
+          name: CS-Smooth-HP-arm64
+          path: app/build/outputs/apk/stable/smooth/*arm64-v8a*.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CS-Smooth-TV-32bit
+          path: app/build/outputs/apk/stable/smooth/*armeabi-v7a*.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: CS-Smooth-emulator
+          path: app/build/outputs/apk/stable/smooth/*x86_64*.apk
 
   uji-emulator:
     needs: apk
@@ -60,7 +76,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
         with:
-          name: CS-Smooth-apk
+          name: CS-Smooth-emulator
           path: apk
       - name: Layar virtual dengan OpenGL Mesa (supaya emulator punya OpenGL ES 3.1)
         run: |
@@ -80,3 +96,9 @@ jobs:
           profile: pixel_2
           emulator-options: -feature GLESDynamicVersion -no-window -gpu host -no-audio -no-boot-anim -camera-back none
           script: bash ci/smoke.sh
+      - name: Gambar pemutar
+        if: always()
+        run: bash ci/images.sh img
+      - name: Gambar layar aplikasi
+        if: always()
+        run: bash ci/images.sh ui

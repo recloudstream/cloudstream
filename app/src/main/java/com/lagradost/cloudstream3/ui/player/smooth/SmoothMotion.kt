@@ -40,6 +40,12 @@ class SmoothMotion(private val host: () -> PlayerView?) : SmoothVideoView.Listen
     private var failed = false
     private var announce = false
     private var warnedProtected = false
+    private var slowSeconds = 0
+    private var downgrade = 0 // penurunan otomatis pada mode Auto
+
+    /** Angka terakhir dari renderer; null kalau Smooth Motion tidak sedang dipakai. */
+    var stats: SmoothStats? = null
+        private set
 
     private val playerListener = object : Player.Listener {
         override fun onVideoSizeChanged(videoSize: VideoSize) = apply()
@@ -68,6 +74,9 @@ class SmoothMotion(private val host: () -> PlayerView?) : SmoothVideoView.Listen
             host()?.videoSurfaceView?.visibility = View.VISIBLE
             player = newPlayer
             warnedProtected = false
+            slowSeconds = 0
+            downgrade = 0
+            stats = null
             newPlayer?.addListener(playerListener)
         }
         apply()
@@ -89,6 +98,7 @@ class SmoothMotion(private val host: () -> PlayerView?) : SmoothVideoView.Listen
         if (isProtectedOrHdr(exo)) {
             if (!warnedProtected) {
                 warnedProtected = true
+                DiagnosticLog.warn("Smooth Motion dilewati: video DRM atau HDR")
                 showToast(R.string.smooth_motion_protected, Toast.LENGTH_SHORT)
             }
             detach()
@@ -96,15 +106,13 @@ class SmoothMotion(private val host: () -> PlayerView?) : SmoothVideoView.Listen
         }
 
         val target = view ?: createView(playerView) ?: return
-        target.configure(
-            size.width, size.height,
-            SmoothSettings.targetFps(context), SmoothSettings.maxSide(context),
-        )
+        target.configure(size.width, size.height, adapted(SmoothSettings.load(context)))
         val output = surface ?: return // menunggu surface OpenGL siap
         if (attachedTo !== output) {
             attachedTo = output
             announce = true
             exo.setVideoSurface(output)
+            DiagnosticLog.info("Smooth Motion aktif: ${size.width}x${size.height}, ${SmoothSettings.load(context)}")
             playerView.videoSurfaceView?.visibility = View.INVISIBLE
             redrawIfPaused(exo)
         }
@@ -133,7 +141,13 @@ class SmoothMotion(private val host: () -> PlayerView?) : SmoothVideoView.Listen
         return created
     }
 
+    private fun adapted(config: SmoothConfig): SmoothConfig {
+        if (!config.adaptive || downgrade == 0) return config
+        return config.copy(quality = 0, maxSide = if (downgrade == 1) 1280 else if (downgrade == 2) 960 else 640)
+    }
+
     private fun detach() {
+        stats = null
         val old = view ?: return
         if (attachedTo != null) restoreOutput()
         view = null
@@ -145,6 +159,7 @@ class SmoothMotion(private val host: () -> PlayerView?) : SmoothVideoView.Listen
     }
 
     private fun restoreOutput() {
+        DiagnosticLog.info("Smooth Motion dilepas, kembali ke pemutar biasa")
         attachedTo = null
         val original = host()?.videoSurfaceView ?: return
         original.visibility = View.VISIBLE
@@ -188,21 +203,42 @@ class SmoothMotion(private val host: () -> PlayerView?) : SmoothVideoView.Listen
 
     override fun onEngineError() {
         failed = true
+        DiagnosticLog.error("Engine Smooth Motion gagal dibuat di perangkat ini")
         detach()
         showToast(R.string.smooth_motion_unsupported, Toast.LENGTH_LONG)
     }
 
-    override fun onStats(sourceFps: Int, shownFps: Int) {
-        Log.i(TAG, "stats source=$sourceFps shown=$shownFps")
+    override fun onStats(stats: SmoothStats) {
+        this.stats = stats
+        Log.i(
+            TAG, "stats source=${stats.sourceFps} shown=${stats.shownFps} skip=${stats.skipped} " +
+                    "lag=${"%.0f".format(stats.lagMs)}ms render=${"%.1f".format(stats.renderMs)}ms " +
+                    "${stats.width}x${stats.height}"
+        )
+        adapt(stats)
         // Beri tahu sekali setelah videonya benar-benar berjalan.
-        if (announce && sourceFps > 5) {
+        if (announce && stats.sourceFps > 5) {
             announce = false
             val context = host()?.context ?: return
             showToast(
-                context.getString(R.string.smooth_motion_stats, sourceFps, shownFps),
+                context.getString(R.string.smooth_motion_stats, stats.sourceFps, stats.shownFps),
                 Toast.LENGTH_SHORT,
             )
         }
+    }
+
+    /** Mode Auto: kalau tiga detik berturut-turut tidak terkejar, turunkan beban. */
+    private fun adapt(stats: SmoothStats) {
+        val context = host()?.context ?: return
+        val playing = stats.sourceFps > 5
+        val slow = playing && (stats.shownFps < stats.targetFps * 0.8f ||
+                stats.skipped > stats.sourceFps / 8)
+        slowSeconds = if (slow) slowSeconds + 1 else 0
+        if (slowSeconds < 3 || downgrade >= 3 || !SmoothSettings.load(context).adaptive) return
+        slowSeconds = 0
+        downgrade++
+        DiagnosticLog.warn("Smooth Motion kewalahan (${stats.shownFps}/${stats.targetFps} fps), beban diturunkan ke tingkat $downgrade")
+        apply()
     }
 
     private companion object {

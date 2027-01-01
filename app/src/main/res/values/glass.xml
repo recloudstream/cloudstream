@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="liquid_glass_key" translatable="false">liquid_glass_key</string>
+    <string name="floating_tab_bar_key" translatable="false">floating_tab_bar_key</string>
+    <item name="glass_original" type="id" />
+    <string name="liquid_glass">Liquid Glass</string>
+    <string name="liquid_glass_desc">Glass look, presets and per-component settings, with live preview</string>
+    <string name="floating_tab_bar">Floating Tab Bar</string>
+    <string name="floating_tab_bar_desc">Position, size, transparency, blur and auto-hide</string>
+    <string name="pref_category_appearance">Appearance</string>
+    <string name="glass_component">Component</string>
+    <string name="glass_enable">Glass effect</string>
+    <string name="glass_use_global">Use global settings</string>
+    <string name="glass_blur_style">Blur style</string>
+    <string name="glass_reset">Reset</string>
+    <string name="glass_reset_component">Reset this component</string>
+    <string name="glass_reset_all">Reset all to default</string>
+    <string name="glass_appearance">Glass appearance</string>
+    <string name="glass_quality">Rendering quality</string>
+    <string name="glass_animation">Animation and interaction</string>
+    <string name="glass_anim_enable">Animations</string>
+    <string name="glass_anim_speed">Animation speed (%)</string>
+    <string name="glass_anim_duration">Transition duration (ms)</string>
+    <string name="glass_spring">Spring / bounce</string>
+    <string name="glass_touch">Touch feedback (press)</string>
+    <string name="glass_interactive">Highlight follows touch</string>
+    <string name="glass_parallax">Parallax while scrolling</string>
+    <string name="glass_movement">Moving sheen (uses more battery)</string>
+    <string name="glass_presets">Presets</string>
+    <string name="glass_apply">Apply to everything</string>
+    <string name="glass_rename">Rename</string>
+    <string name="glass_delete">Delete</string>
+    <string name="glass_save_preset">Save current look as preset</string>
+    <string name="glass_preset_name">Preset name</string>
+    <string name="glass_dynamic_tint">Dynamic tint (follow theme colour)</string>
+    <string name="glass_hue">Hue</string>
+    <string name="glass_saturation">Saturation</string>
+    <string name="glass_lightness">Lightness</string>
+    <string name="tabbar_floating">Floating tab bar</string>
+    <string name="tabbar_align">Alignment</string>
+    <string name="tabbar_width">Width (%)</string>
+    <string name="tabbar_height">Height (dp)</string>
+    <string name="tabbar_gap">Distance from bottom (dp)</string>
+    <string name="tabbar_spacing">Side spacing (dp)</string>
+    <string name="tabbar_animation">Show/hide animation</string>
+    <string name="tabbar_autohide">Auto-hide when scrolling down</string>
+    <string-array name="glass_parts">
+        <item>Global</item>
+        <item>Floating tab bar</item>
+        <item>Navigation bar (TV/landscape)</item>
+        <item>Top app bar</item>
+        <item>Settings panels</item>
+        <item>Dialogs and popups</item>
+        <item>Player controls</item>
+        <item>Bottom sheets</item>
+        <item>Cards and containers</item>
+        <item>Menus and dropdowns</item>
+    </string-array>
+    <string-array name="glass_params">
+        <item>Effect intensity</item>
+        <item>Background blur</item>
+        <item>Opacity</item>
+        <item>Refraction (Android 13+)</item>
+        <item>Surface distortion (Android 13+)</item>
+        <item>Reflection</item>
+        <item>Highlight</item>
+        <item>Specular highlight</item>
+        <item>Tint strength</item>
+        <item>Border opacity</item>
+        <item>Border glow</item>
+        <item>Shadow</item>
+        <item>Corner radius (dp)</item>
+        <item>Depth / layering</item>
+        <item>Surface brightness</item>
+        <item>Frost</item>
+        <item>Blur style</item>
+    </string-array>
+    <string-array name="glass_blur_styles">
+        <item>Soft</item>
+        <item>Vivid</item>
+        <item>Matte</item>
+    </string-array>
+    <string-array name="glass_appearance_names">
+        <item>Follow theme</item>
+        <item>Light glass</item>
+        <item>Dark glass</item>
+    </string-array>
+    <string-array name="glass_quality_names">
+        <item>Auto adaptive</item>
+        <item>High quality</item>
+        <item>Balanced</item>
+        <item>Performance (no blur)</item>
+    </string-array>
+    <string-array name="glass_preset_names">
+        <item>Default</item>
+        <item>Clear</item>
+        <item>Frosted</item>
+        <item>Crystal</item>
+        <item>Dark</item>
+        <item>Minimal</item>
+    </string-array>
+    <string-array name="tabbar_align_names">
+        <item>Left</item>
+        <item>Centre</item>
+        <item>Right</item>
+    </string-array>
+</resources>

@@ -42,6 +42,96 @@
             android:title="@string/hide_player_control_names" />
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="@string/smooth_motion">
+        <SwitchPreference
+            android:icon="@drawable/ic_smooth_motion"
+            android:summary="@string/smooth_motion_desc"
+            android:title="@string/smooth_motion"
+            app:defaultValue="false"
+            app:key="@string/smooth_motion_key" />
+        <ListPreference
+            android:entries="@array/smooth_motion_mode_names"
+            android:entryValues="@array/smooth_motion_mode_values"
+            android:icon="@drawable/ic_smooth_motion"
+            android:title="@string/smooth_motion_mode"
+            app:defaultValue="auto"
+            app:dependency="@string/smooth_motion_key"
+            app:key="@string/smooth_motion_mode_key"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            android:entries="@array/smooth_motion_fps_names"
+            android:entryValues="@array/smooth_motion_fps_values"
+            android:icon="@drawable/ic_smooth_motion"
+            android:title="@string/smooth_motion_fps"
+            app:defaultValue="60"
+            app:dependency="@string/smooth_motion_key"
+            app:key="@string/smooth_motion_fps_key"
+            app:useSimpleSummaryProvider="true" />
+        <SeekBarPreference
+            android:defaultValue="100"
+            android:icon="@drawable/ic_smooth_motion"
+            android:max="100"
+            android:summary="@string/smooth_motion_strength_desc"
+            android:title="@string/smooth_motion_strength"
+            app:adjustable="true"
+            app:dependency="@string/smooth_motion_key"
+            app:key="@string/smooth_motion_strength_key"
+            app:min="0"
+            app:seekBarIncrement="5"
+            app:showSeekBarValue="true" />
+        <ListPreference
+            android:entries="@array/smooth_motion_quality_names"
+            android:entryValues="@array/smooth_motion_quality_values"
+            android:icon="@drawable/ic_smooth_motion"
+            android:title="@string/smooth_motion_quality"
+            app:defaultValue="1280"
+            app:dependency="@string/smooth_motion_key"
+            app:key="@string/smooth_motion_quality_key"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            android:entries="@array/smooth_motion_level_names"
+            android:entryValues="@array/smooth_motion_level_values"
+            android:icon="@drawable/ic_smooth_motion"
+            android:title="@string/smooth_motion_level"
+            app:defaultValue="1"
+            app:dependency="@string/smooth_motion_key"
+            app:key="@string/smooth_motion_level_key"
+            app:useSimpleSummaryProvider="true" />
+        <SeekBarPreference
+            android:defaultValue="0"
+            android:icon="@drawable/ic_smooth_motion"
+            android:max="300"
+            android:summary="@string/smooth_motion_offset_desc"
+            android:title="@string/smooth_motion_offset"
+            app:adjustable="true"
+            app:dependency="@string/smooth_motion_key"
+            app:key="@string/smooth_motion_offset_key"
+            app:min="-200"
+            app:seekBarIncrement="10"
+            app:showSeekBarValue="true" />
+        <SwitchPreference
+            android:icon="@drawable/ic_smooth_motion"
+            android:summary="@string/smooth_motion_compare_desc"
+            android:title="@string/smooth_motion_compare"
+            app:defaultValue="false"
+            app:dependency="@string/smooth_motion_key"
+            app:key="@string/smooth_motion_compare_key" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:title="@string/pref_category_stats">
+        <SwitchPreference
+            android:icon="@drawable/ic_baseline_speed_24"
+            android:summary="@string/stats_for_nerds_desc"
+            android:title="@string/stats_for_nerds"
+            app:defaultValue="false"
+            app:key="@string/stats_for_nerds_key" />
+        <Preference
+            android:icon="@drawable/ic_baseline_extension_24"
+            android:summary="@string/diagnostic_desc"
+            android:title="@string/diagnostic"
+            app:key="@string/diagnostic_key" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/pref_category_subtitles">
         <Preference
             android:icon="@drawable/ic_outline_subtitles_24"
@@ -128,28 +218,6 @@
             android:title="@string/preview_seekbar"
             app:defaultValue="true"
             app:key="@string/preview_seekbar_key" />
-        <SwitchPreference
-            android:icon="@drawable/ic_smooth_motion"
-            android:summary="@string/smooth_motion_desc"
-            android:title="@string/smooth_motion"
-            app:defaultValue="false"
-            app:key="@string/smooth_motion_key" />
-        <ListPreference
-            android:entries="@array/smooth_motion_fps_names"
-            android:entryValues="@array/smooth_motion_fps_values"
-            android:icon="@drawable/ic_smooth_motion"
-            android:title="@string/smooth_motion_fps"
-            app:defaultValue="60"
-            app:key="@string/smooth_motion_fps_key"
-            app:useSimpleSummaryProvider="true" />
-        <ListPreference
-            android:entries="@array/smooth_motion_quality_names"
-            android:entryValues="@array/smooth_motion_quality_values"
-            android:icon="@drawable/ic_smooth_motion"
-            android:title="@string/smooth_motion_quality"
-            app:defaultValue="1280"
-            app:key="@string/smooth_motion_quality_key"
-            app:useSimpleSummaryProvider="true" />
         <Preference
             android:icon="@drawable/ic_baseline_extension_24"
             android:summary="@string/software_decoding_desc"

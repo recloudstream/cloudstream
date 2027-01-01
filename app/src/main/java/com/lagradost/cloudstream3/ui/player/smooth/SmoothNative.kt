@@ -14,7 +14,7 @@ object SmoothNative {
     }
 
     @JvmStatic
-    external fun create(width: Int, height: Int): Long
+    external fun create(width: Int, height: Int, quality: Int): Long
 
     @JvmStatic
     external fun destroy(handle: Long)
@@ -23,13 +23,13 @@ object SmoothNative {
     external fun pushFrame(
         handle: Long, oesTexture: Int,
         a: Float, b: Float, c: Float, d: Float, tx: Float, ty: Float,
-        ptsNs: Long, arrivalNs: Long, estimate: Boolean,
-    )
+        dueNs: Long, estimate: Boolean,
+    ): Long
 
     @JvmStatic
     external fun render(
-        handle: Long, framebuffer: Int, vsyncNs: Long,
+        handle: Long, framebuffer: Int, contentNs: Long,
         x: Int, y: Int, width: Int, height: Int,
-        a: Float, b: Float, c: Float, d: Float, tx: Float, ty: Float, mode: Int,
+        a: Float, b: Float, c: Float, d: Float, tx: Float, ty: Float, mode: Int, strength: Float,
     )
 }
