@@ -29,6 +29,8 @@ import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.network.initClient
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.launchSafe
 import com.lagradost.cloudstream3.ui.settings.SettingsProvidersScreen.toStringRes
+import com.lagradost.cloudstream3.utils.AppUtils.parseJson
+import com.lagradost.cloudstream3.utils.AppUtils.toJsonLiteral
 import com.lagradost.cloudstream3.utils.BatteryOptimizationChecker.isAppRestricted
 import com.lagradost.cloudstream3.utils.BatteryOptimizationChecker.showRequestIgnoreBatteryOptDialog
 import com.lagradost.cloudstream3.utils.SubtitleHelper.fromTagToLanguageName
@@ -40,6 +42,7 @@ import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.rememberAppSettings
 import com.lagradost.cloudstream4.theme.CloudStreamPreviewTheme
 import com.lagradost.safefile.SafeFile
+import com.mihon.common.preference.DataPreferenceStore
 import com.mihon.presentation.settings.Preference
 import com.mihon.presentation.settings.SearchableSettings
 import com.mihon.presentation.settings.collectAsState
@@ -88,6 +91,14 @@ object SettingsGeneralScreen : SearchableSettings {
 
         var isBatteryShown by remember { mutableStateOf(false) }
         val context = LocalContext.current
+
+        // In the data store as JSON: RepositoryManager and MainActivity read and write it with
+        // getKey and setKey. A switch on the default preferences changed nothing.
+        val jsdelivrProxy = DataPreferenceStore(context).getObjectFromString(
+            stringResource(R.string.jsdelivr_proxy_key), false,
+            serializer = { it.toJsonLiteral() },
+            deserializer = { parseJson<Boolean>(it) }
+        )
 
         if (isBatteryShown) {
             ActionDialog(
@@ -243,7 +254,7 @@ object SettingsGeneralScreen : SearchableSettings {
                         title = stringResource(R.string.jsdelivr_proxy),
                         subtitle = stringResource(R.string.jsdelivr_proxy_summary),
                         icon = painterResource(R.drawable.wifi_proxy_24px),
-                        preference = settings.general.jsdelivrProxy
+                        preference = jsdelivrProxy
                     )
                 )
             ),
