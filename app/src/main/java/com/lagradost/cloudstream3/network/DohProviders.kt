@@ -4,15 +4,25 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.dnsoverhttps.DnsOverHttps
 import java.net.InetAddress
+import java.util.concurrent.TimeUnit
 
 /**
  * Based on https://github.com/tachiyomiorg/tachiyomi/blob/master/app/src/main/java/eu/kanade/tachiyomi/network/DohProviders.kt
  */
 
 fun OkHttpClient.Builder.addGenericDns(url: String, ips: List<String>) = dns(
+    // Do not fall back to the system DNS on failure, as that would leak lookups
+    // the user explicitly wanted to go through the selected provider.
     DnsOverHttps
         .Builder()
-        .client(build())
+        .client(
+            build()
+                .newBuilder()
+                .connectTimeout(4, TimeUnit.SECONDS)
+                .readTimeout(4, TimeUnit.SECONDS)
+                .writeTimeout(4, TimeUnit.SECONDS)
+                .build()
+        )
         .url(url.toHttpUrl())
         .bootstrapDnsHosts(
             ips.map { InetAddress.getByName(it) }
@@ -39,6 +49,20 @@ fun OkHttpClient.Builder.addCloudFlareDns() = (
                 "2606:4700:4700::1111",
                 "2606:4700:4700::1001"
             )
+        ))
+
+// The IP variants send no hostname in the TLS handshake (SNI), for networks that block DoH by hostname.
+// OkHttp connects directly to an IP url and ignores the other bootstrap hosts, so there is only one address.
+fun OkHttpClient.Builder.addGoogleDnsIp() = (
+        addGenericDns(
+            "https://8.8.8.8/dns-query",
+            listOf("8.8.8.8")
+        ))
+
+fun OkHttpClient.Builder.addCloudFlareDnsIp() = (
+        addGenericDns(
+            "https://1.1.1.1/dns-query",
+            listOf("1.1.1.1")
         ))
 
 // Commented out as it doesn't work
