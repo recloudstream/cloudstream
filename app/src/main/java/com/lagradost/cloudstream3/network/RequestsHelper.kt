@@ -5,6 +5,7 @@ import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.mvvm.safe
+import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.nicehttp.Requests
 import com.lagradost.nicehttp.ignoreAllSSLErrors
 import okhttp3.Cache
@@ -38,6 +39,7 @@ fun buildDefaultClient(context: Context, ignoreSSL: Boolean = false): OkHttpClie
     
     val settingsManager = PreferenceManager.getDefaultSharedPreferences(context)
     val dns = settingsManager.getInt(context.getString(R.string.dns_key), 0)
+    val splitTls = AppSettings(context).general.splitTls.get()
     val baseClient = OkHttpClient.Builder()
         // Has to be the first interceptor, to see what the ones added after it throw, like an
         // extension's own. OkHttp passes an IOException on to the caller, but throws anything
@@ -56,6 +58,9 @@ fun buildDefaultClient(context: Context, ignoreSSL: Boolean = false): OkHttpClie
         .apply {
             if (ignoreSSL) {
                 ignoreAllSSLErrors()
+            }
+            if (splitTls) {
+                socketFactory(SplitTlsSocketFactory())
             }
         }
         .cache(
