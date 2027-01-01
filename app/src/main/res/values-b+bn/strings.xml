@@ -3,7 +3,10 @@
     <string name="result_poster_img_des">পোস্টার</string>
     <string name="play_with_app_name">CloudStream দিয়ে প্লে করুন</string>
     <string name="title_home">হোম</string>
-    <string name="cast_format" formatted="true">অভিনয়ে: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">অভিনয়ে: %s</item>
+        <item quantity="other">অভিনয়ে: %s</item>
+    </plurals>
     <string name="next_episode_time_day_format" formatted="true">%1$dদিন %2$dঘন্টা %3$dমিনিট</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dঘন্টা %2$dমিনিট</string>
     <string name="next_episode_time_min_format" formatted="true">%d মিনিট</string>
@@ -766,4 +769,15 @@
     </plurals>
     <string name="player_is_live">সরাসরি</string>
     <string name="installed_plugins">ইনস্টল করা প্লাগইন</string>
+    <string name="error_file_io_toast">ফাইলে লেখার সময় একটি ত্রুটি ঘটেছে। একটি নতুন ডাউনলোড ডিরেক্টরি তৈরি করার চেষ্টা করুন।</string>
+    <string name="error_file_unknown_toast">ফাইলটি ডাউনলোড করার সময় একটি ত্রুটি ঘটেছে। আবার চেষ্টা করুন।</string>
+    <string name="error_file_invalid_toast">ডাউনলোডের উৎসটি অবৈধ। অন্য একটি উৎস ব্যবহার করুন।</string>
+    <string name="error_settings_invalid_toast">অবৈধ ডাউনলোড সেটিংস।</string>
+    <string name="libass_subtitles_settings">উন্নত সাবটাইটেল রেন্ডারিং (ASS/SSA)</string>
+    <string name="libass_subtitles_settings_des">স্টাইল করা সাবটাইটেলগুলো (সাধারণত অ্যানিমেতে) যেভাবে তৈরি করা হয়েছিল সেভাবেই দেখাবে — তাদের নিজস্ব ফন্ট, রং, অবস্থান এবং প্রভাবসহ। আপনার সাবটাইটেল স্টাইল সেটিংস এগুলোর ক্ষেত্রে প্রযোজ্য হবে না।</string>
+    <string name="auto_skip_popup_settings">স্বয়ংক্রিয়ভাবে এড়িয়ে যান</string>
+    <string name="auto_skip_popup_settings_des">কাউন্টডাউনের পরে ওপেনিং এবং এন্ডিং স্বয়ংক্রিয়ভাবে এড়িয়ে যান। স্ক্রিনে ট্যাপ করে বা যেকোনো কী চেপে বাতিল করুন।</string>
+    <string name="auto_skip_countdown_settings">স্বয়ংক্রিয় এড়িয়ে যাওয়ার কাউন্টডাউন (সেকেন্ড)</string>
+    <string name="auto_skip_countdown_settings_des">স্বয়ংক্রিয়ভাবে এড়িয়ে যাওয়ার আগে কতক্ষণ অপেক্ষা করবেন। তাৎক্ষণিকভাবে এড়িয়ে যেতে 0 ব্যবহার করুন।</string>
+    <string name="auto_skip_types_settings">স্বয়ংক্রিয়ভাবে এড়িয়ে যান</string>
 </resources>

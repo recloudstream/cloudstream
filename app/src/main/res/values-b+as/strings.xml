@@ -78,7 +78,9 @@
     <string name="edit_account">একাউণ্ট সম্পাদনা কৰক</string>
     <string name="custom_media_singular">মিডিয়া</string>
     <string name="reset_btn">ৰিচেট কৰক</string>
-    <string name="cast_format" formatted="true">Cast: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Cast: %s</item>
+    </plurals>
     <string name="type_watching">দেখি আছে</string>
     <string name="continue_watching">চাবলৈ জাৰি ৰাখক</string>
     <string name="player_subtitles_settings">সাবটাইটেল</string>

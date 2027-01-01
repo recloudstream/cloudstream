@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="cast_format" formatted="true">Oyunçu heyəti: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Oyunçu heyəti: %s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">Bölüm %d bu tarixdə yayımlanacaq</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dg%2$ds%3$dd</string>
     <string name="next_episode_time_min_format" formatted="true">%dd</string>
@@ -8,8 +10,8 @@
     <string name="home_main_poster_img_des">Əsas Afişa</string>
     <string name="episode_poster_img_des">Bölüm Afişası</string>
     <string name="home_next_random_img_des">Sonrakı Təsadüfi</string>
-    <string name="go_back_img_des">Geri get</string>
-    <string name="play_from_beginning_img_des">Əvvəldən oynat</string>
+    <string name="go_back_img_des">Geri qayıt</string>
+    <string name="play_from_beginning_img_des">Başdan Oynat</string>
     <string name="home_change_provider_img_des">Provayderi dəyişdir</string>
     <string name="preview_background_img_des">Arxaplana ilkin baxış keçir</string>
     <string name="rated_format" formatted="true">Xal: %.1f</string>
@@ -144,4 +146,54 @@
     <string name="unsupported_error">Dəstəklənməyən xəta</string>
     <string name="unexpected_error">Gözlənilməyən oynadıcı xətası</string>
     <string name="episode_action_cast_mirror">Ekran yansıtma</string>
+    <string name="home_expanded_hide">Gizlət</string>
+    <string name="home_info">Məlumat</string>
+    <string name="action_remove_from_bookmarks">Sil</string>
+    <string name="sort_copy">Kopyala</string>
+    <string name="subs_font">Şrift</string>
+    <string name="subs_font_size">Şrift Ölçüsü</string>
+    <string name="episodes">Bölümlər</string>
+    <string name="no_subtitles">Altyazı Yoxdur</string>
+    <string name="dont_show_again">Yenidən Göstərmə</string>
+    <string name="update">Güncəllə</string>
+    <string name="account">hesab</string>
+    <string name="extension_size">Ölçü</string>
+    <string name="yes">Bəli</string>
+    <string name="no">Xeyr</string>
+    <string name="ok">OK</string>
+    <string name="download_queue">Yükləmə Növbəsi</string>
+    <string name="speech_recognition_unavailable">Nitqin tanınması mümkün deyil</string>
+    <string name="begin_speaking">Danışmağa Başlayın…</string>
+    <string name="select_all">Hamısını Seç</string>
+    <string name="deselect_all">Hamısını Seçməyi Ləğv Et</string>
+    <string name="home_more_info">Daha çox məlumat</string>
+    <string name="home_play">Oynat</string>
+    <string name="app_dubbed_text">Dublaj</string>
+    <string name="app_subbed_text">Altyazı</string>
+    <string name="popup_delete_file">Faylı Sil</string>
+    <string name="popup_play_file">Faylı Oynat</string>
+    <string name="popup_resume_download">Yükləməyə Davam Et</string>
+    <string name="popup_pause_download">Yükləməni Dayandır</string>
+    <string name="download_storage_text">Daxili Yaddaş</string>
+    <string name="error_loading_links_toast">Linklər Yüklənərkən Xəta Baş Verdi</string>
+    <string name="links_reloaded_toast">Linklər Yenidən Yükləndi</string>
+    <string name="offline_file">Oflayn izləmək üçün əlçatandır</string>
+    <string name="error_file_unknown_toast">Fayl yüklənərkən xəta baş verdi. Yenidən cəhd edin.</string>
+    <string name="error_file_invalid_toast">Yükləmə mənbəyi yanlışdır. Başqa mənbəni sınayın.</string>
+    <string name="subs_text_color">Mətn Rəngi</string>
+    <string name="subs_background_color">Arxaplan Rəngi</string>
+    <string name="continue_watching">İzləməyə Davam Et</string>
+    <string name="action_remove_watching">Sil</string>
+    <string name="action_open_watching">Daha çox məlumat</string>
+    <string name="subs_subtitle_languages">Altyazı dili</string>
+    <string name="poster_size_settings_des">Afişaların ölçüsünü dəyiş</string>
+    <string name="poster_size_settings">Afişa ölçüsü</string>
+    <string name="subtitles_from_online">Onlayn</string>
+    <string name="go_to_downloads">Endirmələrə Get</string>
+    <string name="name">Ad</string>
+    <string name="source_name">Mənbə Adı</string>
+    <string name="download_all">Hamısını Endir</string>
+    <string name="sort_close">Bağla</string>
+    <string name="sort_clear">Təmzilə</string>
+    <string name="sort_save">Yadda saxla</string>
 </resources>

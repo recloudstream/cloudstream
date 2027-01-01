@@ -140,7 +140,9 @@
     <string name="search_poster_img_des">पोस्टर</string>
     <string name="preview_background_img_des">प्रीव्यू बैकग्राउंड</string>
     <string name="home_change_provider_img_des">प्रोवाइडर बदलें</string>
-    <string name="cast_format" formatted="true">Cast: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Cast: %s</item>
+    </plurals>
     <string name="home_main_poster_img_des">मुख्य पोस्टर</string>
     <string name="episode_poster_img_des">एपिसोड का पोस्टर</string>
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s Ep %2$d</string>

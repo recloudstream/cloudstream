@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$sಎಪಿ%2$d</string>
-    <string name="cast_format" formatted="true">ಕ್ಯಾಸ್ಟ್:%s</string>
+    <plurals name="cast_format">
+        <item quantity="one">ಕ್ಯಾಸ್ಟ್:%s</item>
+    </plurals>
     <string name="go_back_img_des">ಹಿಂದೆ ಹೋಗು</string>
     <string name="filler" formatted="true">ಫಿಲ್ಲರ್</string>
     <string name="title_search">ಹುಡುಕು</string>

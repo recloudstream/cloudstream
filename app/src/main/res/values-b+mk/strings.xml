@@ -507,7 +507,10 @@
     <string name="preview_background_img_des">Прегледај позадина</string>
     <string name="home_change_provider_img_des">Смени провајдер</string>
     <string name="go_back_img_des">Оди назад</string>
-    <string name="cast_format" formatted="true">Актери: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Актери: %s</item>
+        <item quantity="other">Актери: %s</item>
+    </plurals>
     <string name="favorite_added">%s е додаден во омилени</string>
     <string name="favorite_removed">%s е отстранета од омилените</string>
     <string name="automatic_plugin_download_mode_title">Одбери опција за селектирање на преземените приклучоци</string>
@@ -780,4 +783,12 @@
     <string name="software_decoding_audio_desc">Софтверското декодирање на аудио овозможува повеќе аудио формати и решава некои проблеми кога нема звук</string>
     <string name="tunneled_playback">Тунелирана репродукција</string>
     <string name="tunneled_playback_desc">Тунелираната репродукција може да го намали сецкањето кај 4K видеа, но може и да предизвика проблеми со репродукцијата на неподдржани уреди</string>
+    <string name="libass_subtitles_settings">Подобрено прикажување на преводите (ASS/SSA)</string>
+    <string name="libass_subtitles_settings_des">Прикажува стилизирани преводи (чести кај аниме) онака како што се оригинално создадени, со сопствени фонтови, бои, позиции и ефекти. Поставките за изгледот на преводите нема да важат за нив.</string>
+    <string name="auto_skip_popup_settings">Автоматско прескокнување</string>
+    <string name="auto_skip_popup_settings_des">Автоматски прескокни ги воведната и завршната шпица по истекот на одбројувањето. Откажи со допирање на екранот или притискање на кое било копче.</string>
+    <string name="auto_skip_countdown_settings">Одбројување до автоматско прескокнување (секунди)</string>
+    <string name="auto_skip_countdown_settings_des">Време на чекање пред автоматското прескокнување. Постави на 0 за моментално прескокнување</string>
+    <string name="auto_skip_types_settings">Видови содржини за автоматско прескокнување</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
 </resources>

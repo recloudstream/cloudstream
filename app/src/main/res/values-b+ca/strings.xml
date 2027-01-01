@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$sEp.%2$d</string>
-    <string name="cast_format" formatted="true">Repartiment:%s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Repartiment:%s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">L\'episodi %d s\'estrenarà en</string>
     <string name="next_season_episode_format" formatted="true">La temporada %1$d, Episodi %2$d s\'estrenarà en</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dd%2$dh%3$dm</string>

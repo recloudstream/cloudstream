@@ -20,7 +20,9 @@
     <string name="type_dropped">ତ୍ୟାଗିଛନ୍ତି</string>
     <string name="type_plan_to_watch">ଦେଖିବା ପାଇଁ ଇଚ୍ଛୁକ</string>
     <string name="home_more_info">ଅଧିକ ସୂଚନା</string>
-    <string name="cast_format" formatted="true">ପାତ୍ର: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">ପାତ୍ର: %s</item>
+    </plurals>
     <string name="result_poster_img_des">ପୋଷ୍ଟର୍</string>
     <string name="search_poster_img_des">ପୋଷ୍ଟର୍</string>
     <string name="play_episode_toast">ଅଧ୍ୟାୟ ଚଲାଅ</string>
