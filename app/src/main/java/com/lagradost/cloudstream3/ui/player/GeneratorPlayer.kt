@@ -538,6 +538,10 @@ class GeneratorPlayer : FullScreenPlayer() {
         // load player
         context?.let { ctx ->
             val (url, uri) = link
+            val meta = currentMeta
+            val isLive = (meta as? ResultEpisode)?.tvType?.isLiveStream() == true ||
+                    (meta as? ExtractorUri)?.tvType?.isLiveStream() == true ||
+                    uri?.tvType?.isLiveStream() == true
             val subtitles = viewModel.state.subtitles
             player.loadPlayer(
                 ctx,
@@ -551,7 +555,8 @@ class GeneratorPlayer : FullScreenPlayer() {
                 (if (sameEpisode) currentSelectedSubtitles else null) ?: getAutoSelectSubtitle(
                     subtitles, settings = true, downloads = true
                 ),
-                preview = true
+                preview = true,
+                isLive = isLive
             )
         }
 

@@ -143,6 +143,8 @@ class CS3IPlayer : IPlayer {
     private var assSupport: LibassSubtitleSupport? = null
     private var currentSubtitleDecoder: CustomSubtitleDecoderFactory? = null
     private var currentTextRenderer: TextRenderer? = null
+
+    private var isLiveStream = false
     private var isPlaying = false
     private var exoPlayer: ExoPlayer? = null
         set(value) {
@@ -305,8 +307,10 @@ class CS3IPlayer : IPlayer {
         subtitle: SubtitleData?,
         autoPlay: Boolean?,
         preview: Boolean,
+        isLive: Boolean,
     ) {
         Log.i(TAG, "loadPlayer")
+        isLiveStream = isLive
         if (sameEpisode) {
             saveData()
         } else {
@@ -955,6 +959,31 @@ class CS3IPlayer : IPlayer {
             )
         }
 
+        internal fun shouldUseDiskCache(isLive: Boolean, simpleCacheSize: Long): Boolean =
+            !isLive && simpleCacheSize > 0L
+
+        internal fun createLoadControl(cacheSize: Long, videoBufferMs: Long, isLive: Boolean): DefaultLoadControl {
+            val targetBytes = if (isLive || cacheSize <= 0L) {
+                DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES
+            } else {
+                cacheSize.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            }
+            val maxBufferMs = if (isLive || videoBufferMs <= 0L) {
+                DefaultLoadControl.DEFAULT_MAX_BUFFER_MS
+            } else {
+                videoBufferMs.toInt()
+            }
+            return DefaultLoadControl.Builder()
+                .setTargetBufferBytes(targetBytes)
+                .setBackBuffer(30000, true)
+                .setBufferDurationsMs(
+                    DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+                    maxBufferMs,
+                    DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+                    DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
+                ).build()
+        }
+
         private fun getCache(context: Context, cacheSize: Long): SimpleCache? {
             return try {
                 val databaseProvider = StandaloneDatabaseProvider(context)
@@ -1188,6 +1217,7 @@ class CS3IPlayer : IPlayer {
         subtitleOffset: Long,
         cacheSize: Long,
         videoBufferMs: Long,
+        isLive: Boolean,
         onlineSource: HttpDataSource.Factory? = null,
         playWhenReady: Boolean = true,
         trackSelector: TrackSelector? = null,
@@ -1388,30 +1418,7 @@ class CS3IPlayer : IPlayer {
                 )
                 // Allows any seeking to be +- 0.3s to allow for faster seeking
                 .setSeekParameters(SeekParameters(toleranceBeforeUs, toleranceAfterUs))
-                .setLoadControl(
-                    DefaultLoadControl.Builder()
-                        .setTargetBufferBytes(
-                            if (cacheSize <= 0) {
-                                DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES
-                            } else {
-                                if (cacheSize > Int.MAX_VALUE) Int.MAX_VALUE else cacheSize.toInt()
-                            }
-                        )
-                        .setBackBuffer(
-                            30000,
-                            true
-                        )
-                        .setBufferDurationsMs(
-                            DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
-                            if (videoBufferMs <= 0) {
-                                DefaultLoadControl.DEFAULT_MAX_BUFFER_MS
-                            } else {
-                                videoBufferMs.toInt()
-                            },
-                            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-                            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
-                        ).build()
-                )
+                .setLoadControl(createLoadControl(cacheSize, videoBufferMs, isLive))
 
         // Because "Java rules" the media3 team hates to do open classes so we have to copy paste the entire thing to add a custom extractor
         // This includes the updated MKV extractor that enabled seeking in formats where the seek information is at the back of the file
@@ -1419,18 +1426,13 @@ class CS3IPlayer : IPlayer {
             .setFragmentedMp4ExtractorFlags(FragmentedMp4Extractor.FLAG_MERGE_FRAGMENTED_SIDX)
             .also { it.assSupport = libass }
 
-        // Create an online connection with cache for all online sources
-        val dataSourceFactory = if (onlineSource == null) {
-            null
+        val dataSourceFactory = if (onlineSource != null && shouldUseDiskCache(isLive, simpleCacheSize)) {
+            val cache = simpleCache ?: getCache(context, simpleCacheSize).also { simpleCache = it }
+            cache?.let {
+                CacheDataSource.Factory().setCache(it).setUpstreamDataSourceFactory(onlineSource)
+            } ?: onlineSource
         } else {
-            if (simpleCache == null)
-                simpleCache = getCache(context, simpleCacheSize)
-
-            val cacheFactory = CacheDataSource.Factory().apply {
-                simpleCache?.let { setCache(it) }
-                setUpstreamDataSourceFactory(onlineSource)
-            }
-            cacheFactory
+            onlineSource
         }
 
         val defaultMediaSourceFactory = if (dataSourceFactory != null) {
@@ -1584,6 +1586,7 @@ class CS3IPlayer : IPlayer {
                 playBackSpeed,
                 cacheSize = cacheSize,
                 videoBufferMs = videoBufferMs,
+                isLive = isLiveStream,
                 playWhenReady = playWhenReady,
                 subtitleOffset = currentSubtitleOffset,
                 maxVideoHeight = maxVideoHeight,
