@@ -87,6 +87,7 @@ import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.USER_AGENT
 import com.lagradost.cloudstream3.app
+import com.lagradost.cloudstream3.base64Encode
 import com.lagradost.cloudstream3.mvvm.debugAssert
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.safe
@@ -986,6 +987,37 @@ class CS3IPlayer : IPlayer {
             return getMediaItemBuilder(mimeType).setUri(url).build()
         }
 
+        /** If the audio is in separate HLS playlists, which should be played together with the HLS video */
+        private fun hasSeparateHlsAudio(link: ExtractorLink): Boolean =
+            link.type == ExtractorLinkType.M3U8 && link !is ExtractorLinkPlayList && link !is DrmExtractorLink
+                    && link.audioTracks.isNotEmpty()
+                    && link.audioTracks.all { it.type == ExtractorLinkType.M3U8 }
+
+        /**
+         * Combines the video and audio playlists into a "Master Playlist", stored in a data uri.
+         * This keeps the audio language and lets the HLS source handle syncing and live streams,
+         * which is not the case when merging separate media sources.
+         */
+        private fun createHlsMasterUri(link: ExtractorLink): String {
+            fun String.attribute() = filterNot { it == '"' || it == '\n' || it == '\r' }
+
+            val playlist = buildString {
+                appendLine("#EXTM3U")
+                link.audioTracks.forEachIndexed { index, audio ->
+                    val name = audio.label ?: audio.lang ?: "Audio ${index + 1}"
+                    append("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",NAME=\"${name.attribute()}\"")
+                    audio.lang?.let { append(",LANGUAGE=\"${it.attribute()}\"") }
+                    // The default track is first
+                    append(if (index == 0) ",DEFAULT=YES" else ",DEFAULT=NO")
+                    appendLine(",AUTOSELECT=YES,URI=\"${audio.url.attribute()}\"")
+                }
+                // BANDWIDTH is required, but has no effect with a single variant
+                appendLine("#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO=\"audio\"")
+                appendLine(link.url)
+            }
+            return "data:${MimeTypes.APPLICATION_M3U8};base64,${base64Encode(playlist.toByteArray())}"
+        }
+
         private fun getTrackSelector(context: Context, maxVideoHeight: Int?, tunnelingEnabled : Boolean): TrackSelector {
             val trackSelector = DefaultTrackSelector(context)
             trackSelector.parameters = trackSelector.buildUponParameters()
@@ -1430,7 +1462,8 @@ class CS3IPlayer : IPlayer {
                 simpleCache?.let { setCache(it) }
                 setUpstreamDataSourceFactory(onlineSource)
             }
-            cacheFactory
+            // Adds support for data uris, used by createHlsMasterUri
+            DefaultDataSource.Factory(context, cacheFactory)
         }
 
         val defaultMediaSourceFactory = if (dataSourceFactory != null) {
@@ -2074,7 +2107,7 @@ class CS3IPlayer : IPlayer {
 
             currentLink = link
 
-
+            val separateHlsAudio = hasSeparateHlsAudio(link)
             val mediaItems = when (link) {
                 is ExtractorLinkPlayList -> link.playlist.map {
                     MediaItemSlice(getMediaItem(mime, it.url), it.durationUs)
@@ -2099,7 +2132,10 @@ class CS3IPlayer : IPlayer {
 
                 else -> listOf(
                     // Single sliced list with unset length
-                    MediaItemSlice(getMediaItem(mime, link.url), Long.MIN_VALUE)
+                    MediaItemSlice(
+                        getMediaItem(mime, if (separateHlsAudio) createHlsMasterUri(link) else link.url),
+                        Long.MIN_VALUE
+                    )
                 )
             }
 
@@ -2130,7 +2166,8 @@ class CS3IPlayer : IPlayer {
 
             // Create audio sources from ExtractorLink's audioTracks
             val audioSources = getAudioSources(
-                audioTracks = link.audioTracks,
+                // Already included in the media item
+                audioTracks = if (separateHlsAudio) emptyList() else link.audioTracks,
                 interceptor = interceptor, // Backwards compatibility, needs a new api to work properly
             )
 

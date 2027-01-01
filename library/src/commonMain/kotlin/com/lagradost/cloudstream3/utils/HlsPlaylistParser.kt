@@ -533,7 +533,7 @@ object HlsPlaylistParser {
         }
     }
 
-    private object C {
+    internal object C {
         /**
          * [Uuid] for the ClearKey DRM scheme.
          *

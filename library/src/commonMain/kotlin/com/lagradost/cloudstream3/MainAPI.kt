@@ -1234,10 +1234,11 @@ suspend fun newSubtitleFile(
 }
 
 /** Data class for the Audio file/track info.
- * @property lang Audio track language.
  * @property url Audio file url to download/load the file.
- * @property label Optional label to display (e.g., "English 5.1", "Japanese Stereo").
  * @property headers Optional headers for the audio file request.
+ * @property lang Optional audio track language, as a language tag (e.g., "en").
+ * @property label Optional label to display (e.g., "English 5.1", "Japanese Stereo").
+ * @property type Optional type of the url, must be set to M3U8 if the audio is a HLS playlist.
  * @see newAudioFile
  * */
 @ConsistentCopyVisibility
@@ -1245,6 +1246,9 @@ suspend fun newSubtitleFile(
 data class AudioFile internal constructor(
     @JsonProperty("url") @SerialName("url") var url: String,
     @JsonProperty("headers") @SerialName("headers") var headers: Map<String, String>? = null,
+    @JsonProperty("lang") @SerialName("lang") var lang: String? = null,
+    @JsonProperty("label") @SerialName("label") var label: String? = null,
+    @JsonProperty("type") @SerialName("type") var type: ExtractorLinkType? = null,
 )
 
 /** Creates an AudioFile with optional initializer for setting additional properties.
