@@ -69,6 +69,7 @@ class FloatingTabBar(
                     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
                 ).bottom
                 layoutBar()
+                updateContent()
                 WindowInsetsCompat.CONSUMED
             }
         }
@@ -174,6 +175,8 @@ class FloatingTabBar(
         val source = source ?: return
         val params = source.layoutParams as? ConstraintLayout.LayoutParams ?: return
         val extend = extends()
+        // Navigasi 3 tombol tinggi: isi berhenti di atasnya. Gestur: isi sampai tepi bawah.
+        params.bottomMargin = if (extend && insetBottom > dp(32)) insetBottom else 0
         if (extend) {
             params.bottomToTop = ConstraintLayout.LayoutParams.UNSET
             params.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID

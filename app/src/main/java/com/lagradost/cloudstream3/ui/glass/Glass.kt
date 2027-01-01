@@ -201,6 +201,9 @@ open class GlassDrawable(
         var alpha = 0.12f + style[GlassParam.OPACITY] / 100f * 0.86f
         val floating = part == GlassPart.DIALOG || part == GlassPart.SHEET || part == GlassPart.MENU
         if (floating && !windowBlurred) alpha = alpha.coerceAtLeast(0.9f)
+        // tanpa blur (kualitas Performa / Android lama), teks di balik tab bar harus tertutup
+        val unblurred = backdrop == null || Glass.quality == GlassQuality.PERFORMANCE
+        if (part == GlassPart.TAB_BAR && unblurred) alpha = alpha.coerceAtLeast(0.95f)
         fill = ColorUtils.setAlphaComponent(
             ColorUtils.blendARGB(base, tint, style.amount(GlassParam.TINT) * 0.7f),
             (alpha * 255).toInt(),

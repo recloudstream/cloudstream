@@ -112,6 +112,7 @@ class SmoothMotion(private val host: () -> PlayerView?) : SmoothVideoView.Listen
             attachedTo = output
             announce = true
             exo.setVideoSurface(output)
+            setVideoAhead(target.aheadUs)
             DiagnosticLog.info("Smooth Motion aktif: ${size.width}x${size.height}, ${SmoothSettings.load(context)}")
             playerView.videoSurfaceView?.visibility = View.INVISIBLE
             redrawIfPaused(exo)
@@ -161,6 +162,7 @@ class SmoothMotion(private val host: () -> PlayerView?) : SmoothVideoView.Listen
     private fun restoreOutput() {
         DiagnosticLog.info("Smooth Motion dilepas, kembali ke pemutar biasa")
         attachedTo = null
+        setVideoAhead(0)
         val original = host()?.videoSurfaceView ?: return
         original.visibility = View.VISIBLE
         val exo = player ?: return
@@ -169,6 +171,14 @@ class SmoothMotion(private val host: () -> PlayerView?) : SmoothVideoView.Listen
             is SurfaceView -> exo.setVideoSurfaceView(original)
         }
         redrawIfPaused(exo)
+    }
+
+    /** Kompensasi waktu tahan: hanya renderer decoder hardware yang mendukungnya. */
+    private fun setVideoAhead(aheadUs: Long) {
+        val exo = player ?: return
+        for (index in 0 until exo.rendererCount) {
+            (exo.getRenderer(index) as? SmoothSyncVideoRenderer)?.aheadUs = aheadUs
+        }
     }
 
     /** Setelah surface diganti saat dijeda, minta decoder menggambar ulang frame ini. */
@@ -206,6 +216,10 @@ class SmoothMotion(private val host: () -> PlayerView?) : SmoothVideoView.Listen
         DiagnosticLog.error("Engine Smooth Motion gagal dibuat di perangkat ini")
         detach()
         showToast(R.string.smooth_motion_unsupported, Toast.LENGTH_LONG)
+    }
+
+    override fun onVideoAhead(aheadUs: Long) {
+        if (attachedTo != null) setVideoAhead(aheadUs)
     }
 
     override fun onStats(stats: SmoothStats) {

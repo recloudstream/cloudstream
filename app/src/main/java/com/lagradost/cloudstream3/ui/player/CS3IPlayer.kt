@@ -47,9 +47,7 @@ import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl
 import androidx.media3.exoplayer.DefaultLoadControl
-import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer.STATE_ENABLED
 import androidx.media3.exoplayer.Renderer.STATE_STARTED
@@ -1252,38 +1250,18 @@ class CS3IPlayer : IPlayer {
                         SoftwareDecoding.SoftwareThenHardware -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
                     }
 
-                    val factory =
-                        if (videoDecoding != DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF || audioDecoding != DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF) {
-                            CustomRenderersFactory(
-                                context,
-                                compressor,
-                                audioDecoding = audioDecoding,
-                                videoDecoding = videoDecoding
-                            ).apply {
-                                setEnableDecoderFallback(true)
-                            }
-                        } else {
-                            val activeCompressor = compressor
-                            if (activeCompressor == null) {
-                                // no nextlib = EXTENSION_RENDERER_MODE_OFF, no compressor = fully default sink
-                                DefaultRenderersFactory(context)
-                            } else {
-                                object : DefaultRenderersFactory(context) {
-                                    @OptIn(UnstableApi::class)
-                                    override fun buildAudioSink(
-                                        ctx: Context,
-                                        enableFloatOutput: Boolean,
-                                        enableAudioTrackPlaybackParams: Boolean
-                                    ) = DefaultAudioSink.Builder(ctx)
-                                        .setEnableFloatOutput(enableFloatOutput)
-                                        .setEnableAudioOutputPlaybackParameters(
-                                            enableAudioTrackPlaybackParams
-                                        )
-                                        .setAudioProcessors(arrayOf<AudioProcessor>(activeCompressor))
-                                        .build()
-                                }
-                            }
-                        }
+                    // Dengan mode OFF dan tanpa kompresor, factory ini sama dengan bawaan.
+                    val factory = CustomRenderersFactory(
+                        context,
+                        compressor,
+                        audioDecoding = audioDecoding,
+                        videoDecoding = videoDecoding
+                    ).apply {
+                        setEnableDecoderFallback(
+                            videoDecoding != DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF ||
+                                    audioDecoding != DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
+                        )
+                    }
 
                     val style = CustomDecoder.style
                     // Custom TextOutput to apply cue styling and rules to all subtitles

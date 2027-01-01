@@ -17,6 +17,8 @@ import androidx.media3.common.util.Log
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import com.lagradost.cloudstream3.ui.player.smooth.SmoothSyncVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 
 @UnstableApi
@@ -46,6 +48,21 @@ open class CustomRenderersFactory(
             allowedVideoJoiningTimeMs,
             out
         )
+
+        // Ganti renderer video bawaan dengan versi yang dipakai Smooth Motion.
+        val hardware = out.indexOfFirst { it.javaClass == MediaCodecVideoRenderer::class.java }
+        if (hardware >= 0) {
+            out[hardware] = SmoothSyncVideoRenderer(
+                MediaCodecVideoRenderer.Builder(context)
+                    .setCodecAdapterFactory(getCodecAdapterFactory())
+                    .setMediaCodecSelector(mediaCodecSelector)
+                    .setAllowedJoiningTimeMs(allowedVideoJoiningTimeMs)
+                    .setEnableDecoderFallback(enableDecoderFallback)
+                    .setEventHandler(eventHandler)
+                    .setEventListener(eventListener)
+                    .setMaxDroppedFramesToNotify(MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY)
+            )
+        }
 
         if (videoDecoding == EXTENSION_RENDERER_MODE_OFF) return
 

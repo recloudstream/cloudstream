@@ -35,7 +35,14 @@ class SmoothVideoView(
         fun onVideoSurface(surface: Surface?)
         fun onEngineError()
         fun onStats(stats: SmoothStats)
+
+        /** Waktu tahan berubah; decoder perlu melepas frame sebanyak ini lebih awal. */
+        fun onVideoAhead(aheadUs: Long)
     }
+
+    /** Nilai terakhir yang dilaporkan ke [Listener.onVideoAhead] (thread utama). */
+    var aheadUs = 0L
+        private set
 
     private val pending = AtomicInteger() // frame yang antre di SurfaceTexture
     private val matrix = FloatArray(16)
@@ -67,6 +74,7 @@ class SmoothVideoView(
     private var skippedFrames = 0
     private var renderNsSum = 0L
     private var lagNsSum = 0L
+    private var aheadNs = 0L
 
     // hanya disentuh thread utama
     private var videoSurface: Surface? = null
@@ -234,11 +242,13 @@ class SmoothVideoView(
 
         // Waktu konten yang harus tampil saat gambar ini muncul di layar (~2 vsync lagi).
         // Video ditahan sedikit supaya frame berikutnya sudah datang dari decoder, yang
-        // melepas frame paling cepat ~40ms sebelum jadwalnya.
+        // melepas frame paling cepat ~40ms sebelum jadwalnya. Waktu tahan itu ditutup
+        // dengan meminta decoder melepas frame lebih awal (aheadNs), jadi tetap pas dengan
+        // suara. Geser sinkron dari pengguna ikut di sana, bukan dengan menumpuk antrean.
         val vsync = vsyncNs
         val lookahead = 2 * periodNs
         val hold = (lookahead + intervalNs - 40_000_000L).coerceIn(0L, 40_000_000L) + extraDelayNs
-        val content = vsync + lookahead - hold - settings.offsetMs * 1_000_000L
+        val content = vsync + lookahead - hold
 
         // Frame dibiarkan antre sampai jadwalnya tiba. Kalau tertinggal, langsung dikejar,
         // jadi video tidak pernah menumpuk dan tertinggal dari suara.
@@ -254,6 +264,14 @@ class SmoothVideoView(
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
             return
         }
+        val ahead = hold - settings.offsetMs * 1_000_000L
+        if (abs(ahead - aheadNs) >= 4_000_000L) {
+            aheadNs = ahead
+            post {
+                aheadUs = ahead / 1000
+                if (!released) listener.onVideoAhead(aheadUs)
+            }
+        }
         val playing = vsync - arrivalNs < 2 * intervalNs
         if (playing && content > dueNs + intervalNs / 4) {
             extraDelayNs = min(extraDelayNs + 1_000_000L, 30_000_000L)
@@ -267,7 +285,7 @@ class SmoothVideoView(
         shownFrames++
         renderNsSum += System.nanoTime() - began
         // Seberapa jauh gambar tertinggal dari jadwal asli (positif = video di belakang suara).
-        lagNsSum += vsync + lookahead - min(content, dueNs)
+        lagNsSum += vsync + lookahead - min(content, dueNs) - aheadNs
         if (vsync - statsStart >= 1_000_000_000L) publishStats(vsync)
     }
 
