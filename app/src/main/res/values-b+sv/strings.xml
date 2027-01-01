@@ -702,7 +702,6 @@
     <string name="queue_empty_message">Det finns inga nedladdningar i kö just nu.</string>
     <string name="extra_brightness_settings">Extra ljusstyrka</string>
     <string name="extra_brightness_settings_des">Aktivera ljusstyrkefiltret när ljusstyrkan överstiger 100%</string>
-    <string name="extra_brightness_key">extra_brightness_enabled</string>
     <string name="search_suggestions">Sökförslag</string>
     <string name="search_suggestions_des">Visa sökförslag medan du skriver</string>
     <string name="clear_suggestions">Rensa förslag</string>

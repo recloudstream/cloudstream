@@ -161,7 +161,6 @@
     <string name="use_system_brightness_settings_des">ໃຊ້ຄວາມສະຫວ່າງຂອງລະບົບໃນເຄື່ອງຫຼິ້ນແທນການໃຊ້ແຜ່ນມົວສີດຳ</string>
     <string name="extra_brightness_settings">ຄວາມສະຫວ່າງພິເສດ</string>
     <string name="extra_brightness_settings_des">ເປີດໃຊ້ຟິວເຕີຄວາມສະຫວ່າງເມື່ອຄວາມສະຫວ່າງໜ້າຈໍເກີນ 100%</string>
-    <string name="extra_brightness_key">extra_brightness_enabled</string>
     <string name="episode_sync_settings">ອັບເດດຄວາມຄືບໜ້າການເບິ່ງ</string>
     <string name="episode_sync_settings_des">ຊິງຄ໌ຄວາມຄືບໜ້າຂອງຕອນປັດຈຸບັນໂດຍອັດຕະໂນມັດ</string>
     <string name="restore_settings">ກູ້ຄືນຂໍ້ມູນຈາກຂໍ້ມູນສຳຮອງ</string>

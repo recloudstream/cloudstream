@@ -728,7 +728,6 @@
     <string name="queue_empty_message">В настоящее время нет загрузок в очереди.</string>
     <string name="extra_brightness_settings">Дополнительная яркость</string>
     <string name="extra_brightness_settings_des">Включать фильтр яркости при превышении 100% яркости</string>
-    <string name="extra_brightness_key">extra_brightness_enabled</string>
     <string name="source_priority">Приоритетный источник</string>
     <string name="source_priority_help">Выберите способ сортировки видеоисточников в плеере</string>
     <string name="download_all">Скачать всё</string>

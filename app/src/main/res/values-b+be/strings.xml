@@ -289,7 +289,6 @@
     <string name="episode_action_chromecast_mirror">Люстэрка Chromecast</string>
     <string name="extra_brightness_settings">Дадатковая яркасць</string>
     <string name="extra_brightness_settings_des">Уключыць фільтр яркасці калі яркасць дысплэя больш за 100%</string>
-    <string name="extra_brightness_key">extra_brightness_enabled</string>
     <string name="episode_action_cast_mirror">Трансляцыя праз люстэрку</string>
     <string name="episode_action_play_in_app">Глядзець у праграме</string>
     <string name="episode_action_play_mirror">Глядзець праз люстэрку</string>"

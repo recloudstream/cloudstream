@@ -727,7 +727,6 @@
     <string name="show_cast_in_details">Zobrazit panel vysílání</string>
     <string name="extra_brightness_settings">Extra jas</string>
     <string name="extra_brightness_settings_des">Povolit filtr jasu při překročení 100 % jasu obrazovky</string>
-    <string name="extra_brightness_key">extra_brightness_enabled</string>
     <string name="video_info">Informace o médiu</string>
     <string name="source_name">Název zdroje</string>
     <string name="download_queue">Fronta stahování</string>

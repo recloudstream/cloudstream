@@ -736,7 +736,6 @@
     <string name="source_name">Nome fonte</string>
     <string name="extra_brightness_settings">Luminosità extra</string>
     <string name="extra_brightness_settings_des">Attiva il filtro di luminosità quando viene superato il 100% della luminosità dello schermo</string>
-    <string name="extra_brightness_key">extra_brightness_enabled</string>
     <string name="download_queue">Coda di download</string>
     <string name="queue_empty_message">Al momento non ci sono download in coda.</string>
     <string name="download_all">Scarica tutto</string>
