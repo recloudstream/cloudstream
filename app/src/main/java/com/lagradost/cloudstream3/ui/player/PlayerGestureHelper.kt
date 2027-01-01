@@ -218,7 +218,9 @@ class PlayerGestureHelper(private val playerView: PlayerView) {
             val sm = PreferenceManager.getDefaultSharedPreferences(context)
             swipeVerticalEnabled = sm.getBoolean(context.getString(R.string.swipe_vertical_enabled_key), true)
             swipeHorizontalEnabled = sm.getBoolean(context.getString(R.string.swipe_enabled_key), true)
-            extraBrightnessEnabled = sm.getBoolean(context.getString(R.string.extra_brightness_key), false)
+            // By name: R.string.extra_brightness_key is among the translated strings, and
+            // some languages changed it, so there it named a key that nothing writes.
+            extraBrightnessEnabled = sm.getBoolean("extra_brightness_enabled", false)
             speedupEnabled = sm.getBoolean(context.getString(R.string.speedup_key), false)
             doubleTapEnabled = sm.getBoolean(context.getString(R.string.double_tap_enabled_key), false)
             doubleTapPauseEnabled = sm.getBoolean(context.getString(R.string.double_tap_pause_enabled_key), false)
