@@ -55,6 +55,12 @@ fun CloudStreamThemeAppSettings(content: @Composable () -> Unit) {
     val posterShowRating by settings.ui.posterShowRating.collectAsState()
     val bottomTitle by settings.ui.bottomTitle.collectAsState()
 
+    val posterMultiplier = 1.0f + posterSize.toFloat() * 0.1f
+    val verticalPosterWidth = VERTICAL_POSTER_WIDTH * posterMultiplier
+    val verticalPosterHeight = verticalPosterWidth / VERTICAL_ASPECT_RATIO
+    val horizontalPosterWidth = HORIZONTAL_POSTER_WIDTH * posterMultiplier
+    val horizontalPosterHeight = horizontalPosterWidth / HORIZONTAL_ASPECT_RATIO
+
     CloudStreamTheme(
         mode = perfToMode(mode),
         primaryColor = perfToColor(primaryColor),
@@ -78,14 +84,18 @@ fun CloudStreamThemeAppSettings(content: @Composable () -> Unit) {
                 star = rememberVectorAsBitmap(Res.drawable.star_filled, TINY_SIZE, TINY_SIZE),
                 verticalFallbackPoster = rememberVectorAsBitmap(
                     Res.drawable.poster,
-                    VERTICAL_POSTER_WIDTH,
-                    VERTICAL_POSTER_WIDTH / VERTICAL_ASPECT_RATIO
+                    verticalPosterWidth,
+                    verticalPosterHeight
                 ),
                 horizontalFallbackPoster = rememberVectorAsBitmap(
                     Res.drawable.poster_horizontal,
-                    HORIZONTAL_POSTER_WIDTH,
-                    HORIZONTAL_POSTER_WIDTH / HORIZONTAL_ASPECT_RATIO
-                )
+                    horizontalPosterWidth,
+                    horizontalPosterHeight
+                ),
+                verticalPosterWidth = verticalPosterWidth,
+                verticalPosterHeight = verticalPosterHeight,
+                horizontalPosterWidth = horizontalPosterWidth,
+                horizontalPosterHeight = horizontalPosterHeight,
             )
         ) {
             content()

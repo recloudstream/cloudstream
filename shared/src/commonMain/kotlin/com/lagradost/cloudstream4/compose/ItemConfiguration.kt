@@ -35,6 +35,10 @@ data class ItemConfiguration(
     val star: ImageBitmap,
     val horizontalFallbackPoster: ImageBitmap,
     val verticalFallbackPoster: ImageBitmap,
+    val horizontalPosterWidth : Dp,
+    val horizontalPosterHeight : Dp,
+    val verticalPosterWidth : Dp,
+    val verticalPosterHeight : Dp,
 )
 
 /**
