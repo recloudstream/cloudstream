@@ -2,7 +2,9 @@
 <resources>
     <!-- FORMAT MIGHT TRANSLATE, WILL CAUSE CRASH IF APPLIED WRONG -->
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s 共 %2$d 集</string>
-    <string name="cast_format" formatted="true">演員：%s</string>
+    <plurals name="cast_format">
+        <item quantity="other">演員：%s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">第 %d 集即將發佈於</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dd %2$dh %3$dm</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dh %2$dm</string>
@@ -110,7 +112,7 @@
     <string name="vpn_torrent">此片源是種子，建議使用 VPN</string>
     <string name="provider_info_meta">站點不提供元數據，如果站點上不存在元數據，影片載入將失敗。</string>
     <string name="torrent_plot">簡介</string>
-    <string name="normal_no_plot">未找到簡介</string>
+    <string name="normal_no_plot">未找到情節</string>
     <string name="torrent_no_plot">未找到簡介</string>
     <string name="show_log_cat">顯示 Logcat 🐈</string>
     <string name="picture_in_picture">字母畫面</string>
@@ -789,4 +791,11 @@
     <string name="installed_plugins">已安裝的外掛</string>
     <string name="tunneled_playback">隧道回放</string>
     <string name="tunneled_playback_desc">隧道回放雖可改善 4K 影片的卡頓現象，但也可能在未受支援的裝置上引發播放問題</string>
+    <string name="libass_subtitles_settings">改善字幕渲染 (ASS/SSA)</string>
+    <string name="auto_skip_popup_settings">自動跳過</string>
+    <string name="auto_skip_popup_settings_des">倒數結束後自動跳過片頭與片尾。點擊螢幕或按下任意鍵即可取消。</string>
+    <string name="auto_skip_countdown_settings">自動跳過倒數(秒)</string>
+    <string name="auto_skip_countdown_settings_des">在自動跳過前的等待時間。設為 0 則立即跳過</string>
+    <string name="auto_skip_types_settings">自動跳過的類型</string>
+    <string name="libass_subtitles_settings_des">顯示經過樣式設計的字幕（於動畫中常見），完整呈現其原始製作樣貌，包含專屬的字型、顏色、位置、特效。您設定的字幕樣式將不會套用至這些字幕。</string>
 </resources>

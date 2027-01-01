@@ -424,7 +424,9 @@
     <string name="clear_history">مسح السجل</string>
     <string name="history">السجل</string>
     <string name="enable_skip_op_from_database_des">عرض زر تخطي المقدمة/الخاتمة</string>
-    <string name="cast_format" formatted="true">طاقم العمل: %s</string>
+    <plurals name="cast_format">
+        <item quantity="zero">طاقم العمل: %s</item>
+    </plurals>
     <string name="next_episode_time_day_format" formatted="true">%1$d يوم %2$d ساعة %3$d دقيقة</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$d ساعة %2$d دقيقة</string>
     <string name="filler" formatted="true">الفيلير</string>

@@ -3,7 +3,9 @@
     <string name="search_poster_img_des">لافتة</string>
     <string name="home_change_provider_img_des">تغيير مزود</string>
     <string name="downloading">جارى التحميل</string>
-    <string name="cast_format" formatted="true">بث%s</string>
+    <plurals name="cast_format">
+        <item quantity="zero">بث%s</item>
+    </plurals>
     <string name="filler" formatted="true">ملء</string>
     <string name="skip_loading">تخطي التحميل</string>
     <string name="loading">تحميل…</string>

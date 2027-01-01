@@ -52,7 +52,9 @@
     <string name="pref_filter_search_quality">Itago ang napiling quality ng video sa mga resulta ng paghahanap</string>
     <string name="automatic_plugin_download_mode_title">Pumili ng mode upang i-filter ang pag-download ng mga plugin</string>
     <string name="automatic_plugin_download_summary">Awtomatikong i-install ang lahat ng hindi pa naka-install na plugin mula sa mga idinagdag na repository.</string>
-    <string name="cast_format" formatted="true">Tauhan: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Tauhan: %s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">Kabanata %d ay ipapalabas sa</string>
     <string name="next_season_episode_format" formatted="true">Season %1$d Kabanata %2$d ay ipapalabas sa</string>
     <string name="next_episode_time_day_format" formatted="true">%1$da %2$do %3$dm</string>

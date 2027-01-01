@@ -6,7 +6,9 @@
     <string name="search_provider_text_types">Fittex bl-użu ta \'tipi</string>
     <string name="subs_import_text" formatted="true">Importa fonts billi tpoġġihom ġo %s</string>
     <string name="vpn_torrent">Dan il-fornitur huwa torrent, VPN huwa rakkomandat</string>
-    <string name="cast_format" formatted="true">Atturi: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Atturi: %s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">L-episodju %d ha johrog fil</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dh %2$dm</string>
     <string name="next_episode_time_min_format" formatted="true">%dm</string>

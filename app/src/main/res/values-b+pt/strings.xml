@@ -379,7 +379,11 @@
     <string name="other_singular">Vídeo</string>
     <string name="go_forward_30">+30</string>
     <string name="season_format">%1$s %2$d%3$s</string>
-    <string name="cast_format" formatted="true">Elenco: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">\t\t\nElenco: %s</item>
+        <item quantity="many">\t\t\nElencos: %s</item>
+        <item quantity="other">\t\t\nElencos: %s</item>
+    </plurals>
     <string name="update_started">Atualização iniciada</string>
     <string name="test_log">Log</string>
     <string name="apk_installer_settings_des">Alguns aparelhos não suportam o novo instalador de pacotes. Use a opção legado caso não esteja conseguindo atualizar.</string>
@@ -769,4 +773,25 @@
     <string name="edit_profile_image_picker">Selecionador de imagem</string>
     <string name="edit_profile_image_default">Imagens padrão</string>
     <string name="installed_plugins">Plugins instalados</string>
+    <string name="error_file_io_toast">Um erro ocorreu ao gravar ao ficheiro. Tente definir um novo diretório de descargas.</string>
+    <string name="error_file_unknown_toast">Um erro ocorreu ao descarregar o ficheiro. Tente novamente.</string>
+    <string name="error_file_invalid_toast">A fonte de descarga é inválida. Tente outra fonte.</string>
+    <string name="error_settings_invalid_toast">Configurações de descargas inválidas.</string>
+    <string name="libass_subtitles_settings">Renderização de legendas aprimorada (ASS/SSA)</string>
+    <string name="libass_subtitles_settings_des">Mostra legendas estilizadas (comuns em animes) conforme foram criadas, com as suas próprias fontes, cores, posições e efeitos. As configurações de estilo de legenda que define não lhe serão aplicadas.</string>
+    <string name="auto_skip_popup_settings">Pular automaticamente</string>
+    <string name="auto_skip_popup_settings_des">Pular aberturas e encerramentos automaticamente após uma contagem regressiva. Cancele a tocar no ecrã ou a pressionar qualquer tecla.</string>
+    <string name="auto_skip_countdown_settings">Contagem regressiva para pular automaticamente (segundos)</string>
+    <string name="auto_skip_countdown_settings_des">Quanto tempo aguardar antes de pular automaticamente. Define como 0 para pular instantaneamente</string>
+    <string name="auto_skip_types_settings">Tipos de pulo automático</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
+    <string name="hardware_decoding">Decodificação de hardware</string>
+    <string name="hardware_then_software_decoding">Preferir hardware a software</string>
+    <string name="software_decoding_video">Decodificação de vídeo por software</string>
+    <string name="software_decoding_audio">Decodificação de áudio por software</string>
+    <string name="software_decoding_audio_desc">A decodificação de áudio por software permite mais formatos de áudio, corrige alguns problemas de ausência de áudio</string>
+    <string name="tunneled_playback">Reprodução no túnel</string>
+    <string name="tunneled_playback_desc">A reprodução no túnel pode melhorar a estabilidade de vídeos em 4K, mas também pode causar problemas de reprodução em dispositivos não compatíveis</string>
+    <string name="no_provider_selected">Nenhum provedor selecionado, selecione um para mostrar no seu ecrã inicial</string>
+    <string name="hero">Bandeira de herói</string>
 </resources>

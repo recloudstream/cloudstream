@@ -2,7 +2,9 @@
 <resources>
     <!-- FORMAT MIGHT TRANSLATE, WILL CAUSE CRASH IF APPLIED WRONG -->
     <string formatted="true" name="app_dub_sub_episode_text_format">%1$s еп. %2$d</string>
-    <string formatted="true" name="cast_format">Актьори: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Актьори: %s</item>
+    </plurals>
     <string formatted="true" name="next_episode_format">Епизод %d ще бъде пуснат след</string>
     <string formatted="true" name="next_episode_time_day_format">%1$dd %2$dh %3$dm</string>
     <string formatted="true" name="next_episode_time_hour_format">%1$dh %2$dm</string>

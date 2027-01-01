@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s Ep %2$d</string>
-    <string name="cast_format" formatted="true">Kasti: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">\t\t\nAktori: %s</item>
+        <item quantity="other">Aktorët: %s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">Episodi %d do të publikohet në</string>
     <string name="next_season_episode_format" formatted="true">Sezoni %1$d Episodi %2$d do të publikohet në</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dd %2$do %3$dm</string>
@@ -766,4 +769,23 @@
     <string name="edit_profile_image_picker">Zgjidh imazhin</string>
     <string name="edit_profile_image_default">Imazhet e parazgjedhura</string>
     <string name="installed_plugins">Shtesat e instaluara</string>
+    <string name="error_file_io_toast">Ndodhi një gabim gjatë shkrimit të skedarit. Provo të caktosh një dosje të re shkarkimi.</string>
+    <string name="error_file_unknown_toast">Ndodhi një gabim gjatë shkarkimit të skedarit. Provo përsëri.</string>
+    <string name="error_file_invalid_toast">Burimi i shkarkimit nuk është i vlefshëm. Provo një burim tjetër.</string>
+    <string name="error_settings_invalid_toast">Cilësime të pavlefshme shkarkimi.</string>
+    <string name="libass_subtitles_settings">Shfaqje e përmirësuar e titrave (ASS/SSA)</string>
+    <string name="libass_subtitles_settings_des">Shfaq titrat me stil (të zakonshme në anime) ashtu siç janë krijuar, me shkronjat, ngjyrat, pozicionet dhe efektet e tyre. Cilësimet e tua të stilit të titrave nuk do të zbatohen për to.</string>
+    <string name="auto_skip_popup_settings">Kapërcim automatik</string>
+    <string name="auto_skip_popup_settings_des">Kapërce automatikisht Hyrjet dhe Mbylljet pas një numërimi mbrapsht. Anuloje duke prekur ekranin ose duke shtypur ndonjë tast.</string>
+    <string name="auto_skip_countdown_settings">Numërimi mbrapsht i kapërcimit automatik (Sekonda)</string>
+    <string name="auto_skip_countdown_settings_des">Sa të presësh para kapërcimit automatik. Vendose në 0 për ta kapërcyer menjëherë</string>
+    <string name="auto_skip_types_settings">Llojet e kapërcimit automatik</string>
+    <string name="skip_chapter_countdown_format" formatted="true">%1$s (%2$d)</string>
+    <string name="hardware_decoding">Dekodim me harduer</string>
+    <string name="hardware_then_software_decoding">Prefero harduerin para softuerit</string>
+    <string name="software_decoding_video">Dekodim i videos me softuer</string>
+    <string name="software_decoding_audio">Dekodim i audios me softuer</string>
+    <string name="software_decoding_audio_desc">Dekodimi i audios me softuer mundëson më shumë formate audio dhe rregullon disa raste kur nuk ka zë</string>
+    <string name="tunneled_playback">Luajtje e tunelizuar</string>
+    <string name="tunneled_playback_desc">Luajtja e tunelizuar mund të ulë ngecjet në videot 4K, por mund të shkaktojë edhe probleme me luajtjen në pajisjet që nuk e mbështesin</string>
 </resources>

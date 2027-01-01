@@ -78,7 +78,9 @@
     <string name="search_hint">Serĉi…</string>
     <string name="download">Elŝuti</string>
     <string name="app_dub_sub_episode_text_format" formatted="true">%1$s Ep %2$d</string>
-    <string name="cast_format" formatted="true">Rolantaro: %s</string>
+    <plurals name="cast_format">
+        <item quantity="one">Rolantaro: %s</item>
+    </plurals>
     <string name="next_episode_format" formatted="true">Epizodo %d estos publikigita en</string>
     <string name="next_episode_time_day_format" formatted="true">%1$dt %2$dh %3$dm</string>
     <string name="next_episode_time_hour_format" formatted="true">%1$dh %2$dm</string>
