@@ -721,9 +721,8 @@ object HomeScreen : Screen {
 
                         SearchResponseOperation.Play -> {
                             val watchEpisode = response.watchEpisode
-                            val id = response.id
                             val episodeId = watchEpisode?.episodeId
-                            if (id != null && watchEpisode != null) {
+                            if (episodeId != null) {
                                 if (watchEpisode.isFromDownload) {
                                     handleDownloadClick(
                                         DownloadClickEvent(
@@ -733,7 +732,7 @@ object HomeScreen : Screen {
                                                 poster = response.posterUrl,
                                                 episode = watchEpisode.episode ?: 0,
                                                 season = watchEpisode.season,
-                                                id = id,
+                                                id = episodeId,
                                                 parentId = watchEpisode.parentId,
                                                 score = null,
                                                 description = null,
@@ -741,20 +740,13 @@ object HomeScreen : Screen {
                                             )
                                         )
                                     )
-                                } else if (episodeId != null) {
+                                } else {
                                     loadResult(
                                         response.url,
                                         response.apiName,
                                         response.name,
                                         START_ACTION_LOAD_EP,
                                         episodeId
-                                    )
-                                } else {
-                                    loadResult(
-                                        response.url,
-                                        response.apiName,
-                                        response.name,
-                                        START_ACTION_RESUME_LATEST
                                     )
                                 }
                             } else {
