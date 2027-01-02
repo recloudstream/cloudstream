@@ -108,7 +108,7 @@
                 android:autoSizeMaxTextSize="20sp"
                 android:autoSizeTextType="uniform"
                 android:minHeight="30dp"
-                android:text="@string/copy_to_clipboard"
+                android:text="@string/copy_link"
                 android:textColor="@color/textColor"
                 android:textStyle="normal"
                 app:layout_constraintEnd_toEndOf="parent"

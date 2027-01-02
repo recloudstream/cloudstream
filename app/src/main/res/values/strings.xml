@@ -662,7 +662,7 @@
     </plurals>
     <string name="wifi">Wi-Fi</string>
     <string name="mobile_data">Mobile data</string>
-    <string name="copy_to_clipboard">Copy to clipboard</string>
+    <string name="copy_link">Copy link</string>
     <string name="set_default">Set default</string>
     <string name="use">Use</string>
     <string name="edit">Edit</string>
