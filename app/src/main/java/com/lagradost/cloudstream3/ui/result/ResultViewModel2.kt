@@ -79,6 +79,7 @@ import com.lagradost.cloudstream3.ui.player.LOADTYPE_INAPP
 import com.lagradost.cloudstream3.ui.player.LOADTYPE_INAPP_DOWNLOAD
 import com.lagradost.cloudstream3.ui.player.RepoLinkGenerator
 import com.lagradost.cloudstream3.ui.player.SubtitleData
+import com.lagradost.cloudstream3.ui.player.source_priority.ProfileSettings
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper
 import com.lagradost.cloudstream3.ui.result.EpisodeAdapter.Companion.getPlayerAction
 import com.lagradost.cloudstream3.utils.AppContextUtils.getNameFull
@@ -1238,11 +1239,27 @@ class ResultViewModel2 : ViewModel() {
                     it.types.contains(qualityProfileType)
                 }
                 if (profile != null) {
+                    val hideNegativeSources = QualityDataHelper.getProfileSetting(
+                        profile.id,
+                        ProfileSettings.HideNegativeSources
+                    )
                     links.copy(
-                        links = links.links.sortedBy { link ->
-                            // Negative, because the highest priority should be first
-                            -QualityDataHelper.getLinkPriority(profile.id, link)
-                        }
+                        links = links.links
+                            .map { link ->
+                                link to QualityDataHelper.getLinkPriority(profile.id, link)
+                            }
+                            .let { prioritized ->
+                                if (hideNegativeSources) {
+                                    prioritized.filter { (_, priority) -> priority >= 0 }
+                                } else {
+                                    prioritized
+                                }
+                            }
+                            .sortedBy { (_, priority) ->
+                                // Negative, because the highest priority should be first
+                                -priority
+                            }
+                            .map { (link, _) -> link }
                     )
                 } else {
                     links
