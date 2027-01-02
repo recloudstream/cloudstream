@@ -98,6 +98,23 @@
                 app:layout_constraintHeight_percent="0.2"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/text_is_mobile_data" />
+
+            <TextView
+                android:id="@+id/text_is_copy"
+                style="@style/DubButton"
+                android:layout_height="0dp"
+                android:layout_gravity="end"
+                android:layout_margin="2dp"
+                android:autoSizeMaxTextSize="20sp"
+                android:autoSizeTextType="uniform"
+                android:minHeight="30dp"
+                android:text="@string/copy_to_clipboard"
+                android:textColor="@color/textColor"
+                android:textStyle="normal"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintHeight_percent="0.2"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/text_is_download_data" />
         </androidx.constraintlayout.widget.ConstraintLayout>
 
 

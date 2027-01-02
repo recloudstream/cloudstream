@@ -52,6 +52,7 @@ import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.VPNStatus
 import com.lagradost.cloudstream3.actions.AlwaysAskAction
 import com.lagradost.cloudstream3.actions.VideoClickActionHolder
+import com.lagradost.cloudstream3.actions.temp.CopyClipboardAction
 import com.lagradost.cloudstream3.amap
 import com.lagradost.cloudstream3.isEpisodeBased
 import com.lagradost.cloudstream3.isLiveStream
@@ -78,6 +79,7 @@ import com.lagradost.cloudstream3.ui.player.LOADTYPE_INAPP
 import com.lagradost.cloudstream3.ui.player.LOADTYPE_INAPP_DOWNLOAD
 import com.lagradost.cloudstream3.ui.player.RepoLinkGenerator
 import com.lagradost.cloudstream3.ui.player.SubtitleData
+import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper
 import com.lagradost.cloudstream3.ui.result.EpisodeAdapter.Companion.getPlayerAction
 import com.lagradost.cloudstream3.utils.AppContextUtils.getNameFull
 import com.lagradost.cloudstream3.utils.AppContextUtils.isConnectedToChromecast
@@ -1226,21 +1228,40 @@ class ResultViewModel2 : ViewModel() {
         sourceTypes: Set<ExtractorLinkType>,
         text: UiText,
         isCasting: Boolean = false,
+        qualityProfileType: QualityDataHelper.QualityProfileType? = null,
         callback: (Pair<LinkLoadingResult, Int>) -> Unit
     ) {
         // TODO Add skip loading here
         loadLinks(result, isVisible = true, sourceTypes, isCasting = isCasting) { links ->
+            val sortedLinks = if (qualityProfileType != null) {
+                val profile = QualityDataHelper.getProfiles().firstOrNull {
+                    it.types.contains(qualityProfileType)
+                }
+                if (profile != null) {
+                    links.copy(
+                        links = links.links.sortedBy { link ->
+                            // Negative, because the highest priority should be first
+                            -QualityDataHelper.getLinkPriority(profile.id, link)
+                        }
+                    )
+                } else {
+                    links
+                }
+            } else {
+                links
+            }
+
             // Could not find a better way to do this
             //val context = CloudStreamApp.context
             postPopup(
                 text,
-                links.links.map { txt("${it.name} ${Qualities.getStringByInt(it.quality)}") }
+                sortedLinks.links.map { txt("${it.name} ${Qualities.getStringByInt(it.quality)}") }
                 /*.amap {
                 val size =
                     it.getVideoSize()?.let { size -> " " + formatFileSize(context, size) } ?: ""
                 txt("${it.name} ${Qualities.getStringByInt(it.quality)}$size")
                 }*/) {
-                callback.invoke(links to (it ?: return@postPopup))
+                callback.invoke(sortedLinks to (it ?: return@postPopup))
             }
         }
     }
@@ -1643,7 +1664,12 @@ class ResultViewModel2 : ViewModel() {
                     acquireSingleLink(
                         click.data,
                         action.sourceTypes,
-                        action.name
+                        action.name,
+                        qualityProfileType = if (action is CopyClipboardAction) {
+                            QualityDataHelper.QualityProfileType.CopyClipboard
+                        } else {
+                            null
+                        }
                     ) { (result, index) ->
                         action.runActionSafe(
                             activity,

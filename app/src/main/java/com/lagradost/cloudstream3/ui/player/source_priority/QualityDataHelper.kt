@@ -48,7 +48,8 @@ object QualityDataHelper {
         None(R.string.none, false),
         WiFi(R.string.wifi, true),
         Data(R.string.mobile_data, true),
-        Download(R.string.download, true)
+        Download(R.string.download, true),
+        CopyClipboard(R.string.copy_to_clipboard, true)
     }
 
     data class QualityProfile(
