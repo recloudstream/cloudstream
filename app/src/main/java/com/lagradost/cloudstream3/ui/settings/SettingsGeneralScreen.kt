@@ -34,6 +34,7 @@ import com.lagradost.cloudstream3.insecureApp
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.network.initClient
 import com.lagradost.cloudstream3.network.toDohUrlOrNull
+import com.lagradost.cloudstream3.network.CUSTOM_DNS
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.launchSafe
 import com.lagradost.cloudstream3.ui.settings.SettingsProvidersScreen.toStringRes
 import com.lagradost.cloudstream3.utils.BatteryOptimizationChecker.isAppRestricted
@@ -60,7 +61,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentMap
 
 object SettingsGeneralScreen : SearchableSettings {
-    private const val CUSTOM_DNS = 9
 
     private fun reinitializeClients() {
         (CloudStreamApp.context)?.let { ctx ->

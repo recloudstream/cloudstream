@@ -132,6 +132,10 @@ fun OkHttpClient.Builder.addCanadianShieldDns() = (
             )
         ))
 
+// Must stay last in dns_pref and dns_pref_values (array.xml),
+// new DNS entries go above it
+const val CUSTOM_DNS = 11
+
 fun String.toDohUrlOrNull(): HttpUrl? = trim().toHttpUrlOrNull()?.takeIf { it.isHttps }
 
 fun OkHttpClient.Builder.addCustomDns(url: String?) =
