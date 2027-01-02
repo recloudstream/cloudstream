@@ -712,7 +712,6 @@
     <string name="clear_suggestions">Effacer les suggestions</string>
     <string name="extra_brightness_settings">Luminosité supplémentaire</string>
     <string name="extra_brightness_settings_des">Activer le filtre de luminosité lorsque la luminosité dépasse 100 %</string>
-    <string name="extra_brightness_key">extra_brightness_enabled</string>
     <string name="show_cast_in_details">Afficher le panneau de cast</string>
     <string name="video_info">Information du média</string>
     <string name="source_name">Nom de la source</string>

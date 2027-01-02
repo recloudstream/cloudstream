@@ -38,6 +38,7 @@ import com.lagradost.cloudstream4.compose.ActionDialog
 import com.lagradost.cloudstream4.compose.PHONE
 import com.lagradost.cloudstream4.compose.isLayout
 import com.lagradost.cloudstream4.rememberAppSettings
+import com.lagradost.cloudstream4.rememberDatabase
 import com.lagradost.cloudstream4.theme.CloudStreamPreviewTheme
 import com.lagradost.safefile.SafeFile
 import com.mihon.presentation.settings.Preference
@@ -52,7 +53,8 @@ object SettingsGeneralScreen : SearchableSettings {
 
     @Composable
     override fun getPreferences(): List<Preference> {
-        val settings = rememberAppSettings()
+        val db = rememberDatabase()
+        val settings = db.settings
 
         // TODO Refactor entirely to use a different file path selector ect like QuickNovel
         val selectFileSelector =
@@ -243,7 +245,7 @@ object SettingsGeneralScreen : SearchableSettings {
                         title = stringResource(R.string.jsdelivr_proxy),
                         subtitle = stringResource(R.string.jsdelivr_proxy_summary),
                         icon = painterResource(R.drawable.wifi_proxy_24px),
-                        preference = settings.general.jsdelivrProxy
+                        preference = db.general.jsdelivrProxy
                     )
                 )
             ),

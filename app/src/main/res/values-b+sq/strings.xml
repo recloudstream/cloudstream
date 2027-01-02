@@ -161,7 +161,6 @@
     <string name="use_system_brightness_settings_des">Përdor ndriçimin e sistemit në luajtësin e aplikacionit në vend të një mbivendosjeje të errët</string>
     <string name="extra_brightness_settings">Ndriçim ekstra</string>
     <string name="extra_brightness_settings_des">Aktivizo filtrin e ndriçimit kur ndriçimi i ekranit kalon 100%</string>
-    <string name="extra_brightness_key">extra_brightness_enabled</string>
     <string name="episode_sync_settings">Përditëso progresin e shikimit</string>
     <string name="episode_sync_settings_des">Sinkronizo automatikisht progresin e episodit aktual</string>
     <string name="restore_settings">Rikthe të dhënat nga kopja rezervë</string>

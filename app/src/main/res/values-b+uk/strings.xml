@@ -711,7 +711,6 @@
     <string name="clear_suggestions">Очистити пропозиції</string>
     <string name="extra_brightness_settings">Додаткова яскравість</string>
     <string name="extra_brightness_settings_des">Увімкнути фільтр яскравості при перевищенні 100% яскравості дисплея</string>
-    <string name="extra_brightness_key">extra_brightness_enabled</string>
     <string name="show_cast_in_details">Показати панель трансляції</string>
     <string name="video_info">Інформація про медіа</string>
     <string name="source_name">Назва джерела</string>

@@ -710,7 +710,6 @@
     <string name="queue_empty_message">مافي شي عم يتنزّل هلّق.</string>
     <string name="extra_brightness_settings">قوة ضو إضافية</string>
     <string name="extra_brightness_settings_des">بت حط فلتر للبرايتنس لمّا تعلي قوة الضو ل أكتر من 100%</string>
-    <string name="extra_brightness_key">extra_brightness_enabled</string>
     <string name="search_suggestions">اقتراحات التنبيش</string>
     <string name="search_suggestions_des">بت فرجي اقتراحات إنتا و عم بت نَبّش</string>
     <string name="clear_suggestions">مساح الاقتراحات</string>
