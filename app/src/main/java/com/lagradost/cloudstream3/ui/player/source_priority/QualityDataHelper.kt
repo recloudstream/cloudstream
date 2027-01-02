@@ -48,7 +48,8 @@ object QualityDataHelper {
         None(R.string.none, false),
         WiFi(R.string.wifi, true),
         Data(R.string.mobile_data, true),
-        Download(R.string.download, true)
+        Download(R.string.download, true),
+        CopyClipboard(R.string.copy_link, true)
     }
 
     data class QualityProfile(
@@ -182,7 +183,7 @@ object QualityDataHelper {
     }
 
     /**
-     * Gets all quality profiles, always includes one profile with WiFi and Data
+     * Gets all quality profiles, always includes one profile for each unique [QualityProfileType]
      * Must under all circumstances at least return one profile
      **/
     fun getProfiles(): List<QualityProfile> {

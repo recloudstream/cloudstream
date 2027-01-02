@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.actions.temp
 
 import android.content.Context
+import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.actions.VideoClickAction
 import com.lagradost.cloudstream3.ui.result.LinkLoadingResult
 import com.lagradost.cloudstream3.ui.result.ResultEpisode
@@ -8,7 +9,7 @@ import com.lagradost.cloudstream3.utils.txt
 import com.lagradost.cloudstream3.utils.UIHelper.clipboardHelper
 
 object CopyClipboardAction: VideoClickAction() {
-    override val name = txt("Copy to clipboard")
+    override val name = txt(R.string.copy_to_clipboard)
 
     override val oneSource = true
 

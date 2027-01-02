@@ -69,6 +69,7 @@ class ProfilesAdapter(
         val wifiText: TextView = binding.textIsWifi
         val dataText: TextView = binding.textIsMobileData
         val downloadText: TextView = binding.textIsDownloadData
+        val copyText: TextView = binding.textIsCopy
         val outline: View = binding.outline
         val cardView: View = binding.cardView
         val itemView = holder.itemView
@@ -77,6 +78,7 @@ class ProfilesAdapter(
         dataText.isVisible = item.types.contains(QualityDataHelper.QualityProfileType.Data)
         wifiText.isVisible = item.types.contains(QualityDataHelper.QualityProfileType.WiFi)
         downloadText.isVisible = item.types.contains(QualityDataHelper.QualityProfileType.Download)
+        copyText.isVisible = item.types.contains(QualityDataHelper.QualityProfileType.CopyClipboard)
 
         fun setCurrentItem() {
             val prevIndex = currentItem
@@ -110,6 +112,7 @@ class ProfilesAdapter(
                         wifiText.backgroundTintList = ColorStateList.valueOf(color)
                         dataText.backgroundTintList = ColorStateList.valueOf(color)
                         downloadText.backgroundTintList = ColorStateList.valueOf(color)
+                        copyText.backgroundTintList = ColorStateList.valueOf(color)
                     }
                 }
             }
