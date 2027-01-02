@@ -1268,6 +1268,25 @@ class ResultViewModel2 : ViewModel() {
                 links
             }
 
+            if (sortedLinks.links.isEmpty()) {
+                val hiddenLinks = links.links.size - sortedLinks.links.size
+                main {
+                    val ctx = activity
+                    if (hiddenLinks > 0 && ctx != null) {
+                        val noLinksString = ctx.getString(R.string.no_links_found_toast)
+                        val hiddenString = ctx.resources.getQuantityString(
+                            R.plurals.links_hidden,
+                            hiddenLinks,
+                            hiddenLinks
+                        )
+                        showToast("$noLinksString\n($hiddenString)", Toast.LENGTH_SHORT)
+                    } else {
+                        showToast(R.string.no_links_found_toast, Toast.LENGTH_SHORT)
+                    }
+                }
+                return@loadLinks
+            }
+
             // Could not find a better way to do this
             //val context = CloudStreamApp.context
             postPopup(
