@@ -2515,7 +2515,15 @@ class GeneratorPlayer : FullScreenPlayer() {
             // Downloaded subtitles cannot be selected immediately after loading since
             // player.getCurrentPreferredSubtitle() cannot fetch data from non-loaded subtitles
             // Resulting in unselecting the downloaded subtitle
-            if (subtitles.lastOrNull()?.origin != SubtitleOrigin.DOWNLOADED_FILE) {
+            // Do not auto-select over a subtitle the user already picked, e.g. one
+            // just chosen via "Load from Internet": addAndSelectSubtitles() adds it
+            // to the state (which triggers this observer) and selects it, but the
+            // observer runs afterwards and would replace that choice with the
+            // auto-selected subtitle.
+            val manuallySelected = currentSelectedSubtitles
+            if (manuallySelected != null && manuallySelected in subtitles) {
+                // Keep the user's selection.
+            } else if (subtitles.lastOrNull()?.origin != SubtitleOrigin.DOWNLOADED_FILE) {
                 autoSelectSubtitles()
             }
         }
