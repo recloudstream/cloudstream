@@ -193,6 +193,9 @@ class GeneratorPlayer : FullScreenPlayer() {
     private var isNextEpisode: Boolean = false // this is used to reset the watch time
 
     private var preferredAutoSelectSubtitles: String? = null // null means do nothing, "" means none
+    /** Set when the subtitle list changed because the user explicitly picked a subtitle
+     *  (file or "Load from Internet"), so the auto-select observer must not override it. */
+    private var userPickedSubtitle = false
     private val allMeta: List<ResultEpisode>?
         get() = viewModel.state.generatorState?.allMeta?.filterIsInstance<ResultEpisode>()
             ?.map { episode ->
@@ -898,7 +901,13 @@ class GeneratorPlayer : FullScreenPlayer() {
         if (subtitleData.isEmpty()) return
         val ctx = context ?: return
         val selectedSubtitle = subtitleData.first()
+        val previousSubtitles = viewModel.state.subtitles
         viewModel.addSubtitles(subtitleData.toSet())
+        // The subtitle list observer runs asynchronously; only flag the change when it will fire,
+        // otherwise the flag would stay set and skip the next auto-select.
+        if (viewModel.state.subtitles !== previousSubtitles) {
+            userPickedSubtitle = true
+        }
 
         // this is used instead of observe(viewModel._currentSubs), because observe is too slow
         player.setActiveSubtitles(viewModel.state.subtitles)
@@ -2511,11 +2520,9 @@ class GeneratorPlayer : FullScreenPlayer() {
             if (instance != viewModel.state.instance) return@observe // Outdated observe
             player.setActiveSubtitles(subtitles)
 
-            // If the file is downloaded then do not select auto select the subtitles
-            // Downloaded subtitles cannot be selected immediately after loading since
-            // player.getCurrentPreferredSubtitle() cannot fetch data from non-loaded subtitles
-            // Resulting in unselecting the downloaded subtitle
-            if (subtitles.lastOrNull()?.origin != SubtitleOrigin.DOWNLOADED_FILE) {
+            val userPicked = userPickedSubtitle
+            userPickedSubtitle = false
+            if (shouldAutoSelectSubtitles(subtitles, userPicked)) {
                 autoSelectSubtitles()
             }
         }
@@ -2585,3 +2592,22 @@ inline fun <reified T : Serializable> Bundle.getSafeSerializable(key: String): T
         key,
         T::class.java
     )
+
+/**
+ * Whether the subtitle list observer should run the auto-select logic.
+ *
+ * A subtitle explicitly picked by the user (downloaded file or "Load from Internet")
+ * must stay selected, otherwise the auto-select replaces it with another subtitle of
+ * the preferred language. Subtitles that arrive from a provider or the video itself
+ * keep being auto-selected.
+ */
+internal fun shouldAutoSelectSubtitles(
+    subtitles: Set<SubtitleData>,
+    userPickedSubtitle: Boolean,
+): Boolean {
+    if (userPickedSubtitle) return false
+    // Downloaded subtitles cannot be selected immediately after loading since
+    // player.getCurrentPreferredSubtitle() cannot fetch data from non-loaded subtitles
+    // Resulting in unselecting the downloaded subtitle
+    return subtitles.lastOrNull()?.origin != SubtitleOrigin.DOWNLOADED_FILE
+}
