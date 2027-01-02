@@ -3,11 +3,18 @@ package com.lagradost.cloudstream3.ui.settings
 import android.content.Context
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.CommonActivity.onDialogDismissedEvent
 import com.lagradost.cloudstream3.R
@@ -21,6 +28,7 @@ import com.lagradost.cloudstream3.syncproviders.AccountManager.Companion.subDlAp
 import com.lagradost.cloudstream3.syncproviders.PlainAuthRepo
 import com.lagradost.cloudstream3.syncproviders.SubtitleRepo
 import com.lagradost.cloudstream3.syncproviders.SyncRepo
+import com.lagradost.cloudstream3.syncproviders.google.SyncManager
 import com.lagradost.cloudstream3.ui.settings.SettingsAccount.Companion.addAccount
 import com.lagradost.cloudstream3.ui.settings.SettingsAccount.Companion.showLoginInfo
 import com.lagradost.cloudstream3.utils.AppContextUtils.html
@@ -33,6 +41,7 @@ import com.lagradost.cloudstream3.utils.BiometricAuthenticator.isAuthEnabled
 import com.lagradost.cloudstream3.utils.BiometricAuthenticator.promptInfo
 import com.lagradost.cloudstream3.utils.BiometricAuthenticator.startBiometricAuthentication
 import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showBottomDialogText
+import com.lagradost.cloudstream3.utils.UIHelper.navigate
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.compose.PHONE
 import com.lagradost.cloudstream4.compose.isLayout
@@ -84,6 +93,21 @@ object SettingsAccountScreen : SearchableSettings, BiometricAuthenticator.Biomet
         val settings = rememberAppSettings()
         val activity = LocalActivity.current
         val context = LocalContext.current
+        val lifecycleOwner = LocalLifecycleOwner.current
+        var isSyncConnected by remember(context) {
+            mutableStateOf(SyncManager.getConnectedEmail(context) != null)
+        }
+        DisposableEffect(lifecycleOwner, context) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    isSyncConnected = SyncManager.getConnectedEmail(context) != null
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+            }
+        }
         val hasSecurity = remember(context) {
             try {
                 deviceHasPasswordPinLock(context)
@@ -111,7 +135,16 @@ object SettingsAccountScreen : SearchableSettings, BiometricAuthenticator.Biomet
                                 addAccount(activity, api)
                             }
                         })
-                } + Preference.PreferenceItem.SwitchPreference(
+                } + Preference.PreferenceItem.TextPreference(
+                    title = stringResource(R.string.sync_category_account),
+                    subtitle = stringResource(R.string.sync_connect_summary),
+                    icon = painterResource(
+                        if (isSyncConnected) R.drawable.ic_google_drive_connected else R.drawable.ic_google_drive
+                    ),
+                    onClick = {
+                        activity?.navigate(R.id.action_navigation_global_to_navigation_settings_sync)
+                    }
+                ) + Preference.PreferenceItem.SwitchPreference(
                     preference = settings.security.skipAccountSelection,
                     title = stringResource(R.string.skip_startup_account_select_pref),
                     icon = painterResource(R.drawable.ic_outline_account_circle_24)
