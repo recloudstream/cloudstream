@@ -70,13 +70,16 @@ class AppSettings internal constructor(
     val plugins = PluginPreferences(preferences)
 }
 
-/** Formally get/set key */
+/**
+ * Formally get/set key, this just makes it easier to do correctly and type-safe.
+ *
+ * Please note that getBoolean is different from getJson<Boolean>,
+ * and that getJson is for backwards compatibility
+ * */
 class GeneralData internal constructor(
     preferences: PreferenceStore
 ) {
     val jsdelivrProxy = preferences.getJson("jsdelivr_proxy_key", false)
-
-    /** Very weird setKey based usage, just having this setting might not do it */
     val accountIndex = preferences.getJson<Int>("data_store_helper/account_key_index", 0)
     val downloadSubsLanguage = preferences.getObjectFromString<Set<String>>(
         "subs_auto_download",
