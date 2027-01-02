@@ -77,6 +77,9 @@ fun buildDefaultClient(context: Context, ignoreSSL: Boolean = false): OkHttpClie
                 8 -> addCanadianShieldDns()
                 9 -> addGoogleDnsIp()
                 10 -> addCloudFlareDnsIp()
+                CUSTOM_DNS -> addCustomDns(
+                    settingsManager.getString(context.getString(R.string.dns_custom_url_key), "")
+                )
             }
         }
         // Needs to be build as otherwise the other builders will change this object
