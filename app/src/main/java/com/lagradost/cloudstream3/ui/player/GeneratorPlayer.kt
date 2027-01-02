@@ -233,8 +233,9 @@ class GeneratorPlayer : FullScreenPlayer() {
             tracks.allVideoTracks.size > 1 || tracks.allAudioTracks.size > 1
         // Only set the preferred language if it is available.
         // Otherwise, it may give some users audio track init failed!
-        if (tracks.allAudioTracks.any { it.language == preferredAudioTrackLanguage }) {
-            player.setPreferredAudioTrack(preferredAudioTrackLanguage)
+        val language = preferredAudioTrackLanguage
+        if (language != null && tracks.allAudioTracks.any { it.language == language }) {
+            player.setPreferredAudioTrack(language)
         }
         updatePlayerInfo()
     }
