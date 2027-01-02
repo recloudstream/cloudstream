@@ -309,7 +309,7 @@
     <string name="add_sync">Thêm theo dõi</string>
     <string name="added_sync_format" formatted="true">Đã thêm %s</string>
     <string name="upload_sync">Đồng bộ</string>
-    <string name="sync_score">Đánh giá</string>
+    <string name="sync_score">Đã đánh giá</string>
     <string name="sync_score_format" formatted="true">%d / 10</string>
     <string name="sync_total_episodes_none">/??</string>
     <string name="sync_total_episodes_some" formatted="true">/%d</string>
@@ -778,4 +778,15 @@
     <string name="edit_profile_image_picker">Trình chọn ảnh</string>
     <string name="edit_profile_image_default">Ảnh mặc định</string>
     <string name="installed_plugins">Tiện ích mở rộng đã cài đặt</string>
+    <string name="error_file_io_toast">Đã xảy ra lỗi khi ghi tệp. Vui lòng thử chọn thư mục tải xuống mới.</string>
+    <string name="error_file_unknown_toast">Đã xảy ra lỗi khi tải tệp xuống. Vui lòng thử lại.</string>
+    <string name="error_file_invalid_toast">Nguồn tải không hợp lệ. Vui lòng thử nguồn khác.</string>
+    <string name="error_settings_invalid_toast">Cài đặt tải xuống không hợp lệ.</string>
+    <string name="hardware_decoding">Giải mã phần cứng</string>
+    <string name="hardware_then_software_decoding">Ưu tiên Phần cứng hơn Phần mềm</string>
+    <string name="software_decoding_video">Giải mã video bằng phần mềm</string>
+    <string name="software_decoding_audio">Giải mã âm thanh bằng phần mềm</string>
+    <string name="software_decoding_audio_desc">Giải mã âm thanh bằng phần mềm hỗ trợ nhiều định dạng âm thanh hơn, khắc phục một số lỗi mất âm thanh</string>
+    <string name="tunneled_playback">Phát lại qua đường hầm</string>
+    <string name="tunneled_playback_desc">Phát lại qua đường hầm có thể cải thiện tình trạng giật hình trên video 4K, nhưng cũng có thể gây ra sự cố phát lại trên các thiết bị không được hỗ trợ</string>
 </resources>

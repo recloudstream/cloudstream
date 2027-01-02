@@ -1,29 +1,80 @@
 package com.lagradost.cloudstream4
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-import com.lagradost.cloudstream4.compose.BlackButton
+import com.lagradost.cloudstream4.compose.HORIZONTAL_ASPECT_RATIO
+import com.lagradost.cloudstream4.compose.HORIZONTAL_POSTER_WIDTH
+import com.lagradost.cloudstream4.compose.ItemConfiguration
 import com.lagradost.cloudstream4.compose.LocalFocusOutlineDefault
-import com.lagradost.cloudstream4.compose.WhiteButton
+import com.lagradost.cloudstream4.compose.LocalItemConfiguration
+import com.lagradost.cloudstream4.compose.TINY_SIZE
+import com.lagradost.cloudstream4.compose.VERTICAL_ASPECT_RATIO
+import com.lagradost.cloudstream4.compose.VERTICAL_POSTER_WIDTH
+import com.lagradost.cloudstream4.compose.rememberVectorAsBitmap
 import com.lagradost.cloudstream4.generated.resources.Res
 import com.lagradost.cloudstream4.generated.resources.app_name
 import com.lagradost.cloudstream4.generated.resources.default_icon
-import com.lagradost.cloudstream4.generated.resources.preview
+import com.lagradost.cloudstream4.generated.resources.poster
+import com.lagradost.cloudstream4.generated.resources.poster_horizontal
+import com.lagradost.cloudstream4.generated.resources.star_filled
 import com.lagradost.cloudstream4.theme.CloudStreamTheme
-import com.lagradost.cloudstream4.theme.CloudStreamThemeMode
-import com.mihon.presentation.settings.widget.SwitchPreferenceWidget
+import com.lagradost.cloudstream4.theme.perfToColor
+import com.lagradost.cloudstream4.theme.perfToMode
+import com.mihon.presentation.settings.collectAsState
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+
+
+@Composable
+fun CloudStreamThemeAppSettings(content: @Composable () -> Unit) {
+    val settings = rememberAppSettings()
+    val mode by settings.ui.theme.collectAsState()
+    val primaryColor by settings.ui.primaryColor.collectAsState()
+    val posterShowDub by settings.ui.posterShowDub.collectAsState()
+    val posterShowHd by settings.ui.posterShowHd.collectAsState()
+    val posterShowSub by settings.ui.posterShowSub.collectAsState()
+    val posterShowTitle by settings.ui.posterShowTitle.collectAsState()
+    val posterShowEpisode by settings.ui.posterShowEpisode.collectAsState()
+    val posterSize by settings.ui.posterSize.collectAsState()
+    val posterShowRating by settings.ui.posterShowRating.collectAsState()
+    val bottomTitle by settings.ui.bottomTitle.collectAsState()
+
+    CloudStreamTheme(
+        mode = perfToMode(mode),
+        primaryColor = perfToColor(primaryColor),
+    ) {
+        CompositionLocalProvider(
+            LocalItemConfiguration provides ItemConfiguration(
+                dub = posterShowDub,
+                hd = posterShowHd,
+                sub = posterShowSub,
+                title = posterShowTitle,
+                episode = posterShowEpisode,
+                posterSize = posterSize,
+                rating = posterShowRating,
+                bottomTitle = bottomTitle,
+                star = rememberVectorAsBitmap(Res.drawable.star_filled, TINY_SIZE, TINY_SIZE),
+                verticalFallbackPoster = rememberVectorAsBitmap(
+                    Res.drawable.poster,
+                    VERTICAL_POSTER_WIDTH,
+                    VERTICAL_POSTER_WIDTH / VERTICAL_ASPECT_RATIO
+                ),
+                horizontalFallbackPoster = rememberVectorAsBitmap(
+                    Res.drawable.poster_horizontal,
+                    HORIZONTAL_POSTER_WIDTH,
+                    HORIZONTAL_POSTER_WIDTH / HORIZONTAL_ASPECT_RATIO
+                )
+            )
+        ) {
+            content()
+        }
+    }
+}
 
 fun main() = application {
     Window(
@@ -31,13 +82,14 @@ fun main() = application {
         title = stringResource(Res.string.app_name),
         icon = painterResource(Res.drawable.default_icon)
     ) {
-        CloudStreamTheme(mode = CloudStreamThemeMode.Dark) {
+        CloudStreamThemeAppSettings {
             CompositionLocalProvider(LocalFocusOutlineDefault provides false) {
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     contentColor = MaterialTheme.colorScheme.onBackground
                 ) {
-                    Column {
+                    HomeScreen.Content()
+                    /*Column {
                         Text("Hello, World!")
                         Row {
                             WhiteButton("Hello in White") {
@@ -53,7 +105,7 @@ fun main() = application {
                             checked = checked,
                             onCheckedChanged = { checked = !checked }
                         )
-                    }
+                    }*/
                 }
             }
 

@@ -72,9 +72,11 @@ import com.lagradost.cloudstream4.compose.ActionDialog
 import com.lagradost.cloudstream4.compose.BlackButton
 import com.lagradost.cloudstream4.compose.BlackTextField
 import com.lagradost.cloudstream4.compose.EMULATOR
+import com.lagradost.cloudstream4.compose.FocusIconButton
 import com.lagradost.cloudstream4.compose.PHONE
 import com.lagradost.cloudstream4.compose.RoundedShape
 import com.lagradost.cloudstream4.compose.TV
+import com.lagradost.cloudstream4.compose.TvClickable
 import com.lagradost.cloudstream4.compose.WhiteButton
 import com.lagradost.cloudstream4.compose.circle
 import com.lagradost.cloudstream4.compose.circleBorder
@@ -146,16 +148,14 @@ object AccountScreen {
             ) {
                 val (edit, accounts) = remember { FocusRequester.createRefs() }
 
-                IconButton(
+                FocusIconButton(
                     onClick = {
                         onAction(AccountAction.SetEditMode(!state.canEditAccount))
                     }, modifier = Modifier
                         .focusRequester(edit)
                         .focusProperties {
                             down = accounts
-                        }
-                        .focusOutline(shape = CircleShape)
-                ) {
+                        }) {
                     Icon(
                         painter = if (state.canEditAccount) {
                             painterResource(R.drawable.close_24px)
@@ -165,6 +165,7 @@ object AccountScreen {
                         contentDescription = stringResource(R.string.manage_accounts)
                     )
                 }
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -753,6 +754,15 @@ object AccountScreen {
                 focusRequester.requestFocus()
             }
         }
+
+        val customClickable = isLayout(TV)
+        TvClickable(
+            enabled = customClickable,
+            onLongClick = onLongClick,
+            onClick = onClick,
+            interactionSource = interactionSource
+        )
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
@@ -765,12 +775,23 @@ object AccountScreen {
             Box(
                 modifier = Modifier
                     .size(size)
-                    .combinedClickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = onClick,
-                        onLongClick = onLongClick
-                    )
+                    .let { modifier ->
+                        if (customClickable) {
+                            modifier.combinedClickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onClick = { },
+                                onLongClick = { }
+                            )
+                        } else {
+                            modifier.combinedClickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onClick = onClick,
+                                onLongClick = onLongClick
+                            )
+                        }
+                    }
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {

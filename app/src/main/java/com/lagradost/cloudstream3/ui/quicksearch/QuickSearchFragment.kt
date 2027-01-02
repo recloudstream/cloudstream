@@ -24,6 +24,7 @@ import com.lagradost.cloudstream3.mvvm.Resource
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.observe
 import com.lagradost.cloudstream3.ui.BaseFragment
+import com.lagradost.cloudstream3.ui.home.HomeChildItemAdapter
 import com.lagradost.cloudstream3.ui.home.HomeFragment
 import com.lagradost.cloudstream3.ui.home.HomeFragment.Companion.loadHomepageList
 import com.lagradost.cloudstream3.ui.home.HomeViewModel
@@ -107,6 +108,7 @@ class QuickSearchFragment : BaseFragment<QuickSearchBinding>(
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
+        context?.let { HomeChildItemAdapter.updatePosterSize(it) }
         activity?.window?.setSoftInputMode(
             WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
         )

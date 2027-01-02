@@ -24,6 +24,8 @@
         <item>Quad9</item>
         <item>DNS.SB</item>
         <item>Canadian Shield</item>
+        <item>Google (IP)</item>
+        <item>Cloudflare (IP)</item>
         <item>@string/custom</item>
     </array>
     <array name="dns_pref_values">
@@ -37,6 +39,8 @@
         <item>7</item>
         <item>8</item>
         <item>9</item>
+        <item>10</item>
+        <item>11</item>
     </array>
 
     <array name="apk_installer_pref">

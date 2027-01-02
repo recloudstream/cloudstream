@@ -772,4 +772,15 @@
     <string name="edit_profile_image_picker">Вибір зображення</string>
     <string name="edit_profile_image_default">Типові зображення</string>
     <string name="installed_plugins">Встановлені плагіни</string>
+    <string name="error_file_io_toast">Виникла помилка під час запису до файлу.Спробуйте налаштувати нову директорію для завантаження.</string>
+    <string name="error_file_unknown_toast">Виникла помилка при завантажені файлу. Спробуйте ще раз.</string>
+    <string name="error_file_invalid_toast">Джерело завантаження не правильне. Спробуйте інше джерело.</string>
+    <string name="error_settings_invalid_toast">Неправильні налаштування завантажень.</string>
+    <string name="hardware_decoding">Апаратне декодування</string>
+    <string name="hardware_then_software_decoding">Надавати перевагу Апаратному забезпечення а не Програмному</string>
+    <string name="software_decoding_video">Декодування відео програмним забезпеченням</string>
+    <string name="software_decoding_audio">Декодування аудіо програмним забезпеченням</string>
+    <string name="software_decoding_audio_desc">Декодування аудіо програмним забезпечення вмикає більше аудіо форматів, лагодить деякі не аудіо помилки</string>
+    <string name="tunneled_playback">Відтворення через тунель</string>
+    <string name="tunneled_playback_desc">Тунельне відтворення може покращити завмирання на 4к відео, але також може спричинити помилки відтворення на не підтримуваних пристроях</string>
 </resources>

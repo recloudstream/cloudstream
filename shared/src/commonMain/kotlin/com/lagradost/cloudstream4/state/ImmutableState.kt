@@ -22,6 +22,7 @@ import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentSet
+import kotlin.uuid.Uuid
 
 /** Default filter function by matching the name, useful for local search */
 @Immutable
@@ -107,6 +108,12 @@ data class SortByName<Value>(
     }
 }
 
+fun <T> sortByUuid(keyExtractor: ((T) -> Uuid)): Comparator<T> {
+    return Comparator { c1: T, c2: T ->
+        keyExtractor(c1).compareTo(keyExtractor(c2))
+    }
+}
+
 fun <T> sortByLong(keyExtractor: ((T) -> Long)): Comparator<T> {
     return Comparator { c1: T, c2: T ->
         keyExtractor(c1).compareTo(keyExtractor(c2))
@@ -170,7 +177,7 @@ interface DerivedState<Self : DerivedState<Self, Value>, Value> {
  */
 @Immutable
 data class SearchableDataState<Key, Value, State : DerivedState<State, Value>>(
-    private val internalData: SearchableData<Key, Value>,
+    val internalData: SearchableData<Key, Value>,
     val state: State
 ) {
     val data get() = internalData.data
@@ -240,6 +247,9 @@ data class SearchableDataState<Key, Value, State : DerivedState<State, Value>>(
         newSortedBy: Comparator<Value> = internalData.sortedBy,
         newFilteredBy: ((Value) -> Boolean)? = internalData.filteredBy
     ): SearchableDataState<Key, Value, State> {
+        if(newSortedBy == sortedBy && newFilteredBy == filteredBy && newData == data) {
+            return this
+        }
         var newState = this.state.clearing()
         for (entry in newData.values) {
             newState = newState.adding(entry)

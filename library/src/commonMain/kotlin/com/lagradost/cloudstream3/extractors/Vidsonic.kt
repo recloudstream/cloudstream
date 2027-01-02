@@ -1,5 +1,6 @@
 package com.lagradost.cloudstream3.extractors
 
+import com.lagradost.cloudstream3.Prerelease
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.base64Decode
@@ -11,6 +12,12 @@ import com.lagradost.cloudstream3.utils.newExtractorLink
 import com.lagradost.nicehttp.NiceResponse
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
+
+@Prerelease
+open class Vixstream: Vixeo() {
+    override val name: String = "Vixstream"
+    override val mainUrl: String = "https://vixstream.app"
+}
 
 open class Vixeo : Vidsonic() {
     override val name: String = "Vixeo"

@@ -61,7 +61,7 @@
     <string name="play_from_beginning_img_des">Main dari mula</string>
     <string name="next_season_episode_format" formatted="true">Musim %1$d Episod %2$d akan dikeluarkan di</string>
     <string name="popup_pause_download">Henti muat turun</string>
-    <string name="sort_clear">Buang</string>
+    <string name="sort_clear">Kosongkan</string>
     <string name="toast_copied">disalin!</string>
     <string name="player_speed">Kelajuan Pemain</string>
     <string name="action_remove_from_bookmarks">Buang</string>
@@ -78,7 +78,7 @@
     <string name="title_home">Halaman Utama</string>
     <string name="play_movie_button">Pasang Wayang</string>
     <string name="update_started">Kemas kini bermula</string>
-    <string name="subs_font">Teks</string>
+    <string name="subs_font">Fon</string>
     <string name="chromecast_subtitles_settings_des">Tetapan Sari kata Chromecast</string>
     <string name="play_episode">Pasang Episod</string>
     <string name="app_name">CloudStream</string>
@@ -104,7 +104,7 @@
     <string name="download_storage_text">Storan dalaman</string>
     <string name="search_provider_text_providers">Carian mengikut sumber</string>
     <string name="benene_count_text">%d Pisang yang diberikan kepada pemaju</string>
-    <string name="subs_font_size">Saiz Teks</string>
+    <string name="subs_font_size">Saiz Fon</string>
     <string name="sort_apply">Simpan</string>
     <string name="subs_text_color">Warna teks</string>
     <string name="subs_background_color">Warna latar belakang</string>
@@ -117,7 +117,7 @@
     <string name="action_open_watching">Lebih Maklumat</string>
     <string name="vpn_torrent">Sumber ini adalah torrent, penggunaan VPN digalakkan</string>
     <string name="provider_info_meta">Metadata tidak diberikan oleh laman web, video lalai akan gagal sekiranya tidak wujud di laman web.</string>
-    <string name="torrent_plot">Penerangan</string>
+    <string name="torrent_plot">Keterangan</string>
     <string name="show_log_cat">Papar Logcat🐈</string>
     <string name="player_size_settings">Saiz butang pemain</string>
     <string name="links_reloaded_toast">Pautan dimuat semula</string>
@@ -133,7 +133,7 @@
     <string name="offline_file">Sedia untuk dipasang luar talian</string>
     <string name="select_all">Pilih semua</string>
     <string name="deselect_all">Nyahpilih semua</string>
-    <string name="vpn_might_be_needed">VPN mungkin diperlukan untuk sumber ini berjalan dengan lancar</string>
+    <string name="vpn_might_be_needed">VPN mungkin diperlukan untuk sumber ini berjalan dengan betul</string>
     <string name="picture_in_picture_des">Sambung Rakaman didalam pemain mini di atas aplikasi lain</string>
     <string name="player_subtitles_settings">Sari kata</string>
     <string name="player_subtitles_settings_des">Tetapan sari kata pemain</string>
@@ -179,7 +179,7 @@
     <string name="app_storage">Aplikasi</string>
     <string name="show_dub">Label dub</string>
     <string name="episode_action_auto_download">Muat turun automatik</string>
-    <string name="check_for_update">Semak kemas kini</string>
+    <string name="check_for_update">Semak Kemas Kini</string>
     <string name="video_lock">Kunci</string>
     <string name="update">Kemas kini</string>
     <string name="jsdelivr_proxy">Proksi Github</string>
@@ -220,7 +220,7 @@
     <string name="delete">Padam</string>
     <string name="ova">OVA</string>
     <string name="asian_drama">Drama Asia</string>
-    <string name="normal_no_plot">Tiada plot dijumpai</string>
+    <string name="normal_no_plot">Tiada Plot Ditemukan</string>
     <string name="limit_title_rez">Resolusi pemain video</string>
     <string name="logout">Log keluar</string>
     <string name="quality_cam">Kamera</string>
@@ -498,7 +498,7 @@
     <string name="updates_settings_des">Secara automatik cari kemas kini baru selepas memulakan aplikasi.</string>
     <string name="redo_setup_process">Redo Proses Persediaan</string>
     <string name="apk_installer_settings">Pemasang APK</string>
-    <string name="apk_installer_settings_des">Sesetengah telefon tidak menyokong pemasang pakej baru. Cuba pilihan Legacy jika kemas kini tidak dipasang.</string>
+    <string name="apk_installer_settings_des">Sebahagian peranti tidak menyokong pemasang pakej baharu. Cuba pilihan lama jika kemas kini tidak dipasang.</string>
     <string name="benene">Berikan benen kepada devs</string>
     <string name="benene_des">Diberi pisang</string>
     <string name="app_language">Bahasa App</string>
@@ -527,7 +527,7 @@
     <string name="torrent">Torrents</string>
     <string name="documentaries">Dokumentari</string>
     <string name="livestreams">Siaran Langsung</string>
-    <string name="movies_singular">Movie</string>
+    <string name="movies_singular">Filem</string>
     <string name="torrent_singular">Torrent</string>
     <string name="documentaries_singular">Dokumentari</string>
     <string name="live_singular">Siaran Langsung</string>
@@ -539,4 +539,29 @@
     <string name="log_cat">Logcat 🐈</string>
     <string name="start_paused_settings">Mulakan video dijeda</string>
     <string name="start_paused_settings_des">Kurangkan tekanan apabila memilih simber</string>
+    <string name="error_file_io_toast">Terdapat ralat semasa menulis fail. Cuba tetapkan direktori muat turun baharu.</string>
+    <string name="error_file_unknown_toast">Terdapat ralat semasa memuat turun fail. Cuba lagi.</string>
+    <string name="error_file_invalid_toast">Sumber muat turun tidak sah. Cuba sumber lain.</string>
+    <string name="error_settings_invalid_toast">Tetapan muat turun tidak sah.</string>
+    <string name="extra_brightness_settings">Tambah Kecerahan</string>
+    <string name="extra_brightness_settings_des">Dayakan penapis kecerahan apabila kecerahan paparan melebihi 100%</string>
+    <string name="search_suggestions">Cadangan Carian</string>
+    <string name="search_suggestions_des">Paparkan cadangan carian semasa menaip</string>
+    <string name="clear_suggestions">Kosongkan Cadangan</string>
+    <string name="show_player_metadata_overlay">Paparkan Lakaran Metadata Pemain</string>
+    <string name="show_cast_in_details">Paparkan Panel Pelakon</string>
+    <string name="episodes">Episod</string>
+    <string name="episodes_range">%1$d-%2$d</string>
+    <string name="episode_format" formatted="true">%1$d%2$s</string>
+    <string name="video_singular">Video</string>
+    <string name="remote_error">Ralat jarak jauh</string>
+    <string name="render_error">Ralat pengendali</string>
+    <string name="encoding_error">Ralat pengekodan</string>
+    <string name="unsupported_error">Ralat tidak disokong</string>
+    <string name="episode_action_cast_mirror">Siaran Cermin</string>
+    <string name="show_rating">Label Penilaian</string>
+    <string name="show_episode_text">Teks Episod</string>
+    <string name="poster_ui_settings">Suis elemen UI pada poster</string>
+    <string name="no_update_found">Tiada Kemas Kini Ditemui</string>
+    <string name="video_skip_op">Langkau OP</string>
 </resources>

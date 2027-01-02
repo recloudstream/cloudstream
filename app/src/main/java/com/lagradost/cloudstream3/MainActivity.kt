@@ -357,8 +357,13 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             R.id.navigation_search
                     } else if (safeURI(str)?.scheme == APP_STRING_PLAYER) {
                         val uri = str.toUri()
+                        // "cloudstreamplayer:x" and "cloudstreamplayer:/x" have no authority, and
+                        // getQueryParameter throws on the first, so check before reading either
+                        val authority = uri.authority ?: return false
                         val name = uri.getQueryParameter("name")
-                        val url = URLDecoder.decode(uri.authority, "UTF-8")
+                        // uri.authority is decoded already, and decoding it again fails on a "%"
+                        // that isn't an escape, like in ".../100%.mp4": then it is used as it is
+                        val url = safe { URLDecoder.decode(authority, "UTF-8") } ?: authority
 
                         navigate(
                             R.id.global_to_navigation_player,
@@ -557,14 +562,14 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         }*/
 
         binding?.apply {
-            navRailView.isVisible = isNavVisible && isLandscape()
+            navRailView.isVisible = isNavVisible && isLandscape() && !isLayout(TV or EMULATOR)
             navView.isVisible = isNavVisible && !isLandscape()
             navHostFragment.apply {
-                val marginPx = resources.getDimensionPixelSize(R.dimen.nav_rail_view_width)
+                //val marginPx = resources.getDimensionPixelSize(R.dimen.nav_rail_view_width)
                 layoutParams =
                     (navHostFragment.layoutParams as ViewGroup.MarginLayoutParams).apply {
-                        marginStart =
-                            if (isNavVisible && isLandscape() && isLayout(TV or EMULATOR)) marginPx else 0
+                        marginStart = 0
+                            //if (isNavVisible && isLandscape() && isLayout(TV or EMULATOR)) marginPx else 0
                     }
             }
 
@@ -1375,7 +1380,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             this@MainActivity
                         )
                     } else {
-                        ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(this@MainActivity)
+                        ___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins(this@MainActivity, true)
                     }
 
                     //Automatically download not existing plugins, using mode specified.

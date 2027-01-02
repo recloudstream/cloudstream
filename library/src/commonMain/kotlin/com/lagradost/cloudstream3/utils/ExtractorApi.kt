@@ -276,6 +276,7 @@ import com.lagradost.cloudstream3.extractors.VidHidePro5
 import com.lagradost.cloudstream3.extractors.VidHidePro6
 import com.lagradost.cloudstream3.extractors.VidHideHub
 import com.lagradost.cloudstream3.extractors.Ryderjet
+import com.lagradost.cloudstream3.extractors.SeenSt
 import com.lagradost.cloudstream3.extractors.Streamcash
 import com.lagradost.cloudstream3.extractors.Thebesthostertv
 import com.lagradost.cloudstream3.extractors.VidChampions
@@ -305,10 +306,12 @@ import com.lagradost.cloudstream3.extractors.Vidaraw
 import com.lagradost.cloudstream3.extractors.Vidarax
 import com.lagradost.cloudstream3.extractors.Vidavaca
 import com.lagradost.cloudstream3.extractors.Vide0Net
+import com.lagradost.cloudstream3.extractors.Vidlago
 import com.lagradost.cloudstream3.extractors.Vidmatrixa
 import com.lagradost.cloudstream3.extractors.Vids
 import com.lagradost.cloudstream3.extractors.Vidsonic
 import com.lagradost.cloudstream3.extractors.Vixeo
+import com.lagradost.cloudstream3.extractors.Vixstream
 import com.lagradost.cloudstream3.extractors.VkExtractor
 import com.lagradost.cloudstream3.extractors.Voe
 import com.lagradost.cloudstream3.extractors.Voe1
@@ -1311,6 +1314,7 @@ val extractorApis: AtomicMutableList<ExtractorApi> = atomicListOf(
     Ds2video(),
     Vidsonic(),
     Vixeo(),
+    Vixstream(),
     InternetArchive(),
     VidStack(),
     GDMirrorbot(),
@@ -1341,6 +1345,8 @@ val extractorApis: AtomicMutableList<ExtractorApi> = atomicListOf(
     Vids(),
     Playmate(),
     Hexload(),
+    SeenSt(),
+    Vidlago(),
 )
 
 

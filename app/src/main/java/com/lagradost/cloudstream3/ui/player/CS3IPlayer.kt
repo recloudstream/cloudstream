@@ -22,6 +22,7 @@ import androidx.media3.common.C.TRACK_TYPE_AUDIO
 import androidx.media3.common.C.TRACK_TYPE_TEXT
 import androidx.media3.common.C.TRACK_TYPE_VIDEO
 import androidx.media3.common.Format
+import androidx.media3.common.Format.NO_VALUE
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -30,7 +31,7 @@ import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
-// import androidx.media3.common.util.ExperimentalApi
+import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
@@ -72,6 +73,7 @@ import androidx.media3.exoplayer.text.TextRenderer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.trackselection.TrackSelector
 import androidx.media3.extractor.mp4.FragmentedMp4Extractor
+import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.ui.SubtitleView
 import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
@@ -116,12 +118,8 @@ import kotlinx.coroutines.delay
 import okhttp3.Interceptor
 import org.chromium.net.CronetEngine
 import java.io.File
-import java.security.SecureRandom
 import java.util.UUID
 import java.util.concurrent.Executors
-import javax.net.ssl.HttpsURLConnection
-import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLSession
 import kotlin.uuid.toJavaUuid
 
 const val TAG = "CS3ExoPlayer"
@@ -140,6 +138,11 @@ const val toleranceAfterUs = 300_000L
 @OptIn(UnstableApi::class)
 class CS3IPlayer : IPlayer {
     private var playerListener: Player.Listener? = null
+
+    /** libass for ASS/SSA subtitles, null if disabled */
+    private var assSupport: LibassSubtitleSupport? = null
+    private var currentSubtitleDecoder: CustomSubtitleDecoderFactory? = null
+    private var currentTextRenderer: TextRenderer? = null
     private var isPlaying = false
     private var exoPlayer: ExoPlayer? = null
         set(value) {
@@ -162,7 +165,6 @@ class CS3IPlayer : IPlayer {
             it.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM) && it.isCurrentMediaItemSeekable
         } ?: false
 
-    private var ignoreSSL: Boolean = true
     private var playBackSpeed: Float = 1.0f
 
     /**
@@ -178,6 +180,9 @@ class CS3IPlayer : IPlayer {
     private var currentLink: ExtractorLink? = null
     private var currentDownloadedFile: ExtractorUri? = null
     private var hasUsedFirstRender = false
+
+    /** Loads the previews of the current link, once it plays */
+    private var pendingPreview: (() -> Unit)? = null
 
     private var currentWindow: Int = 0
     private var playbackPosition: Long = 0
@@ -264,8 +269,18 @@ class CS3IPlayer : IPlayer {
         return this.replace(Regex("""^\d+:"""), "")
     }
 
-    fun initSubtitles(subView: SubtitleView?, subHolder: FrameLayout?, style: SaveCaptionStyle?) {
+    fun initSubtitles(
+        subView: SubtitleView?,
+        subHolder: FrameLayout?,
+        style: SaveCaptionStyle?,
+        playerView: androidx.media3.ui.PlayerView? = null
+    ) {
         subtitleHelper.initSubtitles(subView, subHolder, style)
+        if (playerView != null) {
+            subtitleHelper.exoPlayerView = playerView
+            // The player might already exist, move the ASS overlay to the new view
+            assSupport?.attachOverlay(playerView)
+        }
     }
 
     override fun getPreview(fraction: Float): Bitmap? {
@@ -309,11 +324,17 @@ class CS3IPlayer : IPlayer {
         // release the current exoplayer and cache
         releasePlayer()
 
+        pendingPreview = null
         if (link != null) {
             // only video support atm
             (imageGenerator as? PreviewGenerator)?.let { gen ->
                 if (preview) {
-                    gen.load(link, sameEpisode)
+                    // Load the previews once the link plays. On a host that doesn't answer, the
+                    // preview's MediaMetadataRetriever waits in setDataSource, holding a binder
+                    // thread of the media server and one of the app until they run out.
+                    // Another episode's previews go now, this episode's stay until then.
+                    if (!sameEpisode) gen.clear(false)
+                    pendingPreview = { gen.load(link, sameEpisode) }
                 } else {
                     gen.clear(sameEpisode)
                 }
@@ -342,23 +363,13 @@ class CS3IPlayer : IPlayer {
 
     private var currentSubtitles: SubtitleData? = null
 
-    private fun List<Tracks.Group>.getTrack(id: String?): Pair<TrackGroup, Int>? {
+    private fun getTrack(groups: List<Tracks.Group>, id: String?): Pair<TrackGroup, Int>? {
         if (id == null) return null
-        // This beast of an expression does:
-        // 1. Filter all audio tracks
-        // 2. Get all formats in said audio tacks
-        // 3. Gets all ids of the formats
-        // 4. Filters to find the first audio track with the same id as the audio track we are looking for
-        // 5. Returns the media group and the index of the audio track in the group
-        return this.firstNotNullOfOrNull { group ->
-            (0 until group.mediaTrackGroup.length).map {
-                group.getTrackFormat(it) to it
-            }.firstOrNull {
-                // The format id system is "trackNumber:trackID"
-                // The track number is not generated by us so we filter it out
-                it.first.id?.stripTrackId() == id
-            }
-                ?.let { group.mediaTrackGroup to it.second }
+        // Match the same synthetic/real id used when building the track lists below.
+        return groups.withIndex().firstNotNullOfOrNull { (groupIndex, group) ->
+            getFormats(group, groupIndex)
+                .firstOrNull { it.trackId == id }
+                ?.let { group.mediaTrackGroup to it.formatIndex }
         }
     }
 
@@ -366,7 +377,7 @@ class CS3IPlayer : IPlayer {
         if (id != null) {
             val videoTrack =
                 exoPlayer?.currentTracks?.groups?.filter { it.type == TRACK_TYPE_VIDEO }
-                    ?.getTrack(id)
+                    ?.let { getTrack(it, id) }
 
             if (videoTrack != null) {
                 exoPlayer?.trackSelectionParameters = exoPlayer?.trackSelectionParameters
@@ -396,12 +407,13 @@ class CS3IPlayer : IPlayer {
             val trackFormatIndex = formatIndex ?: 0
             exoPlayer?.currentTracks?.groups
                 ?.filter { it.type == TRACK_TYPE_AUDIO }
-                ?.find { group ->
-                    group.getFormats().any { (format, _) ->
-                        format.id == trackId
+                ?.withIndex()
+                ?.firstOrNull { (groupIndex, group) ->
+                    getFormats(group, groupIndex).any {
+                        it.trackId == trackId && it.formatIndex == trackFormatIndex
                     }
                 }
-                ?.let { group ->
+                ?.let { (_, group) ->
                     exoPlayer?.trackSelectionParameters
                         ?.buildUpon()
                         ?.setOverrideForType(
@@ -425,77 +437,164 @@ class CS3IPlayer : IPlayer {
     }
 
     /**
+     * A track format paired with the stable id and position used by the player UI.
+     * Media3 1.11 can expose HLS formats without a Format.id (see androidx/media#3402),
+     * so fall back to a group/format-based id to keep every track individually selectable.
+     */
+    private data class IndexedTrackFormat(
+        val format: Format,
+        val formatIndex: Int,
+        val trackId: String,
+        val isSelected: Boolean,
+    ) {
+        /**
+         * Matches a Tracks format against exoPlayer.videoFormat.
+         * Tracks formats carry the MergingMediaSource prefix and manifest properties, while
+         * exoPlayer.videoFormat is the selected child format reported by the decoder.
+         */
+        fun matchesVideoFormat(format: Format?): Boolean {
+            if (format == null) return false
+            if (this.format == format) return true
+            return matchesTrackId(this.format.id, format.id) &&
+                sameVideoRendition(this.format, format)
+        }
+
+        fun toAudioTrack(): AudioTrack {
+            return AudioTrack(
+                trackId,
+                format.label,
+                format.language,
+                format.sampleMimeType,
+                format.channelCount,
+                formatIndex,
+            )
+        }
+
+        fun toSubtitleTrack(): TextTrack {
+            return TextTrack(
+                trackId,
+                format.label,
+                format.language,
+                format.sampleMimeType,
+            )
+        }
+
+        fun toVideoTrack(): VideoTrack {
+            return VideoTrack(
+                trackId,
+                format.label,
+                format.language,
+                format.width,
+                format.height,
+                format.sampleMimeType
+            )
+        }
+
+        /**
+         * MergingMediaSource prefixes Format.id in currentTracks with "<sourceIndex>:",
+         * while exoPlayer.videoFormat is reported by the child source without that prefix.
+         * A null child id becomes "<sourceIndex>:" after merging, so a blank result matches null.
+         */
+        private fun matchesTrackId(candidateId: String?, currentId: String?): Boolean {
+            var candidate = candidateId
+            if (candidate == currentId) return true
+            val prefix = Regex("""^\d+:""")
+            while (!candidate.isNullOrEmpty()) {
+                if (!prefix.containsMatchIn(candidate)) return false
+                candidate = candidate.replaceFirst(prefix, "").takeIf { it.isNotEmpty() }
+                if (candidate == currentId) return true
+            }
+            return false
+        }
+
+        /**
+         * Compares the properties that stay stable between the manifest format in currentTracks
+         * and the decoder input format in exoPlayer.videoFormat. The decoder format may use a
+         * different container mime type, codec casing and populated ColorInfo/bitrate values, so
+         * comparing whole Format objects after clearing the id produces false negatives.
+         */
+        private fun sameVideoRendition(first: Format, second: Format): Boolean {
+            fun differsWhenKnown(a: Int, b: Int) = a != NO_VALUE && b != NO_VALUE && a != b
+            if (differsWhenKnown(first.width, second.width) ||
+                differsWhenKnown(first.height, second.height)
+            ) {
+                return false
+            }
+            if (first.sampleMimeType != null && second.sampleMimeType != null &&
+                !first.sampleMimeType.equals(second.sampleMimeType, ignoreCase = true)
+            ) return false
+            if (first.codecs != null && second.codecs != null &&
+                !first.codecs.equals(second.codecs, ignoreCase = true)
+            ) return false
+
+            val bitrates = listOf(first.averageBitrate, first.peakBitrate, first.bitrate)
+                .filter { it != NO_VALUE }.toSet()
+            val otherBitrates = listOf(second.averageBitrate, second.peakBitrate, second.bitrate)
+                .filter { it != NO_VALUE }.toSet()
+            if (bitrates.isNotEmpty() && otherBitrates.isNotEmpty() &&
+                bitrates.none { it in otherBitrates }
+            ) return false
+            return true
+        }
+    }
+
+    private fun trackIdFor(
+        format: Format,
+        groupType: Int,
+        groupIndex: Int,
+        formatIndex: Int,
+    ): String {
+        val realId = format.id?.stripTrackId()?.takeIf { it.isNotBlank() }
+        return realId ?: "cs3:$groupIndex:$formatIndex"
+    }
+
+    /**
      * Gets all supported formats in a list
      * */
-    private fun List<Tracks.Group>.getFormats(): List<Pair<Format, Int>> {
-        return this.flatMap {
-            it.getFormats()
+    private fun getFormats(groups: List<Tracks.Group>): List<IndexedTrackFormat> {
+        return groups.flatMapIndexed { groupIndex, group ->
+            getFormats(group, groupIndex)
         }
     }
 
-    private fun Tracks.Group.getFormats(): List<Pair<Format, Int>> {
-        return (0 until this.mediaTrackGroup.length).mapNotNull { i ->
-            if (this.isSupported)
-                this.mediaTrackGroup.getFormat(i) to i
-            else null
+    private fun getFormats(group: Tracks.Group, groupIndex: Int): List<IndexedTrackFormat> {
+        if (!group.isSupported) return emptyList()
+        return (0 until group.mediaTrackGroup.length).map { formatIndex ->
+            val format = group.mediaTrackGroup.getFormat(formatIndex)
+            IndexedTrackFormat(
+                format = format,
+                formatIndex = formatIndex,
+                trackId = trackIdFor(format, group.type, groupIndex, formatIndex),
+                isSelected = group.isTrackSelected(formatIndex),
+            )
         }
-    }
-
-    private fun Format.toAudioTrack(formatIndex: Int?): AudioTrack {
-        return AudioTrack(
-            this.id,
-            this.label,
-            this.language,
-            this.sampleMimeType,
-            this.channelCount,
-            formatIndex ?: 0,
-        )
-    }
-
-    private fun Format.toSubtitleTrack(): TextTrack {
-        return TextTrack(
-            this.id?.stripTrackId(),
-            this.label,
-            this.language,
-            this.sampleMimeType,
-        )
-    }
-
-    private fun Format.toVideoTrack(): VideoTrack {
-        return VideoTrack(
-            this.id?.stripTrackId(),
-            this.label,
-            this.language,
-            this.width,
-            this.height,
-            this.sampleMimeType
-        )
     }
 
     override fun getVideoTracks(): CurrentTracks {
         val allTrackGroups = exoPlayer?.currentTracks?.groups ?: emptyList()
-        val videoTracks = allTrackGroups.filter { it.type == TRACK_TYPE_VIDEO }
-            .getFormats()
-            .map { it.first.toVideoTrack() }
+        val videoFormats = getFormats(allTrackGroups.filter { it.type == TRACK_TYPE_VIDEO })
+        // Adaptive track groups report every variant as selected, so only use isSelected
+        // when it is unambiguous and fall back to exoPlayer.videoFormat otherwise.
+        val currentVideoTrack = (videoFormats.singleOrNull { it.isSelected }
+            ?: videoFormats.firstOrNull { it.matchesVideoFormat(exoPlayer?.videoFormat) })
+            ?.toVideoTrack()
+        val videoTracks = videoFormats.map { it.toVideoTrack() }
         var currentAudioTrack: AudioTrack? = null
-        val audioTracks = allTrackGroups.filter { it.type == TRACK_TYPE_AUDIO }
-            .flatMap { group ->
-                group.getFormats().map { (format, formatIndex) ->
-                    val audioTrack = format.toAudioTrack(formatIndex)
-                    if (group.isTrackSelected(formatIndex)) {
-                        currentAudioTrack = audioTrack
-                    }
-                    audioTrack
+        val audioTracks = getFormats(allTrackGroups.filter { it.type == TRACK_TYPE_AUDIO })
+            .map { indexed ->
+                val audioTrack = indexed.toAudioTrack()
+                if (indexed.isSelected) {
+                    currentAudioTrack = audioTrack
                 }
+                audioTrack
             }
-        val textTracks = allTrackGroups.filter { it.type == TRACK_TYPE_TEXT }
-            .getFormats()
-            .map { it.first.toSubtitleTrack() }
+        val textTracks = getFormats(allTrackGroups.filter { it.type == TRACK_TYPE_TEXT })
+            .map { it.toSubtitleTrack() }
         val currentTextTracks = textTracks.filter { track ->
             playerSelectedSubtitleTracks.any { it.second && it.first == track.id }
         }
         return CurrentTracks(
-            exoPlayer?.videoFormat?.toVideoTrack(),
+            currentVideoTrack,
             currentAudioTrack,
             currentTextTracks,
             videoTracks,
@@ -536,7 +635,7 @@ class CS3IPlayer : IPlayer {
                 Log.i(TAG, "setPreferredSubtitles IS_ACTIVE")
                 exoPlayer?.currentTracks?.groups
                     ?.filter { it.type == TRACK_TYPE_TEXT }
-                    ?.getTrack(subtitle.getId())
+                    ?.let { getTrack(it, subtitle.getId()) }
                     ?.let { (trackGroup, trackIndex) ->
                         trackSelector.setParameters(
                             trackSelector.buildUponParameters()
@@ -624,9 +723,13 @@ class CS3IPlayer : IPlayer {
                 removeListener(it)
                 playerListener = null
             }
+            // LiveHelper's map holds the player through its listener, so it is never freed otherwise
+            LiveHelper.unregisterPlayer(this)
             stop()
             release()
         }
+        assSupport?.release()
+        assSupport = null
         //simpleCache?.release()
 
         exoPlayer = null
@@ -660,6 +763,7 @@ class CS3IPlayer : IPlayer {
     }
 
     override fun release() {
+        pendingPreview = null
         imageGenerator.release()
         releasePlayer()
     }
@@ -671,6 +775,7 @@ class CS3IPlayer : IPlayer {
 
     companion object {
         private const val CRONET_TIMEOUT_MS = 15_000
+        private const val SKIP_CHAPTER_END_MARGIN_MS = 500L
 
         /**
          * Single shared engine, to minimize the overhead of maintaining many as:
@@ -892,9 +997,6 @@ class CS3IPlayer : IPlayer {
                 .build()
             return trackSelector
         }
-
-        private var currentSubtitleDecoder: CustomSubtitleDecoderFactory? = null
-        private var currentTextRenderer: TextRenderer? = null
     }
 
     private fun getCurrentTimestamp(writePosition: Long? = null): VideoSkipStamp? {
@@ -1028,7 +1130,9 @@ class CS3IPlayer : IPlayer {
                             if (lastTimeStamp.skipToNextEpisode) {
                                 handleEvent(CSPlayerEvent.NextEpisode, source)
                             } else {
-                                seekTo(lastTimeStamp.timestamp.endMs + 1L)
+                                // A small margin past the end so the last frames
+                                // of the skipped section are not shown
+                                seekTo(lastTimeStamp.timestamp.endMs + SKIP_CHAPTER_END_MARGIN_MS)
                             }
                             event(TimestampSkippedEvent(timestamp = lastTimeStamp, source = source))
                         }
@@ -1096,6 +1200,11 @@ class CS3IPlayer : IPlayer {
         /** External audio tracks to merge with the video */
         audioSources: List<MediaSource> = emptyList()
     ): ExoPlayer {
+        // One libass instance per player
+        assSupport?.release()
+        val libass = LibassSubtitleSupport.createIfEnabled(context)
+        assSupport = libass
+
         val exoPlayerBuilder =
             ExoPlayer.Builder(context)
                 .setMediaSourceFactory(
@@ -1246,9 +1355,9 @@ class CS3IPlayer : IPlayer {
                     ).map {
                         if (it is TextRenderer) {
                             CustomDecoder.subtitleOffset = subtitleOffset
-                            val decoder = CustomSubtitleDecoderFactory()
+                            val decoder = CustomSubtitleDecoderFactory(libass)
 
-                            // @OptIn(ExperimentalApi::class)
+                            @OptIn(ExperimentalApi::class)
                             val currentTextRenderer = TextRenderer(
                                 customTextOutput,
                                 eventHandler.looper,
@@ -1256,7 +1365,6 @@ class CS3IPlayer : IPlayer {
                             ).apply {
                                 // Required to make the decoder work with old subtitles
                                 // Upgrade CustomSubtitleDecoderFactory when media3 supports it
-                                @Suppress("DEPRECATION")
                                 experimentalSetLegacyDecodingEnabled(true)
                             }.also { renderer ->
                                 currentTextRenderer = renderer
@@ -1265,6 +1373,10 @@ class CS3IPlayer : IPlayer {
                             currentTextRenderer
                         } else
                             it
+                    }.let { renderers ->
+                        // libass needs the playback position for animations
+                        val timeRenderer = libass?.timeRenderer
+                        if (timeRenderer != null) renderers + timeRenderer else renderers
                     }.toTypedArray()
                 }
                 .setTrackSelector(
@@ -1305,6 +1417,7 @@ class CS3IPlayer : IPlayer {
         // This includes the updated MKV extractor that enabled seeking in formats where the seek information is at the back of the file
         val extractorFactor = UpdatedDefaultExtractorsFactory()
             .setFragmentedMp4ExtractorFlags(FragmentedMp4Extractor.FLAG_MERGE_FRAGMENTED_SIDX)
+            .also { it.assSupport = libass }
 
         // Create an online connection with cache for all online sources
         val dataSourceFactory = if (onlineSource == null) {
@@ -1325,6 +1438,12 @@ class CS3IPlayer : IPlayer {
         } else {
             DefaultMediaSourceFactory(context, extractorFactor)
         }
+        if (libass != null) {
+            // Embedded MKV ASS tracks are drawn by libass instead of being converted to cues
+            defaultMediaSourceFactory.setSubtitleParserFactory(
+                libass.wrapParserFactory(DefaultSubtitleParserFactory())
+            )
+        }
 
         // If there is only one item then treat it as normal, if multiple: concatenate the items.
         val videoMediaSource = if (mediaItemSlices.size == 1) {
@@ -1334,8 +1453,6 @@ class CS3IPlayer : IPlayer {
                 when (drm.uuid) {
                     CLEARKEY_DRM_UUID.toJavaUuid() -> {
                         // Use headers from DrmMetadata for media requests
-                        val client = dataSourceFactory
-                            ?: throw IllegalArgumentException("Must supply onlineSource")
                         val drmCallback =
                             LocalMediaDrmCallback("{\"keys\":[{\"kty\":\"${drm.kty}\",\"k\":\"${drm.key}\",\"kid\":\"${drm.kid}\"}],\"type\":\"temporary\"}".toByteArray())
                         val manager = DefaultDrmSessionManager.Builder()
@@ -1348,7 +1465,7 @@ class CS3IPlayer : IPlayer {
                             )
                             .build(drmCallback)
 
-                        DashMediaSource.Factory(client)
+                        defaultMediaSourceFactory
                             .setDrmSessionManagerProvider { manager }
                             .createMediaSource(item.mediaItem)
                     }
@@ -1369,7 +1486,7 @@ class CS3IPlayer : IPlayer {
                             )
                             .build(drmCallback)
 
-                        DashMediaSource.Factory(client)
+                        defaultMediaSourceFactory
                             .setDrmSessionManagerProvider { manager }
                             .createMediaSource(item.mediaItem)
                     }
@@ -1415,6 +1532,9 @@ class CS3IPlayer : IPlayer {
             }
         }
         return exoPlayerBuilder.build().apply {
+            // Must be attached before setMediaSource
+            libass?.attach(this)
+            libass?.attachOverlay(subtitleHelper.exoPlayerView)
             setPlayWhenReady(playWhenReady)
             seekTo(currentWindow, playbackPosition)
             // Merge video, subtitles and external audio tracks
@@ -1512,35 +1632,33 @@ class CS3IPlayer : IPlayer {
                         val textTracks = tracks.groups.filter { it.type == TRACK_TYPE_TEXT }
 
                         playerSelectedSubtitleTracks =
-                            textTracks.map { group ->
-                                group.getFormats().mapNotNull { (format, _) ->
-                                    (format.id?.stripTrackId()
-                                        ?: return@mapNotNull null) to group.isSelected
+                            textTracks.flatMapIndexed { groupIndex, group ->
+                                getFormats(group, groupIndex).map { indexed ->
+                                    indexed.trackId to group.isSelected
                                 }
-                            }.flatten()
+                            }
 
                         val exoPlayerReportedTracks =
-                            tracks.groups.filter { it.type == TRACK_TYPE_TEXT }.getFormats()
-                                .mapNotNull { (format, _) ->
-                                    // Filter out non subs, already used subs and subs without languages
-                                    if (format.id == null ||
-                                        format.language == null ||
-                                        format.language?.startsWith("-") == true
-                                    ) return@mapNotNull null
+                            textTracks.flatMapIndexed { groupIndex, group ->
+                                getFormats(group, groupIndex)
+                            }.mapNotNull { indexed ->
+                                val format = indexed.format
+                                val language = format.language ?: return@mapNotNull null
+                                // Filter out non subs, already used subs and subs without languages
+                                if (language.startsWith("-")) return@mapNotNull null
 
-                                    return@mapNotNull SubtitleData(
-                                        // Nicer looking displayed names
-                                        fromTagToLanguageName(format.language)
-                                            ?: format.language!!,
-                                        format.label ?: "",
-                                        // See setPreferredTextLanguage
-                                        format.id!!.stripTrackId(),
-                                        SubtitleOrigin.EMBEDDED_IN_VIDEO,
-                                        format.sampleMimeType ?: MimeTypes.APPLICATION_SUBRIP,
-                                        emptyMap(),
-                                        format.language,
-                                    )
-                                }
+                                return@mapNotNull SubtitleData(
+                                    // Nicer looking displayed names
+                                    fromTagToLanguageName(language) ?: language,
+                                    format.label ?: "",
+                                    // See setPreferredTextLanguage
+                                    indexed.trackId,
+                                    SubtitleOrigin.EMBEDDED_IN_VIDEO,
+                                    format.sampleMimeType ?: MimeTypes.APPLICATION_SUBRIP,
+                                    emptyMap(),
+                                    language,
+                                )
+                            }
 
                         event(EmbeddedSubtitlesFetchedEvent(tracks = exoPlayerReportedTracks))
                         event(TracksChangedEvent())
@@ -1599,12 +1717,13 @@ class CS3IPlayer : IPlayer {
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
-                    // If the Network fails then ignore the exception if the duration is set.
+                    // If the Network fails then ignore the exception if the stream has started playing.
                     // This is to switch mirrors automatically if the stream has not been fetched, but
-                    // allow playing the buffer without internet as then the duration is fetched.
+                    // allow playing the buffer without internet. The duration alone does not tell:
+                    // a HLS playlist gives it before any of the video has loaded.
                     when {
                         error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
-                                && exoPlayer?.duration != TIME_UNSET -> {
+                                && exoPlayer?.duration != TIME_UNSET && hasUsedFirstRender -> {
                             exoPlayer?.prepare()
                         }
 
@@ -1729,6 +1848,8 @@ class CS3IPlayer : IPlayer {
         }
         Log.i(TAG, "Rendered first frame")
         hasUsedFirstRender = true
+        pendingPreview?.invoke()
+        pendingPreview = null
 
         setPreferredSubtitles(currentSubtitles)
         val format = exoPlayer?.videoFormat
@@ -1952,17 +2073,6 @@ class CS3IPlayer : IPlayer {
             }
 
             currentLink = link
-
-            if (ignoreSSL) {
-                // Disables ssl check
-                val sslContext: SSLContext = SSLContext.getInstance("TLS")
-                sslContext.init(null, arrayOf(SSLTrustManager()), SecureRandom())
-                sslContext.createSSLEngine()
-                HttpsURLConnection.setDefaultHostnameVerifier { _: String, _: SSLSession ->
-                    true
-                }
-                HttpsURLConnection.setDefaultSSLSocketFactory(sslContext.socketFactory)
-            }
 
 
             val mediaItems = when (link) {
