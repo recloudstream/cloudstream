@@ -517,6 +517,11 @@ suspend fun newExtractorLink(
         )
 
     builder.initializer()
+
+    // Extensions often copy links without audioTracks, which would make these links silent
+    if (builder.audioTracks.isEmpty() && builder.type == ExtractorLinkType.M3U8) {
+        builder.audioTracks = M3u8Helper2.getSeparateAudio(url)
+    }
     return builder
 }
 

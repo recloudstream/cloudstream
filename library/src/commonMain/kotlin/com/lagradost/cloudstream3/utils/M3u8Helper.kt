@@ -1,11 +1,14 @@
 package com.lagradost.cloudstream3.utils
 
 import com.lagradost.api.Log
+import com.lagradost.cloudstream3.AudioFile
 import com.lagradost.cloudstream3.ErrorLoadingException
 import com.lagradost.cloudstream3.app
 import dev.whyoleg.cryptography.CryptographyProvider
 import dev.whyoleg.cryptography.DelicateCryptographyApi
 import dev.whyoleg.cryptography.algorithms.AES
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlin.math.pow
@@ -42,6 +45,37 @@ object M3u8Helper2 {
     private val TAG = "M3u8Helper"
 
     private val aesCbc = CryptographyProvider.Default.get(AES.CBC)
+
+    private val separateAudioLock = SynchronizedObject()
+    private val separateAudio = LinkedHashMap<String, List<AudioFile>>()
+
+    /** Audio tracks of a variant found by [m3u8Generation], as the variant itself is silent if the audio is separate */
+    internal fun getSeparateAudio(url: String): List<AudioFile> =
+        synchronized(separateAudioLock) { separateAudio[url].orEmpty() }
+
+    private fun putSeparateAudio(url: String, audio: List<AudioFile>) =
+        synchronized(separateAudioLock) {
+            separateAudio.remove(url)
+            separateAudio[url] = audio
+            if (separateAudio.size > 256) separateAudio.remove(separateAudio.keys.first())
+        }
+
+    /** The separate audio playlists used by this variant, with the default track first */
+    private fun HlsPlaylistParser.Variant.audioFiles(
+        playlist: HlsPlaylistParser.HlsMultivariantPlaylist,
+        headers: Map<String, String>,
+    ): List<AudioFile> = playlist.audios
+        .filter { it.groupId == audioGroupId && it.url != null }
+        .sortedByDescending { it.format.selectionFlags and HlsPlaylistParser.C.SELECTION_FLAG_DEFAULT != 0 }
+        .map { audio ->
+            AudioFile(
+                url = audio.url.toString(),
+                headers = headers,
+                lang = audio.format.language,
+                label = audio.name,
+                type = ExtractorLinkType.M3U8,
+            )
+        }
 
     suspend fun generateM3u8(
         source: String,
@@ -143,10 +177,15 @@ object M3u8Helper2 {
         if (parsed != null) {
             for (video in parsed.variants) {
                 // The m3u8 should not be split it that causes a loss of audio, however this can not be done reliably
-                // Therefore that should be figured out on the extension level, so only "trick play" is checked for
+                // Therefore any separate audio is saved for newExtractorLink, and only "trick play" is checked for
                 if (video.isTrickPlay()) {
                     //println("Denied m3u8Generation, isTrickPlay = ${video.isTrickPlay()} containsAudio = ${video.containsAudio()}, codec = ${video.format.codecs}, url = ${video.url}")
                     continue
+                }
+
+                // If some audio is muxed into the variants then they are not silent
+                if (!video.mustContainAudio(parsed) && parsed.muxedAudioFormat == null) {
+                    putSeparateAudio(video.url.toString(), video.audioFiles(parsed, m3u8.headers))
                 }
 
                 anyFound = true
