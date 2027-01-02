@@ -1246,8 +1246,11 @@ suspend fun newSubtitleFile(
 data class AudioFile internal constructor(
     @JsonProperty("url") @SerialName("url") var url: String,
     @JsonProperty("headers") @SerialName("headers") var headers: Map<String, String>? = null,
+    @property:Prerelease
     @JsonProperty("lang") @SerialName("lang") var lang: String? = null,
+    @property:Prerelease
     @JsonProperty("label") @SerialName("label") var label: String? = null,
+    @property:Prerelease
     @JsonProperty("type") @SerialName("type") var type: ExtractorLinkType? = null,
 )
 

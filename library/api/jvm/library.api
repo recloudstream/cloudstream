@@ -434,15 +434,9 @@ public final class com/lagradost/cloudstream3/AudioFile {
 	public final fun component5 ()Lcom/lagradost/cloudstream3/utils/ExtractorLinkType;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getHeaders ()Ljava/util/Map;
-	public final fun getLabel ()Ljava/lang/String;
-	public final fun getLang ()Ljava/lang/String;
-	public final fun getType ()Lcom/lagradost/cloudstream3/utils/ExtractorLinkType;
 	public final fun getUrl ()Ljava/lang/String;
 	public fun hashCode ()I
 	public final fun setHeaders (Ljava/util/Map;)V
-	public final fun setLabel (Ljava/lang/String;)V
-	public final fun setLang (Ljava/lang/String;)V
-	public final fun setType (Lcom/lagradost/cloudstream3/utils/ExtractorLinkType;)V
 	public final fun setUrl (Ljava/lang/String;)V
 	public fun toString ()Ljava/lang/String;
 }
